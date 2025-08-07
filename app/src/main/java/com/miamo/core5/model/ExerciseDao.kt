@@ -1,0 +1,15 @@
+package com.miamo.core5.model
+
+import androidx.room.*
+
+@Dao
+interface ExerciseDao {
+    @Query("SELECT * FROM exercises")
+    suspend fun getAll(): List<Exercise>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(exercise: Exercise): Long
+
+    @Delete
+    suspend fun delete(exercise: Exercise)
+}

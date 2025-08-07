@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/nav_library">
+
+    <fragment
+        android:id="@+id/nav_library"
+        android:name="com.miamo.core5.ui.ExerciseLibraryFragment"
+        android:label="Exercise Library">
+        <action
+            android:id="@+id/action_exerciseLibraryFragment_to_exerciseDetailFragment"
+            app:destination="@id/exerciseDetailFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/exerciseDetailFragment"
+        android:name="com.miamo.core5.ui.ExerciseDetailFragment"
+        android:label="Exercise Detail">
+        <argument
+            android:name="exerciseId"
+            app:argType="integer" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_workout"
+        android:name="com.miamo.core5.ui.WorkoutFragment"
+        android:label="Workout" />
+
+    <fragment
+        android:id="@+id/nav_statistics"
+        android:name="com.miamo.core5.ui.StatisticsFragment"
+        android:label="Statistics" />
+
+    <fragment
+        android:id="@+id/nav_photos"
+        android:name="com.miamo.core5.ui.PhotosFragment"
+        android:label="Photos" />
+
+</navigation>

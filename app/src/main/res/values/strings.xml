@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Core5</string>
+    <string name="exercise_pictogram">Exercise pictogram</string>
+    <string name="exercise_gif">Exercise demonstration GIF</string>
+</resources>
