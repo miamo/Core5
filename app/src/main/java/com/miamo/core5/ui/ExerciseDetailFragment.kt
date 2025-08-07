@@ -12,6 +12,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.bumptech.glide.Glide
 import com.miamo.core5.R
@@ -37,7 +38,13 @@ class ExerciseDetailFragment : Fragment() {
         val description = view.findViewById<TextView>(R.id.text_description)
         val tipsLayout = view.findViewById<LinearLayout>(R.id.layout_tips)
         val mistakesLayout = view.findViewById<LinearLayout>(R.id.layout_mistakes)
+        val backButton = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_back)
 
+        // Set up back button
+        backButton.setOnClickListener {
+            findNavController().navigateUp()
+        }
+        
         // Load exercises if not already loaded
         viewModel.loadExercises()
         
