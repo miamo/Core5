@@ -12,4 +12,7 @@ interface ExerciseDao {
 
     @Delete
     suspend fun delete(exercise: Exercise)
+    
+    @Query("DELETE FROM exercises")
+    suspend fun deleteAll()
 }

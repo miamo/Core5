@@ -28,6 +28,7 @@ class ExerciseDetailFragment : Fragment() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
+        android.util.Log.d("ExerciseDetail", "onCreateView called")
         val view = inflater.inflate(R.layout.fragment_exercise_detail, container, false)
         val image = view.findViewById<ImageView>(R.id.image_pictogram)
         val gif = view.findViewById<ImageView>(R.id.image_gif)
@@ -37,12 +38,30 @@ class ExerciseDetailFragment : Fragment() {
         val tipsLayout = view.findViewById<LinearLayout>(R.id.layout_tips)
         val mistakesLayout = view.findViewById<LinearLayout>(R.id.layout_mistakes)
 
+        // Load exercises if not already loaded
+        viewModel.loadExercises()
+        
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                android.util.Log.d("ExerciseDetail", "Starting to collect exercises")
                 viewModel.exercises.collectLatest { exercises ->
+                    android.util.Log.d("ExerciseDetail", "Received ${exercises.size} exercises, looking for ID: ${args.exerciseId}")
                     val exercise = exercises.find { it.id == args.exerciseId }
                     if (exercise != null) {
-                        image.setImageResource(R.drawable.ic_exercise_placeholder)
+                        // Debug: Log exercise data
+                        android.util.Log.d("ExerciseDetail", "Found exercise: ${exercise.name}, description: ${exercise.description}, tips: ${exercise.tips.size}, mistakes: ${exercise.mistakes.size}")
+                        android.util.Log.d("ExerciseDetail", "Exercise ID: ${exercise.id}, Args ID: ${args.exerciseId}")
+                        // Set the pictogram icon based on exercise name
+                        val pictogramResId = when (exercise.name.lowercase()) {
+                            "push-ups" -> R.drawable.ic_pushup
+                            "pull-ups" -> R.drawable.ic_pullup
+                            "squats" -> R.drawable.ic_squat
+                            "handstand" -> R.drawable.ic_handstand
+                            "plank" -> R.drawable.ic_plank
+                            else -> R.drawable.ic_exercise_placeholder
+                        }
+                        image.setImageResource(pictogramResId)
+                        
                         val gifResId = when (exercise.gifResName.lowercase()) {
                             "pushup_gif", "push-ups_gif" -> R.drawable.ic_pushup // Fallback to static image since GIF not available
                             "pullup_gif", "pull-ups_gif" -> R.drawable.ic_pullup
@@ -58,23 +77,30 @@ class ExerciseDetailFragment : Fragment() {
                         name.text = exercise.name
                         type.text = if (exercise.type == "rep") "Repetition" else "Timed"
                         description.text = exercise.description
+                        android.util.Log.d("ExerciseDetail", "Set description text: ${exercise.description}")
 
                         // Populate tips
                         tipsLayout.removeAllViews()
+                        android.util.Log.d("ExerciseDetail", "Adding ${exercise.tips.size} tips")
                         exercise.tips.forEach { tip ->
                             val tipView = TextView(requireContext())
                             tipView.text = "• $tip"
                             tipView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
                             tipsLayout.addView(tipView)
+                            android.util.Log.d("ExerciseDetail", "Added tip: $tip")
                         }
                         // Populate mistakes
                         mistakesLayout.removeAllViews()
+                        android.util.Log.d("ExerciseDetail", "Adding ${exercise.mistakes.size} mistakes")
                         exercise.mistakes.forEach { mistake ->
                             val mistakeView = TextView(requireContext())
                             mistakeView.text = "• $mistake"
                             mistakeView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
                             mistakesLayout.addView(mistakeView)
+                            android.util.Log.d("ExerciseDetail", "Added mistake: $mistake")
                         }
+                    } else {
+                        android.util.Log.d("ExerciseDetail", "Exercise not found for ID: ${args.exerciseId}")
                     }
                 }
             }

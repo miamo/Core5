@@ -52,9 +52,7 @@ class StatisticsFragment : Fragment() {
                         title.textSize = 20f
                         title.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Headline6)
 
-                        val desc = TextView(requireContext())
-                        desc.text = stat.exercise.description
-                        desc.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
+                        // Removed description from statistics page
 
                         val total = TextView(requireContext())
                         total.text = when {
@@ -75,7 +73,6 @@ class StatisticsFragment : Fragment() {
                         val cardLayout = LinearLayout(requireContext())
                         cardLayout.orientation = LinearLayout.VERTICAL
                         cardLayout.addView(title)
-                        cardLayout.addView(desc)
                         cardLayout.addView(total)
                         cardLayout.addView(record)
                         card.addView(cardLayout)

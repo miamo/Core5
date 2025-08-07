@@ -19,7 +19,12 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     fun loadExercises() {
         viewModelScope.launch {
-            _exercises.value = repository.getAllExercises()
+            val exercises = repository.getAllExercises()
+            android.util.Log.d("ExerciseLibraryViewModel", "Loaded ${exercises.size} exercises")
+            exercises.forEach { exercise ->
+                android.util.Log.d("ExerciseLibraryViewModel", "Exercise: ${exercise.name}, ID: ${exercise.id}, Description: ${exercise.description}, Tips: ${exercise.tips.size}, Mistakes: ${exercise.mistakes.size}")
+            }
+            _exercises.value = exercises
         }
     }
 }
