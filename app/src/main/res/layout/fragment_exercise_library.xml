@@ -5,5 +5,5 @@
     android:layout_height="match_parent"
     android:padding="8dp"
     android:clipToPadding="false"
-    android:layout_marginTop="32dp"
+    android:layout_marginTop="64dp"
     android:background="@android:color/black" />
