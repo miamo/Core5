@@ -26,21 +26,21 @@ class Core5App : Application() {
             exerciseRepository.deleteAllExercises()
             val exercises = listOf(
                 Exercise(
-                    name = "Push-ups",
-                    type = "rep",
-                    description = "Push-ups are a classic upper body exercise that targets chest, shoulders, and triceps. They strengthen the entire upper body and improve stability. In this exercise, you support yourself on your hands and toes and lower your body in a controlled manner before pushing back up.",
-                    gifResName = "pushup_gif",
+                    name = "Handstand",
+                    type = "timed",
+                    description = "The handstand is an advanced exercise that trains shoulder strength and balance. It requires strong core muscles, good balance, and body control. In this exercise, you stand on your hands with extended arms and legs while keeping your body in a straight line. This exercise should be learned progressively.",
+                    gifResName = "handstand_gif",
                     tips = listOf(
-                        "Keep your body in a straight line from head to heels",
-                        "Lower your chest to the ground",
-                        "Push back up to the starting position",
-                        "Breathe steadily throughout the movement"
+                        "Practice against a wall first",
+                        "Keep your body straight and tight",
+                        "Point your toes",
+                        "Focus on a spot on the ground"
                     ),
                     mistakes = listOf(
-                        "Sagging hips or raised buttocks",
-                        "Not going low enough",
-                        "Rushing through the movement",
-                        "Flaring elbows too wide"
+                        "Bent arms or legs",
+                        "Arching the back",
+                        "Not engaging core muscles",
+                        "Rushing the progression"
                     )
                 ),
                 Exercise(
@@ -59,6 +59,24 @@ class Core5App : Application() {
                         "Not going through full range of motion",
                         "Rushing the negative portion",
                         "Not engaging the back muscles"
+                    )
+                ),
+                Exercise(
+                    name = "Push-ups",
+                    type = "rep",
+                    description = "Push-ups are a classic upper body exercise that targets chest, shoulders, and triceps. They strengthen the entire upper body and improve stability. In this exercise, you support yourself on your hands and toes and lower your body in a controlled manner before pushing back up.",
+                    gifResName = "pushup_gif",
+                    tips = listOf(
+                        "Keep your body in a straight line from head to heels",
+                        "Lower your chest to the ground",
+                        "Push back up to the starting position",
+                        "Breathe steadily throughout the movement"
+                    ),
+                    mistakes = listOf(
+                        "Sagging hips or raised buttocks",
+                        "Not going low enough",
+                        "Rushing through the movement",
+                        "Flaring elbows too wide"
                     )
                 ),
                 Exercise(
@@ -95,24 +113,6 @@ class Core5App : Application() {
                         "Raising the buttocks",
                         "Holding breath",
                         "Looking up or down"
-                    )
-                ),
-                Exercise(
-                    name = "Handstand",
-                    type = "timed",
-                    description = "The handstand is an advanced exercise that trains shoulder strength and balance. It requires strong core muscles, good balance, and body control. In this exercise, you stand on your hands with extended arms and legs while keeping your body in a straight line. This exercise should be learned progressively.",
-                    gifResName = "handstand_gif",
-                    tips = listOf(
-                        "Practice against a wall first",
-                        "Keep your body straight and tight",
-                        "Point your toes",
-                        "Focus on a spot on the ground"
-                    ),
-                    mistakes = listOf(
-                        "Bent arms or legs",
-                        "Arching the back",
-                        "Not engaging core muscles",
-                        "Rushing the progression"
                     )
                 )
             )

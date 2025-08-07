@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:layout_margin="8dp"
     app:cardCornerRadius="12dp"
-    app:cardElevation="4dp">
+    app:cardElevation="4dp"
+    app:cardBackgroundColor="@android:color/white">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -34,7 +35,7 @@
                 android:layout_height="wrap_content"
                 android:text="Exercise Name"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle1"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="@android:color/black" />
 
             <TextView
                 android:id="@+id/text_type"
@@ -42,7 +43,7 @@
                 android:layout_height="wrap_content"
                 android:text="Type"
                 android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-                android:textColor="?attr/colorSecondary" />
+                android:textColor="@android:color/black" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
