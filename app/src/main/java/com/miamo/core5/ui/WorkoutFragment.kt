@@ -50,6 +50,11 @@ class WorkoutFragment : Fragment() {
         val layoutCounter = view.findViewById<LinearLayout>(R.id.layout_counter)
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
+        val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
+        val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
+        val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
+        val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
+        val layoutWorkoutProgress = view.findViewById<LinearLayout>(R.id.layout_workout_progress)
 
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
@@ -62,6 +67,21 @@ class WorkoutFragment : Fragment() {
                 // Add haptic feedback
                 layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
             }
+        }
+
+        // Workout mode button
+        buttonWorkoutMode.setOnClickListener {
+            if (viewModel.isWorkoutMode.value) {
+                viewModel.endWorkoutMode()
+            } else {
+                viewModel.startWorkoutMode()
+            }
+        }
+
+        // Next exercise button
+        buttonNextExercise.setOnClickListener {
+            android.util.Log.d("WorkoutFragment", "Next Exercise button clicked")
+            viewModel.nextExercise()
         }
 
         // Show/hide increment/decrement for rep exercises
@@ -105,6 +125,7 @@ class WorkoutFragment : Fragment() {
             timerCounter: TextView,
             workoutTimer: TextView
         ) {
+            android.util.Log.d("WorkoutFragment", "selectExercise called for: ${exercise.name}")
             selectedExercise = exercise
             name.text = exercise.name
             val pictogramRes = when (exercise.name.lowercase()) {
@@ -149,6 +170,11 @@ class WorkoutFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.selectedExercise.collectLatest { exercise ->
                     selectedExercise = exercise
+                    // Update UI when exercise changes (especially in workout mode)
+                    exercise?.let { 
+                        selectExercise(it, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                        android.util.Log.d("WorkoutFragment", "Exercise changed to: ${it.name}")
+                    }
                 }
             }
         }
@@ -212,6 +238,41 @@ class WorkoutFragment : Fragment() {
                 }
             }
         }
+
+        // Observe workout mode state
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isWorkoutMode.collectLatest { isWorkoutMode ->
+                    android.util.Log.d("WorkoutFragment", "Workout mode changed: $isWorkoutMode")
+                    if (isWorkoutMode) {
+                        buttonWorkoutMode.text = "End Workout"
+                        buttonNextExercise.visibility = View.VISIBLE
+                        layoutWorkoutProgress.visibility = View.VISIBLE
+                        dropdown.isEnabled = false
+                    } else {
+                        buttonWorkoutMode.text = "Start Full Workout"
+                        buttonNextExercise.visibility = View.GONE
+                        layoutWorkoutProgress.visibility = View.GONE
+                        dropdown.isEnabled = true
+                    }
+                }
+            }
+        }
+
+        // Observe workout progress
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.workoutProgress.collectLatest { progress ->
+                    android.util.Log.d("WorkoutFragment", "Progress updated: $progress")
+                    progressBar.progress = (progress * 100).toInt()
+                    val currentIndex = viewModel.currentExerciseIndex.value
+                    val totalExercises = exerciseList.size
+                    textWorkoutProgress.text = "Exercise ${currentIndex + 1} of $totalExercises"
+                    android.util.Log.d("WorkoutFragment", "Exercise counter: ${currentIndex + 1} of $totalExercises")
+                }
+            }
+        }
+
         viewModel.loadExercises()
         return view
     }

@@ -101,6 +101,32 @@
             android:visibility="gone"
             android:gravity="center" />
 
+        <!-- Workout Progress -->
+        <LinearLayout
+            android:id="@+id/layout_workout_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/text_workout_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Exercise 1 of 5"
+                android:textSize="16sp"
+                android:textColor="?attr/colorPrimary"
+                android:layout_gravity="center"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progress_workout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp" />
+        </LinearLayout>
+
         <!-- Timer Display for Rep Exercises -->
         <TextView
             android:id="@+id/text_workout_timer"
@@ -143,6 +169,30 @@
                 android:text="Reset"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_marginStart="16dp" />
+        </LinearLayout>
+
+        <!-- Workout Mode Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="16dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_workout_mode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Start Full Workout"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_next_exercise"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Next Exercise"
+                android:layout_marginTop="8dp"
+                android:visibility="gone"
+                style="@style/Widget.MaterialComponents.Button" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

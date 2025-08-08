@@ -38,6 +38,16 @@ class WorkoutViewModel @Inject constructor(
     private val _logSuccess = MutableStateFlow(false)
     val logSuccess: StateFlow<Boolean> = _logSuccess
 
+    // Workout mode state
+    private val _isWorkoutMode = MutableStateFlow(false)
+    val isWorkoutMode: StateFlow<Boolean> = _isWorkoutMode
+    
+    private val _currentExerciseIndex = MutableStateFlow(0)
+    val currentExerciseIndex: StateFlow<Int> = _currentExerciseIndex
+    
+    private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
+    val workoutProgress: StateFlow<Float> = _workoutProgress
+
     fun loadExercises() {
         viewModelScope.launch {
             val list = exerciseRepository.getAllExercises()
@@ -51,6 +61,55 @@ class WorkoutViewModel @Inject constructor(
     fun selectExercise(exercise: Exercise) {
         _selectedExercise.value = exercise
         reset()
+    }
+
+    // Workout mode functions
+    fun startWorkoutMode() {
+        val exercises = _exercises.value
+        if (exercises.isNotEmpty()) {
+            _isWorkoutMode.value = true
+            _currentExerciseIndex.value = 0
+            _workoutProgress.value = 0f
+            selectExercise(exercises[0])
+            startTimer()
+        }
+    }
+
+    fun nextExercise() {
+        val exercises = _exercises.value
+        val currentIndex = _currentExerciseIndex.value
+        
+        android.util.Log.d("WorkoutViewModel", "nextExercise called - currentIndex: $currentIndex, exercises.size: ${exercises.size}")
+        
+        if (currentIndex < exercises.size - 1) {
+            // Log current exercise before moving to next
+            android.util.Log.d("WorkoutViewModel", "Logging current exercise and moving to next")
+            logWorkout()
+            
+            // Move to next exercise
+            _currentExerciseIndex.value = currentIndex + 1
+            val nextExercise = exercises[currentIndex + 1]
+            android.util.Log.d("WorkoutViewModel", "Moving to next exercise: ${nextExercise.name}")
+            selectExercise(nextExercise)
+            
+            // Update progress
+            _workoutProgress.value = (currentIndex + 1).toFloat() / exercises.size
+            
+            // Start timer for next exercise
+            startTimer()
+        } else {
+            // Workout complete
+            android.util.Log.d("WorkoutViewModel", "Workout complete")
+            logWorkout()
+            endWorkoutMode()
+        }
+    }
+
+    fun endWorkoutMode() {
+        _isWorkoutMode.value = false
+        pauseTimer()
+        _currentExerciseIndex.value = 0
+        _workoutProgress.value = 0f
     }
 
     // Timer logic
