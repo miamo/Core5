@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
 import com.miamo.core5.R
 import com.miamo.core5.model.Exercise
 
@@ -43,7 +44,38 @@ class ExerciseAdapter(
 
         fun bind(exercise: Exercise) {
             currentExercise = exercise
-            val iconRes = when (exercise.name.lowercase()) {
+            
+            // Try to load GIF first, fallback to static icon
+            if (exercise.gifResName.isNotEmpty()) {
+                try {
+                    val gifResId = itemView.context.resources.getIdentifier(
+                        exercise.gifResName, 
+                        "drawable", 
+                        itemView.context.packageName
+                    )
+                    if (gifResId != 0) {
+                        Glide.with(itemView.context)
+                            .asGif()
+                            .load(gifResId)
+                            .placeholder(getStaticIcon(exercise.name))
+                            .error(getStaticIcon(exercise.name))
+                            .into(pictogram)
+                    } else {
+                        pictogram.setImageResource(getStaticIcon(exercise.name))
+                    }
+                } catch (e: Exception) {
+                    pictogram.setImageResource(getStaticIcon(exercise.name))
+                }
+            } else {
+                pictogram.setImageResource(getStaticIcon(exercise.name))
+            }
+            
+            name.text = exercise.name
+            type.text = if (exercise.type == "rep") "Repetition" else "Timed"
+        }
+        
+        private fun getStaticIcon(exerciseName: String): Int {
+            return when (exerciseName.lowercase()) {
                 "push-ups" -> R.drawable.ic_pushup
                 "pull-ups" -> R.drawable.ic_pullup
                 "squats" -> R.drawable.ic_squat
@@ -51,9 +83,6 @@ class ExerciseAdapter(
                 "handstand" -> R.drawable.ic_handstand
                 else -> R.drawable.ic_exercise_placeholder
             }
-            pictogram.setImageResource(iconRes)
-            name.text = exercise.name
-            type.text = if (exercise.type == "rep") "Repetition" else "Timed"
         }
     }
 }

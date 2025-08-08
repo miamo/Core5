@@ -69,18 +69,33 @@ class ExerciseDetailFragment : Fragment() {
                         }
                         image.setImageResource(pictogramResId)
                         
-                        val gifResId = when (exercise.gifResName.lowercase()) {
-                            "pushup_gif", "push-ups_gif" -> R.drawable.ic_pushup // Fallback to static image since GIF not available
-                            "pullup_gif", "pull-ups_gif" -> R.drawable.ic_pullup
-                            "squat_gif", "squats_gif" -> R.drawable.ic_squat
-                            "handstand_gif" -> R.drawable.ic_handstand
-                            "plank_gif" -> R.drawable.ic_plank
-                            else -> R.drawable.ic_exercise_placeholder
+                        // Load GIF if available, otherwise use static icon
+                        if (exercise.gifResName.isNotEmpty()) {
+                            try {
+                                val gifResId = resources.getIdentifier(
+                                    exercise.gifResName, 
+                                    "drawable", 
+                                    requireContext().packageName
+                                )
+                                if (gifResId != 0) {
+                                    Glide.with(this@ExerciseDetailFragment)
+                                        .asGif()
+                                        .load(gifResId)
+                                        .placeholder(pictogramResId)
+                                        .error(pictogramResId)
+                                        .into(gif)
+                                } else {
+                                    // Fallback to static icon if GIF not found
+                                    gif.setImageResource(pictogramResId)
+                                }
+                            } catch (e: Exception) {
+                                // Fallback to static icon on error
+                                gif.setImageResource(pictogramResId)
+                            }
+                        } else {
+                            // No GIF specified, use static icon
+                            gif.setImageResource(pictogramResId)
                         }
-                        Glide.with(this@ExerciseDetailFragment)
-                            .asGif()
-                            .load(gifResId)
-                            .into(gif)
                         name.text = exercise.name
                         type.text = if (exercise.type == "rep") "Repetition" else "Timed"
                         description.text = exercise.description

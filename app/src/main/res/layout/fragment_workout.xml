@@ -55,7 +55,11 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center"
-            android:layout_marginTop="32dp">
+            android:layout_marginTop="32dp"
+            android:padding="16dp"
+            android:background="@drawable/counter_background"
+            android:clickable="false"
+            android:focusable="false">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_decrement"
@@ -84,6 +88,18 @@
                 android:visibility="gone"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
         </LinearLayout>
+
+        <!-- Touch Indicator for Push-ups -->
+        <TextView
+            android:id="@+id/text_touch_indicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Tap to count push-ups"
+            android:textSize="14sp"
+            android:textColor="?attr/colorSecondary"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:gravity="center" />
 
         <!-- Timer Display for Rep Exercises -->
         <TextView

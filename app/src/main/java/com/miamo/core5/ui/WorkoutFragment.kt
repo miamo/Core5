@@ -49,10 +49,20 @@ class WorkoutFragment : Fragment() {
         val buttonLog = view.findViewById<MaterialButton>(R.id.button_log_workout)
         val layoutCounter = view.findViewById<LinearLayout>(R.id.layout_counter)
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
+        val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
 
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
         // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw.final_beep)
+
+        // Add touch-to-count functionality for push-ups
+        layoutCounter.setOnClickListener {
+            if (selectedExercise?.name?.lowercase() == "push-ups" && selectedExercise?.type == "rep") {
+                viewModel.incrementRep()
+                // Add haptic feedback
+                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+            }
+        }
 
         // Show/hide increment/decrement for rep exercises
         fun updateCounterButtons() {
@@ -60,10 +70,28 @@ class WorkoutFragment : Fragment() {
                 buttonIncrement.visibility = View.VISIBLE
                 buttonDecrement.visibility = View.VISIBLE
                 workoutTimer.visibility = View.VISIBLE
+                
+                // Enable touch-to-count for push-ups, disable for other exercises
+                if (selectedExercise?.name?.lowercase() == "push-ups") {
+                    layoutCounter.isClickable = true
+                    layoutCounter.isFocusable = true
+                    layoutCounter.background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+                    touchIndicator.visibility = View.VISIBLE
+                    touchIndicator.text = "Tap to count push-ups"
+                } else {
+                    layoutCounter.isClickable = false
+                    layoutCounter.isFocusable = false
+                    layoutCounter.background = null
+                    touchIndicator.visibility = View.GONE
+                }
             } else {
                 buttonIncrement.visibility = View.GONE
                 buttonDecrement.visibility = View.GONE
                 workoutTimer.visibility = View.GONE
+                layoutCounter.isClickable = false
+                layoutCounter.isFocusable = false
+                layoutCounter.background = null
+                touchIndicator.visibility = View.GONE
             }
         }
 
