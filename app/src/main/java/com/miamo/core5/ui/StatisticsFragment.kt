@@ -242,7 +242,21 @@ class StatisticsFragment : Fragment() {
                             "ic_achievement_pushups_100" -> R.drawable.ic_achievement_pushups_100
                             "ic_achievement_plank_10" -> R.drawable.ic_achievement_plank_10
                             "ic_achievement_pushups_50_in_one" -> R.drawable.ic_achievement_pushups_50_in_one
-                            else -> R.drawable.ic_exercise_placeholder
+                            "ic_achievement_full_workout" -> R.drawable.ic_achievement_full_workout
+                            "ic_achievement_weekly_streak" -> R.drawable.ic_achievement_weekly_streak
+                            "ic_achievement_plank_30s" -> R.drawable.ic_achievement_plank_30s
+                            "ic_achievement_plank_1min" -> R.drawable.ic_achievement_plank_1min
+                            "ic_achievement_plank_3min" -> R.drawable.ic_achievement_plank_3min
+                            "ic_achievement_pushup_first" -> R.drawable.ic_achievement_pushup_first
+                            "ic_achievement_pushup_10" -> R.drawable.ic_achievement_pushup_10
+                            "ic_achievement_pullup_first" -> R.drawable.ic_achievement_pullup_first
+                            "ic_achievement_pullup_5" -> R.drawable.ic_achievement_pullup_5
+                            "ic_achievement_squat_20" -> R.drawable.ic_achievement_squat_20
+                            "ic_achievement_squat_50" -> R.drawable.ic_achievement_squat_50
+                            "ic_achievement_handstand_10s" -> R.drawable.ic_achievement_handstand_10s
+                            "ic_achievement_handstand_30s" -> R.drawable.ic_achievement_handstand_30s
+                            "ic_achievement_personal_record" -> R.drawable.ic_achievement_personal_record
+                            else -> R.drawable.ic_achievement_first_workout
                         }
                         icon.setImageResource(iconRes)
                         icon.layoutParams = LinearLayout.LayoutParams(96, 96)

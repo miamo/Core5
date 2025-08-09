@@ -32,13 +32,6 @@ class WorkoutViewModel @Inject constructor(
     val isTimerRunning: StateFlow<Boolean> = _isTimerRunning
     private var timerJob: Job? = null
 
-    // Countdown state
-    private val _isCountdownActive = MutableStateFlow(false)
-    val isCountdownActive: StateFlow<Boolean> = _isCountdownActive
-    private val _countdownSeconds = MutableStateFlow(5)
-    val countdownSeconds: StateFlow<Int> = _countdownSeconds
-    private var countdownJob: Job? = null
-
     private val _repCount = MutableStateFlow(0)
     val repCount: StateFlow<Int> = _repCount
 
@@ -52,13 +45,30 @@ class WorkoutViewModel @Inject constructor(
     private val _currentExerciseIndex = MutableStateFlow(0)
     val currentExerciseIndex: StateFlow<Int> = _currentExerciseIndex
     
-    private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
-    val workoutProgress: StateFlow<Float> = _workoutProgress
-    
     private val _currentRound = MutableStateFlow(1)
     val currentRound: StateFlow<Int> = _currentRound
     
-    private val _totalRounds = 3 // Fixed to 3 rounds
+    private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
+    val workoutProgress: StateFlow<Float> = _workoutProgress
+
+    // Countdown state
+    private val _isCountdownActive = MutableStateFlow(false)
+    val isCountdownActive: StateFlow<Boolean> = _isCountdownActive
+    
+    private val _countdownSeconds = MutableStateFlow(5)
+    val countdownSeconds: StateFlow<Int> = _countdownSeconds
+    private var countdownJob: Job? = null
+
+    // Regeneration timer state
+    private val _isRegenerationActive = MutableStateFlow(false)
+    val isRegenerationActive: StateFlow<Boolean> = _isRegenerationActive
+    
+    private val _regenerationSeconds = MutableStateFlow(120) // 2 minutes
+    val regenerationSeconds: StateFlow<Int> = _regenerationSeconds
+    private var regenerationJob: Job? = null
+
+    // Workout configuration
+    private val totalRounds = 3 // Default to 3 rounds
 
     fun loadExercises() {
         viewModelScope.launch {
@@ -73,6 +83,21 @@ class WorkoutViewModel @Inject constructor(
     fun selectExercise(exercise: Exercise) {
         _selectedExercise.value = exercise
         reset()
+    }
+
+    // Countdown functions
+    fun startCountdown() {
+        if (_isCountdownActive.value) return
+        _isCountdownActive.value = true
+        _countdownSeconds.value = 5
+        countdownJob = viewModelScope.launch {
+            while (_countdownSeconds.value > 0) {
+                delay(1000)
+                _countdownSeconds.value = _countdownSeconds.value - 1
+            }
+            _isCountdownActive.value = false
+            startTimer()
+        }
     }
 
     // Workout mode functions
@@ -93,7 +118,7 @@ class WorkoutViewModel @Inject constructor(
         val currentIndex = _currentExerciseIndex.value
         val currentRound = _currentRound.value
         
-        android.util.Log.d("WorkoutViewModel", "nextExercise called - currentIndex: $currentIndex, currentRound: $currentRound, exercises.size: ${exercises.size}")
+        android.util.Log.d("WorkoutViewModel", "nextExercise called - currentIndex: $currentIndex, exercises.size: ${exercises.size}, currentRound: $currentRound")
         
         if (currentIndex < exercises.size - 1) {
             // Log current exercise before moving to next
@@ -106,35 +131,44 @@ class WorkoutViewModel @Inject constructor(
             android.util.Log.d("WorkoutViewModel", "Moving to next exercise: ${nextExercise.name}")
             selectExercise(nextExercise)
             
-            // Update progress (considering both rounds)
-            val totalExercises = exercises.size * _totalRounds
-            val completedExercises = (currentRound - 1) * exercises.size + currentIndex + 1
-            _workoutProgress.value = completedExercises.toFloat() / totalExercises
+            // Update progress
+            _workoutProgress.value = (currentIndex + 1).toFloat() / exercises.size
             
             // Start countdown for next exercise
             startCountdown()
         } else {
-            // End of current round
-            android.util.Log.d("WorkoutViewModel", "End of round $currentRound")
+            // Round complete - start regeneration timer
+            android.util.Log.d("WorkoutViewModel", "Round $currentRound complete, starting regeneration timer")
             logWorkout()
+            startRegenerationTimer()
+        }
+    }
+
+    private fun startRegenerationTimer() {
+        if (_isRegenerationActive.value) return
+        _isRegenerationActive.value = true
+        _regenerationSeconds.value = 120 // 2 minutes
+        regenerationJob = viewModelScope.launch {
+            while (_regenerationSeconds.value > 0) {
+                delay(1000)
+                _regenerationSeconds.value = _regenerationSeconds.value - 1
+            }
+            _isRegenerationActive.value = false
             
-            if (currentRound < _totalRounds) {
+            // Check if we should start next round or end workout
+            val currentRound = _currentRound.value
+            if (currentRound < totalRounds) {
                 // Start next round
                 _currentRound.value = currentRound + 1
                 _currentExerciseIndex.value = 0
-                val nextExercise = exercises[0]
-                android.util.Log.d("WorkoutViewModel", "Starting round ${currentRound + 1} with exercise: ${nextExercise.name}")
-                selectExercise(nextExercise)
-                
-                // Update progress
-                val totalExercises = exercises.size * _totalRounds
-                val completedExercises = (currentRound) * exercises.size
-                _workoutProgress.value = completedExercises.toFloat() / totalExercises
-                
-                startCountdown()
+                val exercises = _exercises.value
+                if (exercises.isNotEmpty()) {
+                    selectExercise(exercises[0])
+                    startCountdown()
+                }
             } else {
-                // Workout complete (both rounds finished)
-                android.util.Log.d("WorkoutViewModel", "Workout complete - both rounds finished")
+                // Workout complete
+                android.util.Log.d("WorkoutViewModel", "Workout complete after $totalRounds rounds")
                 endWorkoutMode()
             }
         }
@@ -142,11 +176,12 @@ class WorkoutViewModel @Inject constructor(
 
     fun endWorkoutMode() {
         _isWorkoutMode.value = false
+        _isRegenerationActive.value = false
         pauseTimer()
-        stopCountdown()
         _currentExerciseIndex.value = 0
         _currentRound.value = 1
         _workoutProgress.value = 0f
+        regenerationJob?.cancel()
     }
 
     // Timer logic
@@ -168,33 +203,8 @@ class WorkoutViewModel @Inject constructor(
 
     fun reset() {
         pauseTimer()
-        stopCountdown()
         _timerSeconds.value = 0
         _repCount.value = 0
-    }
-
-    // Countdown logic
-    fun startCountdown() {
-        if (_isCountdownActive.value) return
-        _isCountdownActive.value = true
-        _countdownSeconds.value = 5
-        countdownJob = viewModelScope.launch {
-            while (_countdownSeconds.value > 0 && _isCountdownActive.value) {
-                delay(1000)
-                _countdownSeconds.value = _countdownSeconds.value - 1
-            }
-            if (_isCountdownActive.value) {
-                // Countdown finished, start the actual timer
-                _isCountdownActive.value = false
-                startTimer()
-            }
-        }
-    }
-
-    fun stopCountdown() {
-        _isCountdownActive.value = false
-        countdownJob?.cancel()
-        _countdownSeconds.value = 5
     }
 
     // Counter logic
@@ -226,5 +236,12 @@ class WorkoutViewModel @Inject constructor(
             kotlinx.coroutines.delay(500)
             _logSuccess.value = false
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        timerJob?.cancel()
+        countdownJob?.cancel()
+        regenerationJob?.cancel()
     }
 }

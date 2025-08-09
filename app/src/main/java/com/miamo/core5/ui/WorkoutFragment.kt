@@ -129,6 +129,12 @@ class WorkoutFragment : Fragment() {
         val countdownText = view.findViewById<TextView>(R.id.countdown_text)
         val countdownTitle = view.findViewById<TextView>(R.id.countdown_title)
 
+        // Regeneration overlay elements
+        val regenerationOverlay = view.findViewById<LinearLayout>(R.id.regeneration_overlay)
+        val regenerationText = view.findViewById<TextView>(R.id.regeneration_text)
+        val regenerationTitle = view.findViewById<TextView>(R.id.regeneration_title)
+        val regenerationSubtitle = view.findViewById<TextView>(R.id.regeneration_subtitle)
+
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
         // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw.final_beep)
@@ -376,6 +382,40 @@ class WorkoutFragment : Fragment() {
                         countdownText.text = seconds.toString()
                         
                         // Play whistle sound when countdown reaches 0
+                        if (seconds == 0) {
+                            playWhistleSound()
+                        }
+                    }
+                }
+            }
+        }
+
+        // Regeneration timer observers
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isRegenerationActive.collectLatest { isActive ->
+                    if (isActive) {
+                        regenerationOverlay.visibility = View.VISIBLE
+                        regenerationTitle.text = "Regeneration Time!"
+                        regenerationSubtitle.text = "Rest and prepare for the next round"
+                        // Reset overlay alpha to normal
+                        regenerationOverlay.alpha = 0.5f
+                    } else {
+                        regenerationOverlay.visibility = View.GONE
+                    }
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.regenerationSeconds.collectLatest { seconds ->
+                    if (viewModel.isRegenerationActive.value) {
+                        val minutes = seconds / 60
+                        val remainingSeconds = seconds % 60
+                        regenerationText.text = String.format("%02d:%02d", minutes, remainingSeconds)
+                        
+                        // Play whistle sound when regeneration timer ends
                         if (seconds == 0) {
                             playWhistleSound()
                         }

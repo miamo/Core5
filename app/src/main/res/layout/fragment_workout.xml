@@ -267,4 +267,61 @@
             android:shadowRadius="8" />
 
     </LinearLayout>
+
+    <!-- Regeneration Timer Overlay -->
+    <LinearLayout
+        android:id="@+id/regeneration_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="#80000000"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <TextView
+            android:id="@+id/regeneration_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Regeneration Time!"
+            android:textSize="32sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:gravity="center"
+            android:layout_marginBottom="32dp"
+            android:shadowColor="@android:color/black"
+            android:shadowDx="2"
+            android:shadowDy="2"
+            android:shadowRadius="4" />
+
+        <TextView
+            android:id="@+id/regeneration_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="02:00"
+            android:textSize="120sp"
+            android:textStyle="bold"
+            android:textColor="#00FF00"
+            android:gravity="center"
+            android:shadowColor="@android:color/black"
+            android:shadowDx="4"
+            android:shadowDy="4"
+            android:shadowRadius="8" />
+
+        <TextView
+            android:id="@+id/regeneration_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rest and prepare for the next round"
+            android:textSize="18sp"
+            android:textColor="#CCCCCC"
+            android:gravity="center"
+            android:layout_marginTop="16dp"
+            android:shadowColor="@android:color/black"
+            android:shadowDx="1"
+            android:shadowDy="1"
+            android:shadowRadius="2" />
+
+    </LinearLayout>
 </FrameLayout>
