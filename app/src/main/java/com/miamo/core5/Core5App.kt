@@ -22,8 +22,14 @@ class Core5App : Application() {
     
     private fun seedDatabase() {
         CoroutineScope(Dispatchers.IO).launch {
-            // Clear existing exercises and re-seed
-            exerciseRepository.deleteAllExercises()
+            // Check if exercises already exist
+            val existingExercises = exerciseRepository.getAllExercises()
+            if (existingExercises.isNotEmpty()) {
+                // Exercises already exist, don't re-seed
+                return@launch
+            }
+            
+            // Only seed if no exercises exist
             val exercises = listOf(
                 Exercise(
                     name = "Handstand",

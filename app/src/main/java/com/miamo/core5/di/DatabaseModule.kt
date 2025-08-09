@@ -6,6 +6,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.miamo.core5.model.*
 import com.miamo.core5.repository.*
+import com.miamo.core5.service.BackupService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -53,6 +54,13 @@ object DatabaseModule {
         workoutSessionDao: WorkoutSessionDao
     ): com.miamo.core5.repository.StatisticsRepository =
         com.miamo.core5.repository.StatisticsRepository(exerciseDao, workoutSessionDao)
+
+    @Provides
+    @Singleton
+    fun provideBackupService(
+        exerciseRepository: ExerciseRepository,
+        workoutSessionRepository: WorkoutSessionRepository
+    ): BackupService = BackupService(exerciseRepository, workoutSessionRepository)
 
     @Provides
     @Singleton

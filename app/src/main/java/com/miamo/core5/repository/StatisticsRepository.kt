@@ -13,11 +13,35 @@ class StatisticsRepository(
 ) {
     suspend fun getStatistics(): List<ExerciseStats> = withContext(Dispatchers.IO) {
         val exercises = exerciseDao.getAll()
+        android.util.Log.d("StatisticsRepository", "Getting statistics for ${exercises.size} exercises")
+        
         exercises.map { exercise ->
-            val totalReps = if (exercise.type == "rep") workoutSessionDao.getTotalRepsForExercise(exercise.id) ?: 0 else null
-            val totalTime = if (exercise.type == "timed") workoutSessionDao.getTotalDurationForExercise(exercise.id) ?: 0 else null
-            val maxReps = if (exercise.type == "rep") workoutSessionDao.getMaxRepsForExercise(exercise.id) ?: 0 else null
-            val maxTime = if (exercise.type == "timed") workoutSessionDao.getMaxDurationForExercise(exercise.id) ?: 0 else null
+            android.util.Log.d("StatisticsRepository", "Processing exercise: ${exercise.name} (ID: ${exercise.id})")
+            
+            val totalReps = if (exercise.type == "rep") {
+                val result = workoutSessionDao.getTotalRepsForExercise(exercise.id)
+                android.util.Log.d("StatisticsRepository", "  - Total reps for ${exercise.name}: $result")
+                result ?: 0
+            } else null
+            
+            val totalTime = if (exercise.type == "timed") {
+                val result = workoutSessionDao.getTotalDurationForExercise(exercise.id)
+                android.util.Log.d("StatisticsRepository", "  - Total time for ${exercise.name}: $result")
+                result ?: 0
+            } else null
+            
+            val maxReps = if (exercise.type == "rep") {
+                val result = workoutSessionDao.getMaxRepsForExercise(exercise.id)
+                android.util.Log.d("StatisticsRepository", "  - Max reps for ${exercise.name}: $result")
+                result ?: 0
+            } else null
+            
+            val maxTime = if (exercise.type == "timed") {
+                val result = workoutSessionDao.getMaxDurationForExercise(exercise.id)
+                android.util.Log.d("StatisticsRepository", "  - Max time for ${exercise.name}: $result")
+                result ?: 0
+            } else null
+            
             ExerciseStats(
                 exercise = exercise,
                 totalReps = totalReps,
@@ -32,12 +56,27 @@ class StatisticsRepository(
         val days = workoutSessionDao.getWorkoutDays().map { it } // List of date strings
         if (days.isEmpty()) return@withContext 0
         var streak = 1
+        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        val calendar = java.util.Calendar.getInstance()
+        
         for (i in 1 until days.size) {
-            val prev = java.time.LocalDate.parse(days[i - 1])
-            val curr = java.time.LocalDate.parse(days[i])
-            if (prev.minusDays(1) == curr) {
-                streak++
-            } else {
+            try {
+                val prevDate = dateFormat.parse(days[i - 1])
+                val currDate = dateFormat.parse(days[i])
+                
+                if (prevDate != null && currDate != null) {
+                    calendar.time = prevDate
+                    calendar.add(java.util.Calendar.DAY_OF_MONTH, -1)
+                    val expectedDate = calendar.time
+                    
+                    if (dateFormat.format(expectedDate) == days[i]) {
+                        streak++
+                    } else {
+                        break
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("StatisticsRepository", "Error parsing date: ${e.message}")
                 break
             }
         }

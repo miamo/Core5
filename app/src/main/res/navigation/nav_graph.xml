@@ -20,6 +20,9 @@
         <argument
             android:name="exerciseId"
             app:argType="integer" />
+        <action
+            android:id="@+id/action_exerciseDetailFragment_to_workoutFragment"
+            app:destination="@id/nav_workout" />
     </fragment>
 
     <fragment

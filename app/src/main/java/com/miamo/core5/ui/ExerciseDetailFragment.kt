@@ -16,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.bumptech.glide.Glide
 import com.miamo.core5.R
+import com.miamo.core5.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -39,10 +40,23 @@ class ExerciseDetailFragment : Fragment() {
         val tipsLayout = view.findViewById<LinearLayout>(R.id.layout_tips)
         val mistakesLayout = view.findViewById<LinearLayout>(R.id.layout_mistakes)
         val backButton = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_back)
+        val startWorkoutButton = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_start_workout)
 
         // Set up back button
         backButton.setOnClickListener {
             findNavController().navigateUp()
+        }
+
+        // Set up start workout button
+        startWorkoutButton.setOnClickListener {
+            // Navigate to workout fragment with the current exercise selected
+            val bundle = Bundle().apply {
+                putInt("exerciseId", args.exerciseId)
+            }
+            // Use the activity's navigation controller to navigate to workout
+            (requireActivity() as MainActivity).findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_workout
+            // Also navigate with bundle to pass the exercise ID
+            findNavController().navigate(R.id.nav_workout, bundle)
         }
         
         // Load exercises if not already loaded

@@ -2,6 +2,7 @@ package com.miamo.core5.ui
 
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -18,9 +19,11 @@ import androidx.lifecycle.Lifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
+import com.miamo.core5.service.BackupService
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class WorkoutFragment : Fragment() {
@@ -28,9 +31,74 @@ class WorkoutFragment : Fragment() {
     private var exerciseList: List<com.miamo.core5.model.Exercise> = emptyList()
     private var selectedExercise: com.miamo.core5.model.Exercise? = null
     private var lastTimerValue: Int = 60
+    private var targetExerciseId: Int = -1
 
     private var beepPlayer: MediaPlayer? = null
     private var finalBeepPlayer: MediaPlayer? = null
+    private var pushupSoundPlayer: MediaPlayer? = null
+    private var whistlePlayer: MediaPlayer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    @Inject
+    lateinit var backupService: BackupService
+
+    private fun acquireWakeLock() {
+        try {
+            val powerManager = requireContext().getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "Core5:WorkoutWakeLock"
+            )
+            wakeLock?.acquire(10*60*1000L) // 10 minutes timeout
+            android.util.Log.d("WorkoutFragment", "Wake lock acquired")
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error acquiring wake lock: ${e.message}")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let {
+                if (it.isHeld) {
+                    it.release()
+                    android.util.Log.d("WorkoutFragment", "Wake lock released")
+                }
+            }
+            wakeLock = null
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error releasing wake lock: ${e.message}")
+        }
+    }
+
+    private fun playPushupSound() {
+        try {
+            if (pushupSoundPlayer == null) {
+                // Create a louder beep sound using ToneGenerator with higher volume
+                val toneGen = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 200)
+                toneGen.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 150)
+                toneGen.release()
+            } else {
+                pushupSoundPlayer?.start()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error playing pushup sound: ${e.message}")
+        }
+    }
+
+    private fun playWhistleSound() {
+        try {
+            if (whistlePlayer == null) {
+                // Create a whistle-like sound using ToneGenerator
+                val toneGen = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 200)
+                toneGen.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 500)
+                toneGen.release()
+            } else {
+                whistlePlayer?.start()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error playing whistle sound: ${e.message}")
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -56,6 +124,11 @@ class WorkoutFragment : Fragment() {
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
         val layoutWorkoutProgress = view.findViewById<LinearLayout>(R.id.layout_workout_progress)
 
+        // Countdown overlay elements
+        val countdownOverlay = view.findViewById<LinearLayout>(R.id.countdown_overlay)
+        val countdownText = view.findViewById<TextView>(R.id.countdown_text)
+        val countdownTitle = view.findViewById<TextView>(R.id.countdown_title)
+
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
         // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw.final_beep)
@@ -66,6 +139,42 @@ class WorkoutFragment : Fragment() {
                 viewModel.incrementRep()
                 // Add haptic feedback
                 layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                // Add visual feedback
+                layoutCounter.alpha = 0.7f
+                layoutCounter.postDelayed({
+                    layoutCounter.alpha = 1.0f
+                }, 100)
+                // Play sound feedback
+                playPushupSound()
+            }
+        }
+
+        // Add touch listener for better sensitivity
+        layoutCounter.setOnTouchListener { _, event ->
+            if (selectedExercise?.name?.lowercase() == "push-ups" && selectedExercise?.type == "rep") {
+                when (event.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        // Visual feedback on touch down
+                        layoutCounter.alpha = 0.8f
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        // Increment on touch up
+                        viewModel.incrementRep()
+                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        layoutCounter.alpha = 1.0f
+                        // Play sound feedback
+                        playPushupSound()
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        // Continue to track movement for better sensitivity
+                        true
+                    }
+                    else -> false
+                }
+            } else {
+                false
             }
         }
 
@@ -73,8 +182,10 @@ class WorkoutFragment : Fragment() {
         buttonWorkoutMode.setOnClickListener {
             if (viewModel.isWorkoutMode.value) {
                 viewModel.endWorkoutMode()
+                releaseWakeLock()
             } else {
                 viewModel.startWorkoutMode()
+                acquireWakeLock()
             }
         }
 
@@ -86,23 +197,33 @@ class WorkoutFragment : Fragment() {
 
         // Show/hide increment/decrement for rep exercises
         fun updateCounterButtons() {
+            android.util.Log.d("WorkoutFragment", "updateCounterButtons called - exercise: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
             if (selectedExercise?.type == "rep") {
                 buttonIncrement.visibility = View.VISIBLE
                 buttonDecrement.visibility = View.VISIBLE
                 workoutTimer.visibility = View.VISIBLE
+                android.util.Log.d("WorkoutFragment", "Made buttons visible for rep exercise")
                 
                 // Enable touch-to-count for push-ups, disable for other exercises
                 if (selectedExercise?.name?.lowercase() == "push-ups") {
                     layoutCounter.isClickable = true
                     layoutCounter.isFocusable = true
-                    layoutCounter.background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+                    layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
+                    layoutCounter.elevation = 12f
+                    // Increase sensitivity by making the area more responsive
+                    layoutCounter.isHapticFeedbackEnabled = true
+                    layoutCounter.isSoundEffectsEnabled = true
                     touchIndicator.visibility = View.VISIBLE
-                    touchIndicator.text = "Tap to count push-ups"
+                    touchIndicator.text = "Tap the circle to count push-ups"
+                    touchIndicator.textSize = 16f
+                    android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for push-ups with increased sensitivity")
                 } else {
                     layoutCounter.isClickable = false
                     layoutCounter.isFocusable = false
                     layoutCounter.background = null
+                    layoutCounter.elevation = 0f
                     touchIndicator.visibility = View.GONE
+                    android.util.Log.d("WorkoutFragment", "Disabled touch-to-count for other exercises")
                 }
             } else {
                 buttonIncrement.visibility = View.GONE
@@ -111,7 +232,9 @@ class WorkoutFragment : Fragment() {
                 layoutCounter.isClickable = false
                 layoutCounter.isFocusable = false
                 layoutCounter.background = null
+                layoutCounter.elevation = 0f
                 touchIndicator.visibility = View.GONE
+                android.util.Log.d("WorkoutFragment", "Made buttons invisible for non-rep exercise")
             }
         }
 
@@ -155,8 +278,28 @@ class WorkoutFragment : Fragment() {
                     val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, names)
                     dropdown.setAdapter(adapter)
                     if (exercises.isNotEmpty()) {
-                        dropdown.setText(exercises[0].name, false)
-                        selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                        // Check if we have a specific exercise ID to select
+                        targetExerciseId = arguments?.getInt("exerciseId", -1) ?: -1
+                        android.util.Log.d("WorkoutFragment", "Target exercise ID: $targetExerciseId")
+                        if (targetExerciseId != -1) {
+                            val targetExercise = exercises.find { it.id == targetExerciseId }
+                            if (targetExercise != null) {
+                                dropdown.setText(targetExercise.name, false)
+                                selectExercise(targetExercise, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                                viewModel.selectExercise(targetExercise)
+                                android.util.Log.d("WorkoutFragment", "Selected specific exercise: ${targetExercise.name}")
+                            } else {
+                                // Fallback to first exercise if target not found
+                                android.util.Log.d("WorkoutFragment", "Target exercise not found, falling back to first exercise")
+                                dropdown.setText(exercises[0].name, false)
+                                selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                            }
+                        } else {
+                            // Default behavior - select first exercise
+                            android.util.Log.d("WorkoutFragment", "No target exercise ID, selecting first exercise")
+                            dropdown.setText(exercises[0].name, false)
+                            selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                        }
                     }
                 }
             }
@@ -192,8 +335,10 @@ class WorkoutFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.repCount.collectLatest { reps ->
+                    android.util.Log.d("WorkoutFragment", "Rep count updated: $reps, selectedExercise: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
                     if (selectedExercise?.type == "rep") {
                         timerCounter.text = reps.toString()
+                        android.util.Log.d("WorkoutFragment", "Updated timer counter to: ${reps}")
                     }
                 }
             }
@@ -208,9 +353,39 @@ class WorkoutFragment : Fragment() {
                 }
             }
         }
+
+        // Countdown observers
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isCountdownActive.collectLatest { isActive ->
+                    if (isActive) {
+                        countdownOverlay.visibility = View.VISIBLE
+                        countdownTitle.text = "Get Ready!"
+                        countdownTitle.text = "Get Ready for ${selectedExercise?.name ?: "Exercise"}!"
+                    } else {
+                        countdownOverlay.visibility = View.GONE
+                    }
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.countdownSeconds.collectLatest { seconds ->
+                    if (viewModel.isCountdownActive.value) {
+                        countdownText.text = seconds.toString()
+                        
+                        // Play whistle sound when countdown reaches 0
+                        if (seconds == 0) {
+                            playWhistleSound()
+                        }
+                    }
+                }
+            }
+        }
         // Button listeners
         buttonStart.setOnClickListener {
-            viewModel.startTimer()
+            viewModel.startCountdown()
         }
         buttonPause.setOnClickListener {
             viewModel.pauseTimer()
@@ -234,6 +409,14 @@ class WorkoutFragment : Fragment() {
                 viewModel.logSuccess.collectLatest { success ->
                     if (success) {
                         Snackbar.make(view, "Workout logged!", Snackbar.LENGTH_SHORT).show()
+                        
+                        // Automatically backup data after successful logging
+                        try {
+                            backupService.autoBackup(requireContext())
+                        } catch (e: Exception) {
+                            // Silent fail for auto backup - don't show error to user
+                            android.util.Log.e("WorkoutFragment", "Auto backup failed: ${e.message}")
+                        }
                     }
                 }
             }
@@ -266,9 +449,10 @@ class WorkoutFragment : Fragment() {
                     android.util.Log.d("WorkoutFragment", "Progress updated: $progress")
                     progressBar.progress = (progress * 100).toInt()
                     val currentIndex = viewModel.currentExerciseIndex.value
+                    val currentRound = viewModel.currentRound.value
                     val totalExercises = exerciseList.size
-                    textWorkoutProgress.text = "Exercise ${currentIndex + 1} of $totalExercises"
-                    android.util.Log.d("WorkoutFragment", "Exercise counter: ${currentIndex + 1} of $totalExercises")
+                    textWorkoutProgress.text = "Round $currentRound - Exercise ${currentIndex + 1} of $totalExercises"
+                    android.util.Log.d("WorkoutFragment", "Round $currentRound - Exercise ${currentIndex + 1} of $totalExercises")
                 }
             }
         }
@@ -279,7 +463,9 @@ class WorkoutFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        releaseWakeLock()
         beepPlayer?.release()
         finalBeepPlayer?.release()
+        whistlePlayer?.release()
     }
 }

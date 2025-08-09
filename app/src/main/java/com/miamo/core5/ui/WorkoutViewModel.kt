@@ -32,6 +32,13 @@ class WorkoutViewModel @Inject constructor(
     val isTimerRunning: StateFlow<Boolean> = _isTimerRunning
     private var timerJob: Job? = null
 
+    // Countdown state
+    private val _isCountdownActive = MutableStateFlow(false)
+    val isCountdownActive: StateFlow<Boolean> = _isCountdownActive
+    private val _countdownSeconds = MutableStateFlow(5)
+    val countdownSeconds: StateFlow<Int> = _countdownSeconds
+    private var countdownJob: Job? = null
+
     private val _repCount = MutableStateFlow(0)
     val repCount: StateFlow<Int> = _repCount
 
@@ -47,6 +54,11 @@ class WorkoutViewModel @Inject constructor(
     
     private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
     val workoutProgress: StateFlow<Float> = _workoutProgress
+    
+    private val _currentRound = MutableStateFlow(1)
+    val currentRound: StateFlow<Int> = _currentRound
+    
+    private val _totalRounds = 3 // Fixed to 3 rounds
 
     fun loadExercises() {
         viewModelScope.launch {
@@ -69,17 +81,19 @@ class WorkoutViewModel @Inject constructor(
         if (exercises.isNotEmpty()) {
             _isWorkoutMode.value = true
             _currentExerciseIndex.value = 0
+            _currentRound.value = 1
             _workoutProgress.value = 0f
             selectExercise(exercises[0])
-            startTimer()
+            startCountdown()
         }
     }
 
     fun nextExercise() {
         val exercises = _exercises.value
         val currentIndex = _currentExerciseIndex.value
+        val currentRound = _currentRound.value
         
-        android.util.Log.d("WorkoutViewModel", "nextExercise called - currentIndex: $currentIndex, exercises.size: ${exercises.size}")
+        android.util.Log.d("WorkoutViewModel", "nextExercise called - currentIndex: $currentIndex, currentRound: $currentRound, exercises.size: ${exercises.size}")
         
         if (currentIndex < exercises.size - 1) {
             // Log current exercise before moving to next
@@ -92,23 +106,46 @@ class WorkoutViewModel @Inject constructor(
             android.util.Log.d("WorkoutViewModel", "Moving to next exercise: ${nextExercise.name}")
             selectExercise(nextExercise)
             
-            // Update progress
-            _workoutProgress.value = (currentIndex + 1).toFloat() / exercises.size
+            // Update progress (considering both rounds)
+            val totalExercises = exercises.size * _totalRounds
+            val completedExercises = (currentRound - 1) * exercises.size + currentIndex + 1
+            _workoutProgress.value = completedExercises.toFloat() / totalExercises
             
-            // Start timer for next exercise
-            startTimer()
+            // Start countdown for next exercise
+            startCountdown()
         } else {
-            // Workout complete
-            android.util.Log.d("WorkoutViewModel", "Workout complete")
+            // End of current round
+            android.util.Log.d("WorkoutViewModel", "End of round $currentRound")
             logWorkout()
-            endWorkoutMode()
+            
+            if (currentRound < _totalRounds) {
+                // Start next round
+                _currentRound.value = currentRound + 1
+                _currentExerciseIndex.value = 0
+                val nextExercise = exercises[0]
+                android.util.Log.d("WorkoutViewModel", "Starting round ${currentRound + 1} with exercise: ${nextExercise.name}")
+                selectExercise(nextExercise)
+                
+                // Update progress
+                val totalExercises = exercises.size * _totalRounds
+                val completedExercises = (currentRound) * exercises.size
+                _workoutProgress.value = completedExercises.toFloat() / totalExercises
+                
+                startCountdown()
+            } else {
+                // Workout complete (both rounds finished)
+                android.util.Log.d("WorkoutViewModel", "Workout complete - both rounds finished")
+                endWorkoutMode()
+            }
         }
     }
 
     fun endWorkoutMode() {
         _isWorkoutMode.value = false
         pauseTimer()
+        stopCountdown()
         _currentExerciseIndex.value = 0
+        _currentRound.value = 1
         _workoutProgress.value = 0f
     }
 
@@ -131,8 +168,33 @@ class WorkoutViewModel @Inject constructor(
 
     fun reset() {
         pauseTimer()
+        stopCountdown()
         _timerSeconds.value = 0
         _repCount.value = 0
+    }
+
+    // Countdown logic
+    fun startCountdown() {
+        if (_isCountdownActive.value) return
+        _isCountdownActive.value = true
+        _countdownSeconds.value = 5
+        countdownJob = viewModelScope.launch {
+            while (_countdownSeconds.value > 0 && _isCountdownActive.value) {
+                delay(1000)
+                _countdownSeconds.value = _countdownSeconds.value - 1
+            }
+            if (_isCountdownActive.value) {
+                // Countdown finished, start the actual timer
+                _isCountdownActive.value = false
+                startTimer()
+            }
+        }
+    }
+
+    fun stopCountdown() {
+        _isCountdownActive.value = false
+        countdownJob?.cancel()
+        _countdownSeconds.value = 5
     }
 
     // Counter logic

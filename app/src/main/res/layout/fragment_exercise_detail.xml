@@ -120,13 +120,30 @@
         </LinearLayout>
     </ScrollView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/button_back"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Back to Library"
-        android:layout_margin="24dp"
-        android:layout_gravity="center_horizontal"
-        app:icon="@drawable/ic_library"
-        app:iconGravity="textStart" />
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_start_workout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Start Workout"
+            android:layout_marginBottom="16dp"
+            app:icon="@drawable/ic_workout"
+            app:iconGravity="textStart"
+            style="@style/Widget.MaterialComponents.Button" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_back"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Back to Library"
+            android:layout_gravity="center_horizontal"
+            app:icon="@drawable/ic_library"
+            app:iconGravity="textStart"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+    </LinearLayout>
 </LinearLayout>
