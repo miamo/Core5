@@ -1,6 +1,7 @@
 package com.miamo.core5.ui
 
 import android.media.MediaPlayer
+import android.media.SoundPool
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.LayoutInflater
@@ -38,15 +39,56 @@ class WorkoutFragment : Fragment() {
     private var pushupSoundPlayer: MediaPlayer? = null
     private var whistlePlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    
+    // Modern audio system using SoundPool to avoid ashmem pinning warnings
+    private var soundPool: SoundPool? = null
+    private var pushupSoundId: Int = 0
+    private var squatSoundId: Int = 0
+    private var whistleSoundId: Int = 0
 
     @Inject
     lateinit var backupService: BackupService
+    
+    private fun initializeSoundPool() {
+        try {
+            // Only initialize SoundPool on Android Q+ to avoid ashmem pinning warnings
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                soundPool = SoundPool.Builder()
+                    .setMaxStreams(4)
+                    .setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .build()
+                
+                android.util.Log.d("WorkoutFragment", "SoundPool initialized for Android Q+")
+            } else {
+                android.util.Log.d("WorkoutFragment", "Using MediaPlayer fallback for older Android versions")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error initializing SoundPool: ${e.message}")
+            soundPool = null
+        }
+    }
+    
+    private fun createSimpleBeepSound(): MediaPlayer? {
+        return try {
+            // Create a simple beep using system notification sound
+            val notification = android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
+            MediaPlayer.create(requireContext(), notification)
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error creating beep sound: ${e.message}")
+            null
+        }
+    }
 
     private fun acquireWakeLock() {
         try {
             val powerManager = requireContext().getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
             wakeLock = powerManager.newWakeLock(
-                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE,
                 "Core5:WorkoutWakeLock"
             )
             wakeLock?.acquire(10*60*1000L) // 10 minutes timeout
@@ -72,13 +114,13 @@ class WorkoutFragment : Fragment() {
 
     private fun playPushupSound() {
         try {
-            if (pushupSoundPlayer == null) {
-                // Create a louder beep sound using ToneGenerator with higher volume
-                val toneGen = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 200)
-                toneGen.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 150)
-                toneGen.release()
-            } else {
+            if (soundPool != null && pushupSoundId != 0) {
+                soundPool?.play(pushupSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            } else if (pushupSoundPlayer != null) {
                 pushupSoundPlayer?.start()
+            } else {
+                // Fallback: create a simple beep using MediaPlayer with system sound
+                createSimpleBeepSound()?.start()
             }
         } catch (e: Exception) {
             android.util.Log.e("WorkoutFragment", "Error playing pushup sound: ${e.message}")
@@ -87,16 +129,28 @@ class WorkoutFragment : Fragment() {
 
     private fun playWhistleSound() {
         try {
-            if (whistlePlayer == null) {
-                // Create a whistle-like sound using ToneGenerator
-                val toneGen = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 200)
-                toneGen.startTone(android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 500)
-                toneGen.release()
-            } else {
+            if (soundPool != null && whistleSoundId != 0) {
+                soundPool?.play(whistleSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            } else if (whistlePlayer != null) {
                 whistlePlayer?.start()
             }
         } catch (e: Exception) {
             android.util.Log.e("WorkoutFragment", "Error playing whistle sound: ${e.message}")
+        }
+    }
+
+    private fun playSquatSound() {
+        try {
+            if (soundPool != null && squatSoundId != 0) {
+                soundPool?.play(squatSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            } else if (pushupSoundPlayer != null) {
+                pushupSoundPlayer?.start()
+            } else {
+                // Fallback: create a simple beep using MediaPlayer with system sound
+                createSimpleBeepSound()?.start()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error playing squat sound: ${e.message}")
         }
     }
 
@@ -135,29 +189,48 @@ class WorkoutFragment : Fragment() {
         val regenerationTitle = view.findViewById<TextView>(R.id.regeneration_title)
         val regenerationSubtitle = view.findViewById<TextView>(R.id.regeneration_subtitle)
 
+        // Initialize modern audio system
+        initializeSoundPool()
+        
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
         // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw.final_beep)
 
-        // Add touch-to-count functionality for push-ups
+        // Add touch-to-count functionality for push-ups and squats
         layoutCounter.setOnClickListener {
-            if (selectedExercise?.name?.lowercase() == "push-ups" && selectedExercise?.type == "rep") {
-                viewModel.incrementRep()
-                // Add haptic feedback
-                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                // Add visual feedback
-                layoutCounter.alpha = 0.7f
-                layoutCounter.postDelayed({
-                    layoutCounter.alpha = 1.0f
-                }, 100)
-                // Play sound feedback
-                playPushupSound()
+            if (selectedExercise?.type == "rep") {
+                when (selectedExercise?.name?.lowercase()) {
+                    "push-ups" -> {
+                        viewModel.incrementRep()
+                        // Add haptic feedback
+                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        // Add visual feedback
+                        layoutCounter.alpha = 0.7f
+                        layoutCounter.postDelayed({
+                            layoutCounter.alpha = 1.0f
+                        }, 100)
+                        // Play sound feedback
+                        playPushupSound()
+                    }
+                    "squats" -> {
+                        viewModel.incrementRep()
+                        // Add haptic feedback
+                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                        // Add visual feedback
+                        layoutCounter.alpha = 0.7f
+                        layoutCounter.postDelayed({
+                            layoutCounter.alpha = 1.0f
+                        }, 100)
+                        // Play sound feedback
+                        playSquatSound()
+                    }
+                }
             }
         }
 
         // Add touch listener for better sensitivity
         layoutCounter.setOnTouchListener { _, event ->
-            if (selectedExercise?.name?.lowercase() == "push-ups" && selectedExercise?.type == "rep") {
+            if (selectedExercise?.type == "rep") {
                 when (event.action) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         // Visual feedback on touch down
@@ -165,12 +238,21 @@ class WorkoutFragment : Fragment() {
                         true
                     }
                     android.view.MotionEvent.ACTION_UP -> {
-                        // Increment on touch up
-                        viewModel.incrementRep()
-                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        layoutCounter.alpha = 1.0f
-                        // Play sound feedback
-                        playPushupSound()
+                        // Increment on touch up based on exercise type
+                        when (selectedExercise?.name?.lowercase()) {
+                            "push-ups" -> {
+                                viewModel.incrementRep()
+                                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                layoutCounter.alpha = 1.0f
+                                playPushupSound()
+                            }
+                            "squats" -> {
+                                viewModel.incrementRep()
+                                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                layoutCounter.alpha = 1.0f
+                                playSquatSound()
+                            }
+                        }
                         true
                     }
                     android.view.MotionEvent.ACTION_MOVE -> {
@@ -210,26 +292,42 @@ class WorkoutFragment : Fragment() {
                 workoutTimer.visibility = View.VISIBLE
                 android.util.Log.d("WorkoutFragment", "Made buttons visible for rep exercise")
                 
-                // Enable touch-to-count for push-ups, disable for other exercises
-                if (selectedExercise?.name?.lowercase() == "push-ups") {
-                    layoutCounter.isClickable = true
-                    layoutCounter.isFocusable = true
-                    layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
-                    layoutCounter.elevation = 12f
-                    // Increase sensitivity by making the area more responsive
-                    layoutCounter.isHapticFeedbackEnabled = true
-                    layoutCounter.isSoundEffectsEnabled = true
-                    touchIndicator.visibility = View.VISIBLE
-                    touchIndicator.text = "Tap the circle to count push-ups"
-                    touchIndicator.textSize = 16f
-                    android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for push-ups with increased sensitivity")
-                } else {
-                    layoutCounter.isClickable = false
-                    layoutCounter.isFocusable = false
-                    layoutCounter.background = null
-                    layoutCounter.elevation = 0f
-                    touchIndicator.visibility = View.GONE
-                    android.util.Log.d("WorkoutFragment", "Disabled touch-to-count for other exercises")
+                // Enable touch-to-count for push-ups and squats, disable for other exercises
+                when (selectedExercise?.name?.lowercase()) {
+                    "push-ups" -> {
+                        layoutCounter.isClickable = true
+                        layoutCounter.isFocusable = true
+                        layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
+                        layoutCounter.elevation = 12f
+                        // Increase sensitivity by making the area more responsive
+                        layoutCounter.isHapticFeedbackEnabled = true
+                        layoutCounter.isSoundEffectsEnabled = true
+                        touchIndicator.visibility = View.VISIBLE
+                        touchIndicator.text = "Tap the circle to count push-ups"
+                        touchIndicator.textSize = 16f
+                        android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for push-ups with increased sensitivity")
+                    }
+                    "squats" -> {
+                        layoutCounter.isClickable = true
+                        layoutCounter.isFocusable = true
+                        layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
+                        layoutCounter.elevation = 12f
+                        // Increase sensitivity by making the area more responsive
+                        layoutCounter.isHapticFeedbackEnabled = true
+                        layoutCounter.isSoundEffectsEnabled = true
+                        touchIndicator.visibility = View.VISIBLE
+                        touchIndicator.text = "Tap the circle to count squats"
+                        touchIndicator.textSize = 16f
+                        android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for squats with increased sensitivity")
+                    }
+                    else -> {
+                        layoutCounter.isClickable = false
+                        layoutCounter.isFocusable = false
+                        layoutCounter.background = null
+                        layoutCounter.elevation = 0f
+                        touchIndicator.visibility = View.GONE
+                        android.util.Log.d("WorkoutFragment", "Disabled touch-to-count for other exercises")
+                    }
                 }
             } else {
                 buttonIncrement.visibility = View.GONE
@@ -504,8 +602,41 @@ class WorkoutFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         releaseWakeLock()
-        beepPlayer?.release()
-        finalBeepPlayer?.release()
-        whistlePlayer?.release()
+        
+        // Clean up SoundPool
+        soundPool?.let { pool ->
+            pool.release()
+            soundPool = null
+        }
+        
+        // Clean up MediaPlayer instances
+        beepPlayer?.let { player ->
+            if (player.isPlaying) {
+                player.stop()
+            }
+            player.release()
+            beepPlayer = null
+        }
+        finalBeepPlayer?.let { player ->
+            if (player.isPlaying) {
+                player.stop()
+            }
+            player.release()
+            finalBeepPlayer = null
+        }
+        pushupSoundPlayer?.let { player ->
+            if (player.isPlaying) {
+                player.stop()
+            }
+            player.release()
+            pushupSoundPlayer = null
+        }
+        whistlePlayer?.let { player ->
+            if (player.isPlaying) {
+                player.stop()
+            }
+            player.release()
+            whistlePlayer = null
+        }
     }
 }
