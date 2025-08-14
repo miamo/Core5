@@ -45,6 +45,10 @@ class WorkoutFragment : Fragment() {
     private var pushupSoundId: Int = 0
     private var squatSoundId: Int = 0
     private var whistleSoundId: Int = 0
+    
+    // Automatic exercise counter for pocket detection
+    private var automaticCounter: AutomaticExerciseCounter? = null
+    private var isAutomaticCountingEnabled = false
 
     @Inject
     lateinit var backupService: BackupService
@@ -70,6 +74,90 @@ class WorkoutFragment : Fragment() {
         } catch (e: Exception) {
             android.util.Log.e("WorkoutFragment", "Error initializing SoundPool: ${e.message}")
             soundPool = null
+        }
+    }
+    
+    private fun initializeAutomaticCounter() {
+        try {
+            automaticCounter = AutomaticExerciseCounter(
+                context = requireContext(),
+                onRepDetected = { repCount ->
+                    // Update the rep count automatically
+                    viewModel.incrementRep()
+                    // Play sound feedback
+                    playRepSound()
+                    // Show visual feedback
+                    showRepDetectedFeedback()
+                },
+                onError = { errorMessage ->
+                    android.util.Log.e("WorkoutFragment", "Automatic counter error: $errorMessage")
+                    // Fall back to manual counting
+                    isAutomaticCountingEnabled = false
+                    showSnackbar("Automatic counting disabled: $errorMessage")
+                }
+            )
+            android.util.Log.d("WorkoutFragment", "Automatic counter initialized successfully")
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Failed to initialize automatic counter: ${e.message}")
+            isAutomaticCountingEnabled = false
+        }
+    }
+    
+    private fun startAutomaticCounting() {
+        if (isAutomaticCountingEnabled && automaticCounter != null) {
+            try {
+                automaticCounter?.start()
+                android.util.Log.d("WorkoutFragment", "Automatic counting started")
+                showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
+            } catch (e: Exception) {
+                android.util.Log.e("WorkoutFragment", "Failed to start automatic counting: ${e.message}")
+                isAutomaticCountingEnabled = false
+            }
+        }
+    }
+    
+    private fun stopAutomaticCounting() {
+        try {
+            automaticCounter?.stop()
+            android.util.Log.d("WorkoutFragment", "Automatic counting stopped")
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Failed to stop automatic counting: ${e.message}")
+        }
+    }
+    
+    private fun playRepSound() {
+        try {
+            if (soundPool != null && squatSoundId != 0) {
+                soundPool?.play(squatSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            } else {
+                // Fallback to simple beep
+                createSimpleBeepSound()?.start()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error playing rep sound: ${e.message}")
+        }
+    }
+    
+    private fun showRepDetectedFeedback() {
+        try {
+            // Flash the counter area to show rep was detected
+            val counterLayout = view?.findViewById<LinearLayout>(R.id.layout_counter)
+            counterLayout?.let { layout ->
+                layout.alpha = 0.3f
+                layout.postDelayed({
+                    layout.alpha = 1.0f
+                }, 200)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error showing rep feedback: ${e.message}")
+        }
+    }
+    
+    private fun showSnackbar(message: String) {
+        try {
+            view?.let { Snackbar.make(it, message, Snackbar.LENGTH_SHORT).show() }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error showing snackbar: ${e.message}")
         }
     }
     
@@ -172,7 +260,9 @@ class WorkoutFragment : Fragment() {
         val layoutCounter = view.findViewById<LinearLayout>(R.id.layout_counter)
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
+        val automaticStatus = view.findViewById<TextView>(R.id.text_automatic_status)
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
+        val buttonAutomaticCounting = view.findViewById<MaterialButton>(R.id.button_automatic_counting)
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
         val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
@@ -192,9 +282,12 @@ class WorkoutFragment : Fragment() {
         // Initialize modern audio system
         initializeSoundPool()
         
+        // Initialize automatic counter for pocket detection
+        initializeAutomaticCounter()
+        
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
-        // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw.final_beep)
+        // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw/final_beep)
 
         // Add touch-to-count functionality for push-ups and squats
         layoutCounter.setOnClickListener {
@@ -276,6 +369,29 @@ class WorkoutFragment : Fragment() {
                 acquireWakeLock()
             }
         }
+        
+        // Automatic counting button
+        buttonAutomaticCounting.setOnClickListener {
+            if (isAutomaticCountingEnabled) {
+                // Disable automatic counting
+                isAutomaticCountingEnabled = false
+                stopAutomaticCounting()
+                buttonAutomaticCounting.text = "Enable Pocket Counting"
+                buttonAutomaticCounting.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                automaticStatus.text = "Pocket counting disabled"
+                automaticStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                showSnackbar("Automatic counting disabled - Manual mode active")
+            } else {
+                // Enable automatic counting
+                isAutomaticCountingEnabled = true
+                startAutomaticCounting()
+                buttonAutomaticCounting.text = "Disable Pocket Counting"
+                buttonAutomaticCounting.setBackgroundColor(resources.getColor(android.R.color.holo_red_light, null))
+                automaticStatus.text = "Pocket counting active - Phone in pocket mode!"
+                automaticStatus.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
+                showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
+            }
+        }
 
         // Next exercise button
         buttonNextExercise.setOnClickListener {
@@ -285,10 +401,29 @@ class WorkoutFragment : Fragment() {
 
         // Show/hide increment/decrement for rep exercises
         fun updateCounterButtons() {
-            android.util.Log.d("WorkoutFragment", "updateCounterButtons called - exercise: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
+            android.util.Log.d("WorkoutFragment", "updateCounterButtons called - exercise: ${selectedExercise?.name}, type: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
             if (selectedExercise?.type == "rep") {
                 buttonIncrement.visibility = View.VISIBLE
                 buttonDecrement.visibility = View.VISIBLE
+                
+                // Check if exercise supports automatic counting
+                val supportsAutomatic = selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")
+                buttonAutomaticCounting.visibility = if (supportsAutomatic) View.VISIBLE else View.GONE
+                
+                if (supportsAutomatic) {
+                    automaticStatus.visibility = View.VISIBLE
+                } else {
+                    automaticStatus.visibility = View.GONE
+                    // Disable automatic counting for unsupported exercises
+                    if (isAutomaticCountingEnabled) {
+                        isAutomaticCountingEnabled = false
+                        stopAutomaticCounting()
+                        buttonAutomaticCounting.text = "Enable Pocket Counting"
+                        buttonAutomaticCounting.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                        automaticStatus.text = "Pocket counting disabled"
+                        automaticStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                    }
+                }
                 workoutTimer.visibility = View.VISIBLE
                 android.util.Log.d("WorkoutFragment", "Made buttons visible for rep exercise")
                 
@@ -602,6 +737,9 @@ class WorkoutFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         releaseWakeLock()
+        
+        // Stop automatic counting
+        stopAutomaticCounting()
         
         // Clean up SoundPool
         soundPool?.let { pool ->

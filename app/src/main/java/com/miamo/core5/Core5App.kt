@@ -7,6 +7,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.repository.ExerciseRepository
+import com.bumptech.glide.Glide
+import com.bumptech.glide.GlideBuilder
+import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
+import com.bumptech.glide.load.engine.cache.LruResourceCache
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -17,6 +21,13 @@ class Core5App : Application() {
     
     override fun onCreate() {
         super.onCreate()
+        
+        // Configure Glide with modern memory management to reduce ashmem warnings
+        Glide.init(this, GlideBuilder().apply {
+            val memoryCacheSize = MemorySizeCalculator.Builder(this@Core5App).build().memoryCacheSize.toLong()
+            setMemoryCache(LruResourceCache(memoryCacheSize))
+        })
+        
         seedDatabase()
     }
     

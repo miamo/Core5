@@ -1,0 +1,318 @@
+package com.miamo.core5.ui
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import kotlinx.coroutines.*
+import kotlin.math.*
+
+class AutomaticExerciseCounter(
+    private val context: Context,
+    private val onRepDetected: (Int) -> Unit,
+    private val onError: (String) -> Unit
+) {
+    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    private val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    
+    private var audioRecord: AudioRecord? = null
+    private var isRecording = false
+    private var isActive = false
+    
+    // Sensor data buffers
+    private val accelerometerBuffer = mutableListOf<Float>()
+    private val gyroscopeBuffer = mutableListOf<Float>()
+    private val audioBuffer = mutableListOf<Float>()
+    
+    // Detection parameters
+    private var lastRepTime = 0L
+    private var repCount = 0
+    private var confidence = 0.0
+    
+    // Thresholds for detection
+    private val MIN_REP_INTERVAL = 800L // Minimum time between reps (ms)
+    private val MIN_ACCELERATION_THRESHOLD = 2.0f // Minimum acceleration change
+    private val MIN_GYROSCOPE_THRESHOLD = 0.5f // Minimum rotation change
+    private val MIN_AUDIO_THRESHOLD = 100.0f // Minimum audio amplitude change (16-bit scale)
+    
+    // Kalman filter for sensor fusion
+    private var kalmanFilter = KalmanFilter()
+    
+    private val sensorListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent?) {
+            if (!isActive) return
+            
+            event?.let { sensorEvent ->
+                when (sensorEvent.sensor.type) {
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        val magnitude = sqrt(
+                            sensorEvent.values[0].pow(2) + 
+                            sensorEvent.values[1].pow(2) + 
+                            sensorEvent.values[2].pow(2)
+                        )
+                        accelerometerBuffer.add(magnitude)
+                        if (accelerometerBuffer.size > 50) accelerometerBuffer.removeAt(0)
+                    }
+                    Sensor.TYPE_GYROSCOPE -> {
+                        val magnitude = sqrt(
+                            sensorEvent.values[0].pow(2) + 
+                            sensorEvent.values[1].pow(2) + 
+                            sensorEvent.values[2].pow(2)
+                        )
+                        gyroscopeBuffer.add(magnitude)
+                        if (gyroscopeBuffer.size > 50) gyroscopeBuffer.removeAt(0)
+                    }
+                }
+                
+                // Analyze sensor data for rep detection
+                analyzeSensorData()
+            }
+        }
+        
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+    
+    fun start() {
+        if (isActive) return
+        
+        try {
+            // Start sensors
+            accelerometer?.let { sensor ->
+                sensorManager.registerListener(
+                    sensorListener, 
+                    sensor, 
+                    SensorManager.SENSOR_DELAY_GAME
+                )
+            }
+            
+            gyroscope?.let { sensor ->
+                sensorManager.registerListener(
+                    sensorListener, 
+                    sensor, 
+                    SensorManager.SENSOR_DELAY_GAME
+                )
+            }
+            
+            // Start audio recording
+            startAudioRecording()
+            
+            isActive = true
+            Log.d("AutomaticCounter", "Started automatic exercise counting")
+            
+        } catch (e: Exception) {
+            onError("Failed to start sensors: ${e.message}")
+        }
+    }
+    
+    fun stop() {
+        if (!isActive) return
+        
+        try {
+            // Stop sensors
+            sensorManager.unregisterListener(sensorListener)
+            
+            // Stop audio recording
+            stopAudioRecording()
+            
+            isActive = false
+            Log.d("AutomaticCounter", "Stopped automatic exercise counting")
+            
+        } catch (e: Exception) {
+            onError("Failed to stop sensors: ${e.message}")
+        }
+    }
+    
+    private fun startAudioRecording() {
+        try {
+            val bufferSize = AudioRecord.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            
+            audioRecord = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSize
+            )
+            
+            audioRecord?.startRecording()
+            isRecording = true
+            
+            // Start audio processing in background
+            CoroutineScope(Dispatchers.IO).launch {
+                processAudioData()
+            }
+            
+        } catch (e: Exception) {
+            Log.e("AutomaticCounter", "Failed to start audio recording: ${e.message}")
+        }
+    }
+    
+    private fun stopAudioRecording() {
+        try {
+            isRecording = false
+            audioRecord?.stop()
+            audioRecord?.release()
+            audioRecord = null
+        } catch (e: Exception) {
+            Log.e("AutomaticCounter", "Failed to stop audio recording: ${e.message}")
+        }
+    }
+    
+    private suspend fun processAudioData() {
+        val buffer = ShortArray(BUFFER_SIZE)
+        
+        while (isRecording && isActive) {
+            val readSize = audioRecord?.read(buffer, 0, BUFFER_SIZE) ?: 0
+            
+            if (readSize > 0) {
+                // Calculate audio amplitude from short values
+                val amplitude = buffer.take(readSize).map { abs(it.toFloat()) }.average().toFloat()
+                audioBuffer.add(amplitude)
+                
+                if (audioBuffer.size > 100) audioBuffer.removeAt(0)
+                
+                // Analyze audio for movement patterns
+                analyzeAudioData()
+            }
+            
+            delay(50) // Process every 50ms
+        }
+    }
+    
+    private fun analyzeSensorData() {
+        if (accelerometerBuffer.size < 20 || gyroscopeBuffer.size < 20) return
+        
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastRepTime < MIN_REP_INTERVAL) return
+        
+        // Calculate acceleration variance (indicates movement)
+        val accelVariance = calculateVariance(accelerometerBuffer)
+        val gyroVariance = calculateVariance(gyroscopeBuffer)
+        
+        // Detect squat pattern (down-up movement)
+        val isSquatPattern = detectSquatPattern(accelerometerBuffer, gyroscopeBuffer)
+        
+        if (isSquatPattern && accelVariance > MIN_ACCELERATION_THRESHOLD && gyroVariance > MIN_GYROSCOPE_THRESHOLD) {
+            // High confidence detection
+            confidence = 0.9
+            detectRep()
+        } else if (isSquatPattern && (accelVariance > MIN_ACCELERATION_THRESHOLD || gyroVariance > MIN_GYROSCOPE_THRESHOLD)) {
+            // Medium confidence - wait for audio confirmation
+            confidence = 0.6
+        }
+    }
+    
+    private fun analyzeAudioData() {
+        if (audioBuffer.size < 50) return
+        
+        // Calculate audio variance (indicates movement sounds)
+        val audioVariance = calculateVariance(audioBuffer)
+        
+        // If we have medium confidence from sensors and audio confirms movement
+        if (confidence > 0.5 && audioVariance > MIN_AUDIO_THRESHOLD) {
+            confidence = 0.8
+            detectRep()
+        }
+    }
+    
+    private fun detectSquatPattern(accelData: List<Float>, gyroData: List<Float>): Boolean {
+        if (accelData.size < 30 || gyroData.size < 30) return false
+        
+        // Look for characteristic squat pattern: down (decreasing acceleration) then up (increasing acceleration)
+        val recentAccel = accelData.takeLast(30)
+        val midPoint = recentAccel.size / 2
+        
+        val firstHalf = recentAccel.take(midPoint)
+        val secondHalf = recentAccel.takeLast(midPoint)
+        
+        val firstHalfAvg = firstHalf.average()
+        val secondHalfAvg = secondHalf.average()
+        
+        // Down then up pattern
+        return firstHalfAvg < secondHalfAvg && (secondHalfAvg - firstHalfAvg) > 1.0
+    }
+    
+    private fun calculateVariance(data: List<Float>): Float {
+        if (data.isEmpty()) return 0f
+        
+        val mean = data.average()
+        val variance = data.map { (it - mean).pow(2) }.average()
+        return variance.toFloat()
+    }
+    
+    private fun detectRep() {
+        val currentTime = System.currentTimeMillis()
+        
+        // Apply Kalman filter to reduce false positives
+        val filteredConfidence = kalmanFilter.update(confidence)
+        
+        if (filteredConfidence > 0.7) {
+            repCount++
+            lastRepTime = currentTime
+            confidence = 0.0
+            
+            // Notify UI on main thread
+            Handler(Looper.getMainLooper()).post {
+                onRepDetected(repCount)
+            }
+            
+            Log.d("AutomaticCounter", "Rep detected! Total: $repCount, Confidence: $filteredConfidence")
+        }
+    }
+    
+    fun reset() {
+        repCount = 0
+        confidence = 0.0
+        lastRepTime = 0L
+        accelerometerBuffer.clear()
+        gyroscopeBuffer.clear()
+        audioBuffer.clear()
+        kalmanFilter.reset()
+    }
+    
+    fun getCurrentCount(): Int = repCount
+    
+    fun getConfidence(): Double = confidence
+    
+    companion object {
+        private const val SAMPLE_RATE = 22050  // Lower sample rate for better performance
+        private const val BUFFER_SIZE = 512    // Smaller buffer for faster processing
+    }
+    
+    // Simple Kalman filter for sensor fusion
+    private inner class KalmanFilter {
+        private var estimate = 0.0
+        private var errorCovariance = 1.0
+        private val processNoise = 0.01
+        private val measurementNoise = 0.1
+        
+        fun update(measurement: Double): Double {
+            // Prediction step
+            val predictionErrorCovariance = errorCovariance + processNoise
+            
+            // Update step
+            val kalmanGain = predictionErrorCovariance / (predictionErrorCovariance + measurementNoise)
+            estimate = estimate + kalmanGain * (measurement - estimate)
+            errorCovariance = (1 - kalmanGain) * predictionErrorCovariance
+            
+            return estimate
+        }
+        
+        fun reset() {
+            estimate = 0.0
+            errorCovariance = 1.0
+        }
+    }
+}

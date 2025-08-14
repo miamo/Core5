@@ -121,6 +121,18 @@
                 android:gravity="center"
                 android:textStyle="bold" />
 
+            <!-- Automatic Counting Status -->
+            <TextView
+                android:id="@+id/text_automatic_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pocket counting disabled"
+                android:textSize="14sp"
+                android:textColor="?attr/colorSecondary"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:visibility="visible" />
+
             <!-- Workout Progress -->
             <LinearLayout
                 android:id="@+id/layout_workout_progress"
@@ -203,6 +215,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Start Full Workout"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_automatic_counting"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enable Pocket Counting"
+                    android:layout_marginTop="8dp"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
 
                 <com.google.android.material.button.MaterialButton
