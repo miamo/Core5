@@ -133,6 +133,25 @@
                 android:gravity="center"
                 android:visibility="visible" />
 
+            <TextView
+                android:id="@+id/text_voice_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Voice commands disabled"
+                android:textSize="14sp"
+                android:textColor="?attr/colorSecondary"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:visibility="visible" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_calibrate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Calibrate Exercise Detection"
+                android:layout_marginTop="8dp"
+                style="@style/Widget.MaterialComponents.Button.TextButton" />
+
             <!-- Workout Progress -->
             <LinearLayout
                 android:id="@+id/layout_workout_progress"
@@ -222,6 +241,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Enable Pocket Counting"
+                    android:layout_marginTop="8dp"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_voice_commands"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enable Voice Commands"
                     android:layout_marginTop="8dp"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
 

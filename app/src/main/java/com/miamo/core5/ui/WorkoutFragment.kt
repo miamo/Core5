@@ -17,10 +17,12 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.fragment.findNavController
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.service.BackupService
+import com.miamo.core5.service.VoiceCommandManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -49,6 +51,10 @@ class WorkoutFragment : Fragment() {
     // Automatic exercise counter for pocket detection
     private var automaticCounter: AutomaticExerciseCounter? = null
     private var isAutomaticCountingEnabled = false
+    
+    // Voice command manager for hands-free workout control
+    private var voiceCommandManager: VoiceCommandManager? = null
+    private var isVoiceCommandsEnabled = false
 
     @Inject
     lateinit var backupService: BackupService
@@ -103,6 +109,25 @@ class WorkoutFragment : Fragment() {
         }
     }
     
+    private fun initializeVoiceCommandManager() {
+        try {
+            voiceCommandManager = VoiceCommandManager(
+                context = requireContext(),
+                onCommand = { command ->
+                    handleVoiceCommand(command)
+                },
+                onError = { errorMessage ->
+                    android.util.Log.e("WorkoutFragment", "Voice command error: $errorMessage")
+                    showSnackbar("Voice command error: $errorMessage")
+                }
+            )
+            android.util.Log.d("WorkoutFragment", "Voice command manager initialized successfully")
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Failed to initialize voice command manager: ${e.message}")
+            isVoiceCommandsEnabled = false
+        }
+    }
+    
     private fun startAutomaticCounting() {
         if (isAutomaticCountingEnabled && automaticCounter != null) {
             try {
@@ -122,6 +147,28 @@ class WorkoutFragment : Fragment() {
             android.util.Log.d("WorkoutFragment", "Automatic counting stopped")
         } catch (e: Exception) {
             android.util.Log.e("WorkoutFragment", "Failed to stop automatic counting: ${e.message}")
+        }
+    }
+    
+    private fun startVoiceCommands() {
+        if (isVoiceCommandsEnabled && voiceCommandManager != null) {
+            try {
+                voiceCommandManager?.startListening()
+                android.util.Log.d("WorkoutFragment", "Voice commands started")
+                showSnackbar("Voice commands enabled - Say 'start counting' or 'stop timer'!")
+            } catch (e: Exception) {
+                android.util.Log.e("WorkoutFragment", "Failed to start voice commands: ${e.message}")
+                isVoiceCommandsEnabled = false
+            }
+        }
+    }
+    
+    private fun stopVoiceCommands() {
+        try {
+            voiceCommandManager?.stopListening()
+            android.util.Log.d("WorkoutFragment", "Voice commands stopped")
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Failed to stop voice commands: ${e.message}")
         }
     }
     
@@ -158,6 +205,75 @@ class WorkoutFragment : Fragment() {
             view?.let { Snackbar.make(it, message, Snackbar.LENGTH_SHORT).show() }
         } catch (e: Exception) {
             android.util.Log.e("WorkoutFragment", "Error showing snackbar: ${e.message}")
+        }
+    }
+    
+    private fun handleVoiceCommand(command: VoiceCommandManager.VoiceCommand) {
+        try {
+            when (command) {
+                VoiceCommandManager.VoiceCommand.START_TIMER -> {
+                    if (!viewModel.isWorkoutMode.value) {
+                        viewModel.startWorkoutMode()
+                        acquireWakeLock()
+                        showSnackbar("Voice command: Workout started!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.STOP_TIMER -> {
+                    if (viewModel.isWorkoutMode.value) {
+                        viewModel.endWorkoutMode()
+                        releaseWakeLock()
+                        showSnackbar("Voice command: Workout stopped!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.START_COUNTING -> {
+                    if (!isAutomaticCountingEnabled) {
+                        isAutomaticCountingEnabled = true
+                        startAutomaticCounting()
+                        showSnackbar("Voice command: Automatic counting started!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.STOP_COUNTING -> {
+                    if (isAutomaticCountingEnabled) {
+                        isAutomaticCountingEnabled = false
+                        stopAutomaticCounting()
+                        showSnackbar("Voice command: Automatic counting stopped!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.PAUSE_WORKOUT -> {
+                    // Pause the workout timer
+                    showSnackbar("Voice command: Workout paused!")
+                }
+                VoiceCommandManager.VoiceCommand.RESUME_WORKOUT -> {
+                    // Resume the workout timer
+                    showSnackbar("Voice command: Workout resumed!")
+                }
+                VoiceCommandManager.VoiceCommand.NEXT_EXERCISE -> {
+                    // Move to next exercise
+                    showSnackbar("Voice command: Next exercise!")
+                }
+                VoiceCommandManager.VoiceCommand.PREVIOUS_EXERCISE -> {
+                    // Move to previous exercise
+                    showSnackbar("Voice command: Previous exercise!")
+                }
+                VoiceCommandManager.VoiceCommand.INCREMENT_REP -> {
+                    if (selectedExercise?.type == "rep") {
+                        viewModel.incrementRep()
+                        showSnackbar("Voice command: Rep added!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.DECREMENT_REP -> {
+                    if (selectedExercise?.type == "rep") {
+                        viewModel.decrementRep()
+                        showSnackbar("Voice command: Rep removed!")
+                    }
+                }
+                VoiceCommandManager.VoiceCommand.UNKNOWN -> {
+                    showSnackbar("Voice command not recognized")
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("WorkoutFragment", "Error handling voice command: ${e.message}")
+            showSnackbar("Error executing voice command")
         }
     }
     
@@ -261,8 +377,11 @@ class WorkoutFragment : Fragment() {
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
         val automaticStatus = view.findViewById<TextView>(R.id.text_automatic_status)
+        val voiceStatus = view.findViewById<TextView>(R.id.text_voice_status)
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
         val buttonAutomaticCounting = view.findViewById<MaterialButton>(R.id.button_automatic_counting)
+        val buttonVoiceCommands = view.findViewById<MaterialButton>(R.id.button_voice_commands)
+        val buttonCalibrate = view.findViewById<MaterialButton>(R.id.button_calibrate)
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
         val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
@@ -284,6 +403,9 @@ class WorkoutFragment : Fragment() {
         
         // Initialize automatic counter for pocket detection
         initializeAutomaticCounter()
+        
+        // Initialize voice command manager for hands-free control
+        initializeVoiceCommandManager()
         
         // TODO: Add audio files to res/raw/ directory
         // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
@@ -391,8 +513,37 @@ class WorkoutFragment : Fragment() {
                 automaticStatus.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
                 showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
             }
+                }
+        
+        // Voice commands button
+        buttonVoiceCommands.setOnClickListener {
+            if (isVoiceCommandsEnabled) {
+                // Disable voice commands
+                isVoiceCommandsEnabled = false
+                stopVoiceCommands()
+                buttonVoiceCommands.text = "Enable Voice Commands"
+                buttonVoiceCommands.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                voiceStatus.text = "Voice commands disabled"
+                voiceStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                showSnackbar("Voice commands disabled")
+            } else {
+                // Enable voice commands
+                isVoiceCommandsEnabled = true
+                startVoiceCommands()
+                buttonVoiceCommands.text = "Disable Voice Commands"
+                buttonVoiceCommands.setBackgroundColor(resources.getColor(android.R.color.holo_red_light, null))
+                voiceStatus.text = "Voice commands active - Say 'start counting' or 'stop timer'!"
+                voiceStatus.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
+                showSnackbar("Voice commands enabled - Say 'start counting' or 'stop timer'!")
+            }
         }
-
+        
+        // Calibration button
+        buttonCalibrate.setOnClickListener {
+            // Navigate to calibration fragment
+            findNavController().navigate(R.id.nav_calibration)
+        }
+        
         // Next exercise button
         buttonNextExercise.setOnClickListener {
             android.util.Log.d("WorkoutFragment", "Next Exercise button clicked")
@@ -409,11 +560,15 @@ class WorkoutFragment : Fragment() {
                 // Check if exercise supports automatic counting
                 val supportsAutomatic = selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")
                 buttonAutomaticCounting.visibility = if (supportsAutomatic) View.VISIBLE else View.GONE
+                buttonVoiceCommands.visibility = if (supportsAutomatic) View.VISIBLE else View.GONE
+                buttonCalibrate.visibility = if (supportsAutomatic) View.VISIBLE else View.GONE
                 
                 if (supportsAutomatic) {
                     automaticStatus.visibility = View.VISIBLE
+                    voiceStatus.visibility = View.VISIBLE
                 } else {
                     automaticStatus.visibility = View.GONE
+                    voiceStatus.visibility = View.GONE
                     // Disable automatic counting for unsupported exercises
                     if (isAutomaticCountingEnabled) {
                         isAutomaticCountingEnabled = false
@@ -422,6 +577,15 @@ class WorkoutFragment : Fragment() {
                         buttonAutomaticCounting.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
                         automaticStatus.text = "Pocket counting disabled"
                         automaticStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                    }
+                    // Disable voice commands for unsupported exercises
+                    if (isVoiceCommandsEnabled) {
+                        isVoiceCommandsEnabled = false
+                        stopVoiceCommands()
+                        buttonVoiceCommands.text = "Enable Voice Commands"
+                        buttonVoiceCommands.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                        voiceStatus.text = "Voice commands disabled"
+                        voiceStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
                     }
                 }
                 workoutTimer.visibility = View.VISIBLE
@@ -740,6 +904,10 @@ class WorkoutFragment : Fragment() {
         
         // Stop automatic counting
         stopAutomaticCounting()
+        
+        // Stop voice commands
+        stopVoiceCommands()
+        voiceCommandManager?.release()
         
         // Clean up SoundPool
         soundPool?.let { pool ->

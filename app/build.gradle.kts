@@ -72,6 +72,13 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
     kapt("com.github.bumptech.glide:compiler:4.16.0")
     
+    // TensorFlow Lite for machine learning exercise detection
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+    implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
+    implementation("org.tensorflow:tensorflow-lite-metadata:0.4.4")
+    
+    // Speech recognition is built into Android framework - no additional dependency needed
+    
     // Gson for JSON conversion
     implementation("com.google.code.gson:gson:2.10.1")
     

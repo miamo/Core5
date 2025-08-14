@@ -16,4 +16,8 @@
         android:id="@+id/nav_photos"
         android:icon="@drawable/ic_photos"
         android:title="Photos" />
+    <item
+        android:id="@+id/nav_calibration"
+        android:icon="@drawable/ic_calibration"
+        android:title="Calibration" />
 </menu>

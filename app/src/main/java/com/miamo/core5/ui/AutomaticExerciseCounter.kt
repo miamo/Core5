@@ -13,6 +13,7 @@ import android.os.Looper
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlin.math.*
+import com.miamo.core5.ml.MLExerciseDetector
 
 class AutomaticExerciseCounter(
     private val context: Context,
@@ -26,6 +27,10 @@ class AutomaticExerciseCounter(
     private var audioRecord: AudioRecord? = null
     private var isRecording = false
     private var isActive = false
+    private var audioJob: Job? = null
+    
+    // ML Exercise Detector
+    private var mlDetector: MLExerciseDetector? = null
     
     // Sensor data buffers
     private val accelerometerBuffer = mutableListOf<Float>()
@@ -77,13 +82,31 @@ class AutomaticExerciseCounter(
             }
         }
         
-        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+            when (accuracy) {
+                SensorManager.SENSOR_STATUS_ACCURACY_LOW -> {
+                    Log.w("AutomaticCounter", "Sensor accuracy is low - ${sensor?.name ?: "Unknown"}")
+                }
+                SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> {
+                    Log.d("AutomaticCounter", "Sensor accuracy is medium - ${sensor?.name ?: "Unknown"}")
+                }
+                SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> {
+                    Log.d("AutomaticCounter", "Sensor accuracy is high - ${sensor?.name ?: "Unknown"}")
+                }
+                SensorManager.SENSOR_STATUS_UNRELIABLE -> {
+                    Log.w("AutomaticCounter", "Sensor accuracy is unreliable - ${sensor?.name ?: "Unknown"}")
+                }
+            }
+        }
     }
     
     fun start() {
         if (isActive) return
         
         try {
+            // Initialize ML detector
+            initializeMLDetector()
+            
             // Start sensors
             accelerometer?.let { sensor ->
                 sensorManager.registerListener(
@@ -107,8 +130,12 @@ class AutomaticExerciseCounter(
             isActive = true
             Log.d("AutomaticCounter", "Started automatic exercise counting")
             
+        } catch (e: SecurityException) {
+            onError("Sensor permission denied: ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            onError("Invalid sensor configuration: ${e.message}")
         } catch (e: Exception) {
-            onError("Failed to start sensors: ${e.message}")
+            onError("Unexpected error starting sensors: ${e.message}")
         }
     }
     
@@ -122,11 +149,39 @@ class AutomaticExerciseCounter(
             // Stop audio recording
             stopAudioRecording()
             
+            // Release ML detector
+            mlDetector?.release()
+            mlDetector = null
+            
             isActive = false
             Log.d("AutomaticCounter", "Stopped automatic exercise counting")
             
+        } catch (e: SecurityException) {
+            Log.e("AutomaticCounter", "Security error stopping sensors: ${e.message}")
+            onError("Security error stopping sensors: ${e.message}")
         } catch (e: Exception) {
+            Log.e("AutomaticCounter", "Failed to stop sensors: ${e.message}")
             onError("Failed to stop sensors: ${e.message}")
+        }
+    }
+    
+    private fun initializeMLDetector() {
+        try {
+            mlDetector = MLExerciseDetector(
+                context = context,
+                onModelLoaded = { success ->
+                    if (success) {
+                        Log.d("AutomaticCounter", "ML model loaded successfully")
+                    } else {
+                        Log.w("AutomaticCounter", "ML model failed to load")
+                    }
+                },
+                onError = { error ->
+                    Log.e("AutomaticCounter", "ML detector error: $error")
+                }
+            )
+        } catch (e: Exception) {
+            Log.e("AutomaticCounter", "Failed to initialize ML detector: ${e.message}")
         }
     }
     
@@ -149,22 +204,34 @@ class AutomaticExerciseCounter(
             audioRecord?.startRecording()
             isRecording = true
             
-            // Start audio processing in background
-            CoroutineScope(Dispatchers.IO).launch {
+            // Start audio processing with proper job management
+            audioJob = CoroutineScope(Dispatchers.IO).launch {
                 processAudioData()
             }
             
+        } catch (e: SecurityException) {
+            Log.e("AutomaticCounter", "Microphone permission denied: ${e.message}")
+            onError("Microphone permission denied: ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            Log.e("AutomaticCounter", "Invalid audio configuration: ${e.message}")
+            onError("Invalid audio configuration: ${e.message}")
         } catch (e: Exception) {
             Log.e("AutomaticCounter", "Failed to start audio recording: ${e.message}")
+            onError("Failed to start audio recording: ${e.message}")
         }
     }
     
     private fun stopAudioRecording() {
         try {
             isRecording = false
+            audioJob?.cancel() // Cancel the coroutine
             audioRecord?.stop()
             audioRecord?.release()
             audioRecord = null
+        } catch (e: SecurityException) {
+            Log.e("AutomaticCounter", "Security error stopping audio: ${e.message}")
+        } catch (e: IllegalStateException) {
+            Log.e("AutomaticCounter", "Audio not in recording state: ${e.message}")
         } catch (e: Exception) {
             Log.e("AutomaticCounter", "Failed to stop audio recording: ${e.message}")
         }
@@ -197,7 +264,22 @@ class AutomaticExerciseCounter(
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastRepTime < MIN_REP_INTERVAL) return
         
-        // Calculate acceleration variance (indicates movement)
+        // Use ML detection if available
+        if (mlDetector != null) {
+            val mlResult = mlDetector!!.detectExercise(accelerometerBuffer, gyroscopeBuffer)
+            
+            if (mlResult.confidence > 0.7) {
+                confidence = mlResult.confidence
+                Log.d("AutomaticCounter", "ML detected: ${mlResult.exerciseType}, confidence: ${mlResult.confidence}")
+                
+                if (mlResult.confidence > 0.8) {
+                    detectRep()
+                }
+                return
+            }
+        }
+        
+        // Fallback to traditional detection if ML fails or confidence is low
         val accelVariance = calculateVariance(accelerometerBuffer)
         val gyroVariance = calculateVariance(gyroscopeBuffer)
         
@@ -280,6 +362,10 @@ class AutomaticExerciseCounter(
         gyroscopeBuffer.clear()
         audioBuffer.clear()
         kalmanFilter.reset()
+        
+        // Cancel any running audio job
+        audioJob?.cancel()
+        audioJob = null
     }
     
     fun getCurrentCount(): Int = repCount
