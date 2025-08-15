@@ -16,5 +16,9 @@
         <item name="android:statusBarColor">@color/colorPrimaryVariant</item>
         <item name="android:navigationBarColor">@color/colorSurface</item>
         <item name="android:windowLightStatusBar">false</item>
+        
+        <!-- Bottom Navigation specific attributes -->
+        <item name="bottomNavigationStyle">@style/Widget.MaterialComponents.BottomNavigationView</item>
+        <item name="colorSurfaceVariant">@color/colorSurface</item>
     </style>
 </resources>

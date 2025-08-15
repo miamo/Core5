@@ -1,12 +1,16 @@
 package com.miamo.core5.service
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
+import androidx.core.content.ContextCompat
+import com.miamo.core5.util.PermissionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -161,6 +165,12 @@ class VoiceCommandManager(
             return
         }
         
+        // Check if we have RECORD_AUDIO permission
+        if (!PermissionManager.hasRecordAudioPermission(context)) {
+            onError("Microphone permission is required for voice commands. Please grant RECORD_AUDIO permission in app settings.")
+            return
+        }
+        
         try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -190,6 +200,10 @@ class VoiceCommandManager(
     }
     
     fun isListening(): Boolean = isListening
+    
+    fun hasRequiredPermissions(): Boolean {
+        return PermissionManager.hasRecordAudioPermission(context)
+    }
     
     fun release() {
         try {

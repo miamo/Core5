@@ -28,6 +28,7 @@ object DatabaseModule {
     ): Core5Database =
         Room.databaseBuilder(appContext, Core5Database::class.java, "core5_database")
             .addCallback(callback)
+            .addMigrations(Core5Database.MIGRATION_1_2, Core5Database.MIGRATION_2_3)
             .build()
 
     @Provides
@@ -47,6 +48,12 @@ object DatabaseModule {
 
     @Provides
     fun provideProgressPhotoRepository(dao: ProgressPhotoDao): ProgressPhotoRepository = ProgressPhotoRepository(dao)
+    
+    @Provides
+    fun provideUserProfileDao(db: Core5Database): UserProfileDao = db.userProfileDao()
+    
+    @Provides
+    fun provideUserProfileRepository(dao: UserProfileDao): UserProfileRepository = UserProfileRepository(dao)
 
     @Provides
     fun provideStatisticsRepository(

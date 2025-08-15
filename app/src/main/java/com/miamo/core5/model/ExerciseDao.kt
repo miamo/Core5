@@ -4,7 +4,7 @@ import androidx.room.*
 
 @Dao
 interface ExerciseDao {
-    @Query("SELECT * FROM exercises")
+    @Query("SELECT * FROM exercises ORDER BY displayOrder ASC")
     suspend fun getAll(): List<Exercise>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

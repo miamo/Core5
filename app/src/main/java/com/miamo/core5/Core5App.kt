@@ -7,10 +7,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.repository.ExerciseRepository
+import com.miamo.core5.util.MemoryManager
 import com.bumptech.glide.Glide
 import com.bumptech.glide.GlideBuilder
 import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
 import com.bumptech.glide.load.engine.cache.LruResourceCache
+import com.bumptech.glide.load.engine.cache.DiskLruCacheFactory
+import com.bumptech.glide.load.engine.bitmap_recycle.LruBitmapPool
+import com.bumptech.glide.load.engine.cache.ExternalPreferredCacheDiskCacheFactory
+import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
+import com.bumptech.glide.load.engine.cache.MemoryCacheAdapter
+import com.bumptech.glide.load.engine.cache.SafeKeyGenerator
+import com.bumptech.glide.signature.EmptySignature
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -22,11 +30,40 @@ class Core5App : Application() {
     override fun onCreate() {
         super.onCreate()
         
+        // Log initial memory information
+        MemoryManager.logMemoryInfo(this)
+        
         // Configure Glide with modern memory management to reduce ashmem warnings
         Glide.init(this, GlideBuilder().apply {
-            val memoryCacheSize = MemorySizeCalculator.Builder(this@Core5App).build().memoryCacheSize.toLong()
-            setMemoryCache(LruResourceCache(memoryCacheSize))
+            // Use modern memory cache with proper sizing
+            val memoryCacheSize = MemorySizeCalculator.Builder(this@Core5App)
+                .setMemoryCacheScreens(2.0f) // Reduce from default 4.0f
+                .build()
+                .memoryCacheSize
+                .toLong()
+            
+            // Set memory cache with reduced size to minimize ashmem usage
+            setMemoryCache(LruResourceCache(memoryCacheSize / 2))
+            
+            // Set bitmap pool with reduced size
+            val bitmapPoolSize = memoryCacheSize / 4
+            setBitmapPool(LruBitmapPool(bitmapPoolSize))
+            
+            // Use internal disk cache for better performance
+            setDiskCache(InternalCacheDiskCacheFactory(this@Core5App, "glide_cache", 100 * 1024 * 1024))
+            
+            // Set log level to reduce unnecessary logging
+            setLogLevel(android.util.Log.WARN)
         })
+        
+        // Clear old cache on app startup to reduce memory pressure
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                MemoryManager.clearCache(this@Core5App)
+            } catch (e: Exception) {
+                // Ignore cache clearing errors
+            }
+        }
         
         seedDatabase()
     }
@@ -47,6 +84,7 @@ class Core5App : Application() {
                     type = "timed",
                     description = "The handstand is an advanced exercise that trains shoulder strength and balance. It requires strong core muscles, good balance, and body control. In this exercise, you stand on your hands with extended arms and legs while keeping your body in a straight line. This exercise should be learned progressively.",
                     gifResName = "handstand_gif",
+                    displayOrder = 1,
                     tips = listOf(
                         "Practice against a wall first",
                         "Keep your body straight and tight",
@@ -65,6 +103,7 @@ class Core5App : Application() {
                     type = "rep",
                     description = "Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.",
                     gifResName = "pullup_gif",
+                    displayOrder = 2,
                     tips = listOf(
                         "Hang with arms fully extended",
                         "Pull your chin above the bar",
@@ -83,6 +122,7 @@ class Core5App : Application() {
                     type = "rep",
                     description = "Push-ups are a classic upper body exercise that targets chest, shoulders, and triceps. They strengthen the entire upper body and improve stability. In this exercise, you support yourself on your hands and toes and lower your body in a controlled manner before pushing back up.",
                     gifResName = "pushup_gif",
+                    displayOrder = 3,
                     tips = listOf(
                         "Keep your body in a straight line from head to heels",
                         "Lower your chest to the ground",
@@ -101,6 +141,7 @@ class Core5App : Application() {
                     type = "rep",
                     description = "Squats are a fundamental lower body exercise that targets quadriceps, glutes, and core muscles. They improve leg strength, stability, and mobility. In this exercise, you stand with feet shoulder-width apart and lower your hips in a controlled manner as if sitting back into a chair.",
                     gifResName = "squat_gif",
+                    displayOrder = 4,
                     tips = listOf(
                         "Stand with feet shoulder-width apart",
                         "Lower your hips back and down",
@@ -119,6 +160,7 @@ class Core5App : Application() {
                     type = "timed",
                     description = "The plank is an isometric core exercise that builds stability and endurance. It trains the deep abdominal muscles, lower back, and shoulders. In this exercise, you hold your body in a straight line, supported on your forearms and toes, while actively engaging your core muscles.",
                     gifResName = "plank_gif",
+                    displayOrder = 5,
                     tips = listOf(
                         "Hold your body in a straight line",
                         "Engage your core muscles",

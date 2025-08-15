@@ -1,13 +1,19 @@
 package com.miamo.core5
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.service.BackupService
+import com.miamo.core5.util.PermissionManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +26,23 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var backupService: BackupService
+    
+    // Permission launcher for RECORD_AUDIO
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            // Permission granted, voice commands can now work
+            android.util.Log.d("MainActivity", "RECORD_AUDIO permission granted")
+        } else {
+            // Permission denied, show message to user
+            Snackbar.make(
+                findViewById(android.R.id.content),
+                "Microphone permission is required for voice commands. You can enable it in app settings.",
+                Snackbar.LENGTH_LONG
+            ).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,16 +52,36 @@ class MainActivity : AppCompatActivity() {
         navController = navHostFragment.navController
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottom_navigation)
-        bottomNav.setupWithNavController(navController)
+        
+        // Set up the menu programmatically to avoid inflation issues
+        try {
+            bottomNav.inflateMenu(R.menu.bottom_nav_menu)
+            bottomNav.setupWithNavController(navController)
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error setting up bottom navigation: ${e.message}", e)
+            // Fallback: hide the bottom navigation if there's an error
+            bottomNav.visibility = View.GONE
+        }
 
-        // Check for and restore backup data on app start
-        checkAndRestoreBackup()
+        // Check and request RECORD_AUDIO permission for voice commands
+        checkAudioPermission()
+        
+        // Check for and restore backup data on app start (delayed to ensure Hilt is ready)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            checkAndRestoreBackup()
+        }, 1000) // Delay by 1 second
     }
 
     private fun checkAndRestoreBackup() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 android.util.Log.d("MainActivity", "Checking for backup data...")
+                
+                // Safely check if backup service is initialized
+                if (!::backupService.isInitialized) {
+                    android.util.Log.w("MainActivity", "Backup service not initialized yet")
+                    return@launch
+                }
                 
                 // List all available backups for debugging
                 val allBackups = backupService.listAllBackups(this@MainActivity)
@@ -97,6 +140,13 @@ class MainActivity : AppCompatActivity() {
                 // Silent fail for auto restore - don't show error to user
                 android.util.Log.e("MainActivity", "Auto restore failed: ${e.message}", e)
             }
+        }
+    }
+    
+    private fun checkAudioPermission() {
+        if (!PermissionManager.hasRecordAudioPermission(this)) {
+            // Request permission if not granted
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 }

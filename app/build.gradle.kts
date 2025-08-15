@@ -28,16 +28,31 @@ android {
                 "proguard-rules.pro"
             )
         }
+        debug {
+            // Add debug-specific configurations for memory management
+            isDebuggable = true
+        }
     }
+    
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    
     kotlinOptions {
         jvmTarget = "11"
     }
+    
     buildFeatures {
         viewBinding = true
+    }
+    
+    // Add packaging options to help with memory management
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            pickFirsts += "META-INF/gradle/incremental.annotation.processors"
+        }
     }
 }
 
@@ -72,10 +87,17 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
     kapt("com.github.bumptech.glide:compiler:4.16.0")
     
+    // Add Glide memory management modules
+    implementation("com.github.bumptech.glide:annotations:4.16.0")
+    implementation("com.github.bumptech.glide:okhttp3-integration:4.16.0")
+    
     // TensorFlow Lite for machine learning exercise detection
     implementation("org.tensorflow:tensorflow-lite:2.14.0")
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
     implementation("org.tensorflow:tensorflow-lite-metadata:0.4.4")
+    
+    // Add memory management libraries
+    implementation("androidx.collection:collection-ktx:1.4.0")
     
     // Speech recognition is built into Android framework - no additional dependency needed
     
