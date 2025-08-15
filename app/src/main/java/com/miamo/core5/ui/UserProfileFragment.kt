@@ -146,24 +146,8 @@ class UserProfileFragment : Fragment() {
                     val workoutLevel = workoutLevels[workoutLevelSpinner.selectedItemPosition]
                     val memoryProfile = memoryProfiles[memoryProfileSpinner.selectedItemPosition]
                     
-                    val newProfile = UserProfile(
-                        name = name,
-                        age = age,
-                        weight = weight,
-                        height = height,
-                        workoutLevel = workoutLevel,
-                        preferredWorkoutDuration = 30,
-                        restTimeBetweenExercises = 60,
-                        targetWorkoutsPerWeek = 3,
-                        favoriteExercises = emptyList(),
-                        avoidExercises = emptyList(),
-                        memoryProfile = memoryProfile,
-                        personalRecords = emptyMap(),
-                        weeklyGoal = 3,
-                        currentStreak = 0
-                    )
-                    
-                    viewModel.updateProfile(newProfile)
+                    // Create new profile using the repository method
+                    viewModel.createNewProfile(name, age, weight, height, workoutLevel, memoryProfile)
                 }
             }
             .setNegativeButton("Cancel", null)

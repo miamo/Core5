@@ -64,7 +64,6 @@
                 android:layout_height="wrap_content"
                 android:text="Edit"
                 android:layout_marginEnd="8dp"
-                style="@style/Widget.Material3.Button.TextButton"
                 app:icon="@android:drawable/ic_menu_edit" />
 
             <com.google.android.material.button.MaterialButton
@@ -72,7 +71,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Delete"
-                style="@style/Widget.Material3.Button.TextButton"
                 app:icon="@android:drawable/ic_menu_delete"
                 android:textColor="?attr/colorError" />
 

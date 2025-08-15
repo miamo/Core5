@@ -23,6 +23,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.service.BackupService
 import com.miamo.core5.service.VoiceCommandManager
+import com.miamo.core5.ui.UserProfileViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class WorkoutFragment : Fragment() {
     private val viewModel: WorkoutViewModel by viewModels()
+    private val userProfileViewModel: UserProfileViewModel by viewModels()
     private var exerciseList: List<com.miamo.core5.model.Exercise> = emptyList()
     private var selectedExercise: com.miamo.core5.model.Exercise? = null
     private var lastTimerValue: Int = 60
@@ -494,6 +496,14 @@ class WorkoutFragment : Fragment() {
         
         // Automatic counting button
         buttonAutomaticCounting.setOnClickListener {
+            // Check if automatic counting is enabled in profile settings
+            userProfileViewModel.activeProfile.value?.let { profile ->
+                if (!profile.enableAutoCounting) {
+                    showSnackbar("Pocket counting is disabled in profile settings. Enable it in Settings to use this feature.")
+                    return@setOnClickListener
+                }
+            }
+            
             if (isAutomaticCountingEnabled) {
                 // Disable automatic counting
                 isAutomaticCountingEnabled = false
@@ -513,10 +523,18 @@ class WorkoutFragment : Fragment() {
                 automaticStatus.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
                 showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
             }
-                }
+        }
         
         // Voice commands button
         buttonVoiceCommands.setOnClickListener {
+            // Check if voice commands are enabled in profile settings
+            userProfileViewModel.activeProfile.value?.let { profile ->
+                if (!profile.enableVoiceCommands) {
+                    showSnackbar("Voice commands are disabled in profile settings. Enable it in Settings to use this feature.")
+                    return@setOnClickListener
+                }
+            }
+            
             if (isVoiceCommandsEnabled) {
                 // Disable voice commands
                 isVoiceCommandsEnabled = false
@@ -538,10 +556,10 @@ class WorkoutFragment : Fragment() {
             }
         }
         
-        // Calibration button
+        // Calibration button - temporarily disabled since calibration tab was removed
         buttonCalibrate.setOnClickListener {
-            // Navigate to calibration fragment
-            findNavController().navigate(R.id.nav_calibration)
+            // Show a message that calibration is available in settings
+            Snackbar.make(requireView(), "Calibration moved to settings", Snackbar.LENGTH_SHORT).show()
         }
         
         // Next exercise button
@@ -894,6 +912,49 @@ class WorkoutFragment : Fragment() {
             }
         }
 
+        // Observe user profile settings for automatic counting and voice commands
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                userProfileViewModel.activeProfile.collectLatest { profile ->
+                    profile?.let { userProfile ->
+                        // Update automatic counting based on profile setting
+                        if (!userProfile.enableAutoCounting && isAutomaticCountingEnabled) {
+                            isAutomaticCountingEnabled = false
+                            stopAutomaticCounting()
+                            buttonAutomaticCounting.text = "Enable Pocket Counting"
+                            buttonAutomaticCounting.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                            automaticStatus.text = "Pocket counting disabled"
+                            automaticStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                        }
+                        
+                        // Update voice commands based on profile setting
+                        if (!userProfile.enableVoiceCommands && isVoiceCommandsEnabled) {
+                            isVoiceCommandsEnabled = false
+                            stopVoiceCommands()
+                            buttonVoiceCommands.text = "Enable Voice Commands"
+                            buttonVoiceCommands.setBackgroundColor(resources.getColor(android.R.color.holo_blue_light, null))
+                            voiceStatus.text = "Voice commands disabled"
+                            voiceStatus.setTextColor(resources.getColor(android.R.color.holo_red_light, null))
+                        }
+                        
+                        // Update button states based on profile settings
+                        buttonAutomaticCounting.isEnabled = userProfile.enableAutoCounting
+                        buttonVoiceCommands.isEnabled = userProfile.enableVoiceCommands
+                        
+                        // Show message if features are disabled in profile
+                        if (!userProfile.enableAutoCounting) {
+                            automaticStatus.text = "Pocket counting disabled in profile settings"
+                            showSnackbar("Go to Settings → Profiles to enable pocket counting")
+                        }
+                        if (!userProfile.enableVoiceCommands) {
+                            voiceStatus.text = "Voice commands disabled in profile settings"
+                            showSnackbar("Go to Settings → Profiles to enable voice commands")
+                        }
+                    }
+                }
+            }
+        }
+        
         viewModel.loadExercises()
         return view
     }

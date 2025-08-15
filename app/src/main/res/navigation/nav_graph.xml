@@ -41,13 +41,13 @@
         android:label="Photos" />
 
     <fragment
-        android:id="@+id/nav_calibration"
-        android:name="com.miamo.core5.ui.CalibrationFragment"
-        android:label="Calibration" />
-
-    <fragment
         android:id="@+id/nav_profiles"
         android:name="com.miamo.core5.ui.UserProfileFragment"
         android:label="Profiles" />
+
+    <fragment
+        android:id="@+id/nav_settings"
+        android:name="com.miamo.core5.ui.SettingsFragment"
+        android:label="Settings" />
 
 </navigation>

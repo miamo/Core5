@@ -66,14 +66,44 @@ class UserProfileViewModel @Inject constructor(
         }
     }
     
-    fun createNewProfile(name: String) {
+    fun createNewProfile(
+        name: String,
+        age: Int,
+        weight: Float,
+        height: Float,
+        workoutLevel: WorkoutLevel,
+        memoryProfile: MemoryProfile
+    ) {
         viewModelScope.launch {
             try {
                 _isLoading.value = true
-                val newProfile = userProfileRepository.createDefaultProfile(name)
-                _activeProfile.value = newProfile
+                
+                val newProfile = UserProfile(
+                    name = name,
+                    age = age,
+                    weight = weight,
+                    height = height,
+                    workoutLevel = workoutLevel,
+                    preferredWorkoutDuration = 30,
+                    restTimeBetweenExercises = 60,
+                    targetWorkoutsPerWeek = 3,
+                    favoriteExercises = emptyList(),
+                    avoidExercises = emptyList(),
+                    memoryProfile = memoryProfile,
+                    personalRecords = emptyMap(),
+                    weeklyGoal = 3,
+                    currentStreak = 0
+                )
+                
+                val createdProfile = userProfileRepository.createUserProfile(newProfile)
+                _activeProfile.value = createdProfile
                 _errorMessage.value = null
+                
+                // Refresh the profiles list
+                loadUserProfiles()
+                
             } catch (e: Exception) {
+                android.util.Log.e("UserProfileViewModel", "Error creating profile: ${e.message}", e)
                 _errorMessage.value = "Failed to create profile: ${e.message}"
             } finally {
                 _isLoading.value = false

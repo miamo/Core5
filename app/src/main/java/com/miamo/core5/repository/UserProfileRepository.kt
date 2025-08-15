@@ -63,6 +63,12 @@ class UserProfileRepository @Inject constructor(
     suspend fun updatePersonalRecords(profileId: Long, personalRecords: Map<String, Int>) = 
         userProfileDao.updatePersonalRecords(profileId, personalRecords)
     
+    // Create a new user profile with custom values
+    suspend fun createUserProfile(userProfile: UserProfile): UserProfile {
+        val profileId = insertUserProfile(userProfile)
+        return userProfile.copy(id = profileId)
+    }
+    
     // Create a new user profile with default values
     suspend fun createDefaultProfile(name: String): UserProfile {
         val defaultProfile = UserProfile(

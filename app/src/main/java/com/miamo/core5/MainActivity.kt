@@ -55,8 +55,25 @@ class MainActivity : AppCompatActivity() {
         
         // Set up the menu programmatically to avoid inflation issues
         try {
+            android.util.Log.d("MainActivity", "Setting up bottom navigation...")
+            android.util.Log.d("MainActivity", "Bottom nav found: ${bottomNav != null}")
+            
+            // Inflate the menu
             bottomNav.inflateMenu(R.menu.bottom_nav_menu)
+            android.util.Log.d("MainActivity", "Menu inflated successfully")
+            
+            // Set up with navigation controller
             bottomNav.setupWithNavController(navController)
+            android.util.Log.d("MainActivity", "Navigation controller setup complete")
+            
+            // Log the number of menu items
+            val menu = bottomNav.menu
+            android.util.Log.d("MainActivity", "Menu items count: ${menu.size()}")
+            for (i in 0 until menu.size()) {
+                val item = menu.getItem(i)
+                android.util.Log.d("MainActivity", "Menu item $i: ${item.title} (ID: ${item.itemId})")
+            }
+            
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Error setting up bottom navigation: ${e.message}", e)
             // Fallback: hide the bottom navigation if there's an error
