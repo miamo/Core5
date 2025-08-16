@@ -27,6 +27,22 @@ interface UserProfileDao {
     @Update
     suspend fun updateUserProfile(userProfile: UserProfile)
     
+    // Specific update methods for individual settings to ensure profile isolation
+    @Query("UPDATE user_profiles SET enableAutoCounting = :enabled, lastUpdated = :timestamp WHERE id = :profileId")
+    suspend fun updateAutoCounting(profileId: Long, enabled: Boolean, timestamp: Long)
+    
+    @Query("UPDATE user_profiles SET enableVoiceCommands = :enabled, lastUpdated = :timestamp WHERE id = :profileId")
+    suspend fun updateVoiceCommands(profileId: Long, enabled: Boolean, timestamp: Long)
+    
+    @Query("UPDATE user_profiles SET enableProgressPhotos = :enabled, lastUpdated = :timestamp WHERE id = :profileId")
+    suspend fun updateProgressPhotos(profileId: Long, enabled: Boolean, timestamp: Long)
+    
+    @Query("UPDATE user_profiles SET enableAchievements = :enabled, lastUpdated = :timestamp WHERE id = :profileId")
+    suspend fun updateAchievements(profileId: Long, enabled: Boolean, timestamp: Long)
+    
+    @Query("UPDATE user_profiles SET isActive = :isActive, lastUpdated = :timestamp WHERE id = :profileId")
+    suspend fun updateActiveStatus(profileId: Long, isActive: Boolean, timestamp: Long)
+    
     @Delete
     suspend fun deleteUserProfile(userProfile: UserProfile)
     

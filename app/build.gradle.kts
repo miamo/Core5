@@ -104,6 +104,9 @@ dependencies {
     // Gson for JSON conversion
     implementation("com.google.code.gson:gson:2.10.1")
     
+    // Google Play Services base for availability checking
+    implementation("com.google.android.gms:play-services-base:18.3.0")
+    
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

@@ -28,6 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.Locale
 
 @AndroidEntryPoint
 class WorkoutFragment : Fragment() {
@@ -190,7 +191,7 @@ class WorkoutFragment : Fragment() {
     private fun showRepDetectedFeedback() {
         try {
             // Flash the counter area to show rep was detected
-            val counterLayout = view?.findViewById<LinearLayout>(R.id.layout_counter)
+            val counterLayout = view?.findViewById<TextView>(R.id.text_timer_counter)
             counterLayout?.let { layout ->
                 layout.alpha = 0.3f
                 layout.postDelayed({
@@ -375,7 +376,7 @@ class WorkoutFragment : Fragment() {
         val buttonIncrement = view.findViewById<MaterialButton>(R.id.button_increment)
         val buttonDecrement = view.findViewById<MaterialButton>(R.id.button_decrement)
         val buttonLog = view.findViewById<MaterialButton>(R.id.button_log_workout)
-        val layoutCounter = view.findViewById<LinearLayout>(R.id.layout_counter)
+        val layoutCounter = view.findViewById<TextView>(R.id.text_timer_counter)
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
@@ -383,7 +384,7 @@ class WorkoutFragment : Fragment() {
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
         val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
-        val layoutWorkoutProgress = view.findViewById<LinearLayout>(R.id.layout_workout_progress)
+        val layoutWorkoutProgress = view.findViewById<com.google.android.material.card.MaterialCardView>(R.id.layout_workout_progress)
 
         // Countdown overlay elements
         val countdownOverlay = view.findViewById<LinearLayout>(R.id.countdown_overlay)
@@ -665,7 +666,7 @@ class WorkoutFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.timerSeconds.collectLatest { seconds ->
                     if (selectedExercise?.type == "timed") {
-                        timerCounter.text = String.format("%02d:%02d", seconds / 60, seconds % 60)
+                        timerCounter.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
                         lastTimerValue = seconds
                     }
                 }
@@ -687,7 +688,7 @@ class WorkoutFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.timerSeconds.collectLatest { seconds ->
                     if (selectedExercise?.type == "rep") {
-                        workoutTimer.text = String.format("%02d:%02d", seconds / 60, seconds % 60)
+                        workoutTimer.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
                     }
                 }
             }
@@ -746,7 +747,7 @@ class WorkoutFragment : Fragment() {
                     if (viewModel.isRegenerationActive.value) {
                         val minutes = seconds / 60
                         val remainingSeconds = seconds % 60
-                        regenerationText.text = String.format("%02d:%02d", minutes, remainingSeconds)
+                        regenerationText.text = String.format(Locale.US, "%02d:%02d", minutes, remainingSeconds)
                         
                         // Play whistle sound when regeneration timer ends
                         if (seconds == 0) {

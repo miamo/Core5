@@ -35,7 +35,7 @@ class PhotoDetailDialogFragment : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_photo_detail, null)
+        val view = layoutInflater.inflate(R.layout.dialog_photo_detail, null)
         val image = view.findViewById<ImageView>(R.id.image_full)
         val textDate = view.findViewById<TextView>(R.id.text_date)
         val textTag = view.findViewById<TextView>(R.id.text_tag)

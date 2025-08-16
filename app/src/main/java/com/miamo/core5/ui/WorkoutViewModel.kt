@@ -109,7 +109,8 @@ class WorkoutViewModel @Inject constructor(
             _currentRound.value = 1
             _workoutProgress.value = 0f
             selectExercise(exercises[0])
-            startCountdown()
+            // Don't automatically start countdown - let user decide when to start
+            // startCountdown()
         }
     }
 

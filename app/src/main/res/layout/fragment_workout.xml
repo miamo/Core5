@@ -7,8 +7,9 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="24dp"
-        android:layout_marginTop="32dp">
+        android:padding="20dp"
+        android:layout_marginTop="16dp"
+        android:clipToPadding="false">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -16,140 +17,190 @@
             android:orientation="vertical"
             android:gravity="center_horizontal">
 
-            <!-- Exercise Selection Dropdown -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/exercise_dropdown_layout"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            <!-- Exercise Selection Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp">
-
-                <AutoCompleteTextView
-                    android:id="@+id/exercise_dropdown"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Select Exercise"
-                    android:inputType="none"
-                    android:focusable="false"
-                    android:clickable="true" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Pictogram and Name -->
-            <ImageView
-                android:id="@+id/image_pictogram"
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                android:src="@drawable/ic_exercise_placeholder"
-                android:contentDescription="Exercise pictogram"
-                android:layout_marginTop="8dp" />
-
-            <TextView
-                android:id="@+id/text_exercise_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Exercise Name"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline6"
-                android:layout_marginTop="8dp"
-                android:textColor="?attr/colorOnBackground" />
-
-            <!-- Timer/Counter Display -->
-            <LinearLayout
-                android:id="@+id/layout_counter"
-                android:layout_width="200dp"
-                android:layout_height="200dp"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:layout_gravity="center"
-                android:layout_marginTop="16dp"
-                android:padding="16dp"
-                android:background="@drawable/counter_background"
-                android:clickable="false"
-                android:focusable="false">
-
-                <TextView
-                    android:id="@+id/text_timer_counter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="00:00"
-                    android:textSize="64sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFD700"
-                    android:gravity="center"
-                    android:layout_gravity="center"
-                    android:layout_marginTop="-10dp"
-                    android:shadowColor="@android:color/black"
-                    android:shadowDx="2"
-                    android:shadowDy="2"
-                    android:shadowRadius="4" />
+                android:layout_marginBottom="24dp"
+                style="@style/Widget.Core5.CardView.Elevated">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:layout_marginTop="8dp">
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/button_decrement"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:text="-"
-                        android:visibility="gone"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Select Exercise"
+                        android:textAppearance="@style/TextAppearance.Core5.Headline3"
+                        android:layout_marginBottom="16dp"
+                        android:textColor="?attr/colorOnSurface" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/button_increment"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:text="+"
-                        android:visibility="gone"
-                        android:layout_marginStart="8dp"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/exercise_dropdown_layout"
+                        style="@style/Widget.Core5.TextInputLayout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <AutoCompleteTextView
+                            android:id="@+id/exercise_dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="Choose your exercise"
+                            android:inputType="none"
+                            android:focusable="false"
+                            android:clickable="true"
+                            android:textSize="16sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
                 </LinearLayout>
-            </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Touch Indicator for Push-ups -->
+            <!-- Exercise Info Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                style="@style/Widget.Core5.CardView.Elevated">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center_horizontal"
+                    android:padding="24dp">
+
+                    <ImageView
+                        android:id="@+id/image_pictogram"
+                        android:layout_width="80dp"
+                        android:layout_height="80dp"
+                        android:src="@drawable/ic_exercise_placeholder"
+                        android:contentDescription="Exercise pictogram"
+                        android:layout_marginBottom="16dp" />
+
+                    <TextView
+                        android:id="@+id/text_exercise_name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Exercise Name"
+                        android:textAppearance="@style/TextAppearance.Core5.Headline2"
+                        android:textColor="?attr/colorOnSurface"
+                        android:gravity="center" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Timer/Counter Display Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                style="@style/Widget.Core5.CardView.Elevated">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:padding="32dp">
+
+                    <TextView
+                        android:id="@+id/text_timer_counter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="00:00"
+                        android:textSize="72sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/workout_primary"
+                        android:gravity="center"
+                        android:layout_marginBottom="16dp"
+                        android:fontFamily="sans-serif-light"
+                        android:shadowColor="@android:color/black"
+                        android:shadowDx="2"
+                        android:shadowDy="2"
+                        android:shadowRadius="6" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:visibility="gone">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/button_decrement"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:text="-"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            style="@style/Widget.Core5.Button.Small" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/button_increment"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:text="+"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:layout_marginStart="16dp"
+                            style="@style/Widget.Core5.Button.Small" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Touch Indicator -->
             <TextView
                 android:id="@+id/text_touch_indicator"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Tap the circle to count push-ups"
-                android:textSize="16sp"
+                android:textAppearance="@style/TextAppearance.Core5.Body1"
                 android:textColor="?attr/colorPrimary"
-                android:layout_marginTop="12dp"
+                android:layout_marginBottom="24dp"
                 android:visibility="gone"
                 android:gravity="center"
-                android:textStyle="bold" />
+                android:background="@drawable/touch_indicator_background"
+                android:padding="12dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp" />
 
 
 
 
 
-            <!-- Workout Progress -->
-            <LinearLayout
+            <!-- Workout Progress Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layout_workout_progress"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:layout_marginTop="16dp"
-                android:visibility="gone">
+                android:layout_marginBottom="24dp"
+                android:visibility="gone"
+                style="@style/Widget.Core5.CardView.Compact">
 
-                <TextView
-                    android:id="@+id/text_workout_progress"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Exercise 1 of 5"
-                    android:textSize="16sp"
-                    android:textColor="?attr/colorPrimary"
-                    android:layout_gravity="center"
-                    android:layout_marginBottom="8dp" />
-
-                <com.google.android.material.progressindicator.LinearProgressIndicator
-                    android:id="@+id/progress_workout"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp" />
-            </LinearLayout>
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:id="@+id/text_workout_progress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Exercise 1 of 5"
+                        android:textAppearance="@style/TextAppearance.Core5.Headline3"
+                        android:textColor="?attr/colorPrimary"
+                        android:layout_gravity="center"
+                        android:layout_marginBottom="16dp" />
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progress_workout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        style="@style/Widget.Core5.ProgressIndicator" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Timer Display for Rep Exercises -->
             <TextView
@@ -157,77 +208,117 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="00:00"
-                android:textSize="24sp"
-                android:textStyle="bold"
-                android:layout_marginTop="16dp"
+                android:textAppearance="@style/TextAppearance.Core5.Headline2"
                 android:textColor="?attr/colorSecondary"
-                android:visibility="gone" />
+                android:layout_marginBottom="24dp"
+                android:visibility="gone"
+                android:gravity="center" />
 
-            <!-- Controls -->
-            <LinearLayout
+            <!-- Control Buttons Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_marginTop="24dp">
+                android:layout_marginBottom="24dp"
+                style="@style/Widget.Core5.CardView.Compact">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_start"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Start"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_pause"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Pause"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_marginStart="16dp" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Workout Controls"
+                        android:textAppearance="@style/TextAppearance.Core5.Headline3"
+                        android:textColor="?attr/colorOnSurface"
+                        android:layout_gravity="center"
+                        android:layout_marginBottom="20dp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_reset"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Reset"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_marginStart="16dp" />
-            </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center">
 
-            <!-- Workout Mode Controls -->
-            <LinearLayout
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/button_start"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Start"
+                            android:layout_marginEnd="8dp"
+                            style="@style/Widget.Core5.Button.Primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/button_pause"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Pause"
+                            android:layout_marginStart="8dp"
+                            style="@style/Widget.Core5.Button.Secondary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_reset"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Reset"
+                        android:layout_marginTop="16dp"
+                        style="@style/Widget.Core5.Button.Secondary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Workout Mode Controls Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:layout_marginTop="16dp">
+                android:layout_marginBottom="24dp"
+                style="@style/Widget.Core5.CardView.Compact">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_workout_mode"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Start Full Workout"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Workout Modes"
+                        android:textAppearance="@style/TextAppearance.Core5.Headline3"
+                        android:textColor="?attr/colorOnSurface"
+                        android:layout_gravity="center"
+                        android:layout_marginBottom="20dp" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_workout_mode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Start Full Workout"
+                        android:layout_marginBottom="16dp"
+                        style="@style/Widget.Core5.Button.Primary" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_next_exercise"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Next Exercise"
-                    android:layout_marginTop="8dp"
-                    android:visibility="gone"
-                    style="@style/Widget.MaterialComponents.Button" />
-            </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_next_exercise"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Next Exercise"
+                        android:visibility="gone"
+                        style="@style/Widget.Core5.Button.Secondary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
+            <!-- Log Workout Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_log_workout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Log Workout"
-                android:layout_marginTop="32dp"
-                style="@style/Widget.MaterialComponents.Button" />
+                android:layout_marginBottom="32dp"
+                style="@style/Widget.Core5.Button.Primary" />
         </LinearLayout>
     </ScrollView>
 
@@ -248,15 +339,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Get Ready!"
-            android:textSize="32sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFF"
+            android:textAppearance="@style/TextAppearance.Core5.Headline1"
+            android:textColor="@color/white"
             android:gravity="center"
             android:layout_marginBottom="32dp"
             android:shadowColor="@android:color/black"
             android:shadowDx="2"
             android:shadowDy="2"
-            android:shadowRadius="4" />
+            android:shadowRadius="6" />
 
         <TextView
             android:id="@+id/countdown_text"
@@ -265,8 +355,9 @@
             android:text="5"
             android:textSize="120sp"
             android:textStyle="bold"
-            android:textColor="#FFD700"
+            android:textColor="@color/workout_primary"
             android:gravity="center"
+            android:fontFamily="sans-serif-light"
             android:shadowColor="@android:color/black"
             android:shadowDx="4"
             android:shadowDy="4"
@@ -291,15 +382,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Regeneration Time!"
-            android:textSize="32sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFF"
+            android:textAppearance="@style/TextAppearance.Core5.Headline1"
+            android:textColor="@color/white"
             android:gravity="center"
             android:layout_marginBottom="32dp"
             android:shadowColor="@android:color/black"
             android:shadowDx="2"
             android:shadowDy="2"
-            android:shadowRadius="4" />
+            android:shadowRadius="6" />
 
         <TextView
             android:id="@+id/regeneration_text"
@@ -308,8 +398,9 @@
             android:text="02:00"
             android:textSize="120sp"
             android:textStyle="bold"
-            android:textColor="#00FF00"
+            android:textColor="@color/workout_success"
             android:gravity="center"
+            android:fontFamily="sans-serif-light"
             android:shadowColor="@android:color/black"
             android:shadowDx="4"
             android:shadowDy="4"
@@ -320,10 +411,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Rest and prepare for the next round"
-            android:textSize="18sp"
+            android:textAppearance="@style/TextAppearance.Core5.Body1"
             android:textColor="#CCCCCC"
             android:gravity="center"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="24dp"
             android:shadowColor="@android:color/black"
             android:shadowDx="1"
             android:shadowDy="1"

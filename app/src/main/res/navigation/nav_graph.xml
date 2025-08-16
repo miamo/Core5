@@ -52,6 +52,9 @@
         <action
             android:id="@+id/action_settings_to_calibration"
             app:destination="@id/calibrationFragment" />
+        <action
+            android:id="@+id/action_settings_to_user_profile"
+            app:destination="@id/nav_profiles" />
     </fragment>
 
     <fragment

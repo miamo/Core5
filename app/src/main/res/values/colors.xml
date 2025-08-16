@@ -1,14 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Primary Colors -->
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
+    <color name="purple_900">#FF1A0033</color>
+    
+    <!-- Secondary Colors -->
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
+    <color name="teal_900">#FF004D40</color>
+    
+    <!-- Accent Colors -->
+    <color name="accent_orange">#FFFF6B35</color>
+    <color name="accent_green">#FF4CAF50</color>
+    <color name="accent_blue">#FF2196F3</color>
+    <color name="accent_purple">#FF9C27B0</color>
+    
+    <!-- Base Colors -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    
+    <!-- Surface Colors -->
+    <color name="surface_light">#FFF8F9FA</color>
+    <color name="surface_medium">#FFF1F3F4</color>
+    <color name="surface_dark">#FFE8EAED</color>
+    
+    <!-- Text Colors -->
+    <color name="text_primary">#FF202124</color>
+    <color name="text_secondary">#FF5F6368</color>
+    <color name="text_tertiary">#FF9AA0A6</color>
     
     <!-- Bottom Navigation Colors -->
     <color name="bottom_nav_selected">#FF6200EE</color>
     <color name="bottom_nav_unselected">#FF757575</color>
+    
+    <!-- Material Design 3 Colors -->
+    <color name="colorPrimary">@color/purple_500</color>
+    <color name="colorPrimaryVariant">@color/purple_700</color>
+    <color name="colorOnPrimary">@color/white</color>
+    <color name="colorSecondary">@color/teal_200</color>
+    <color name="colorSecondaryVariant">@color/teal_700</color>
+    <color name="colorOnSecondary">@color/black</color>
+    <color name="colorBackground">@color/surface_light</color>
+    <color name="colorOnBackground">@color/text_primary</color>
+    <color name="colorSurface">@color/white</color>
+    <color name="colorOnSurface">@color/text_primary</color>
+    <color name="colorError">#B00020</color>
+    <color name="colorOnError">@color/white</color>
+    
+    <!-- Workout Specific Colors -->
+    <color name="workout_primary">@color/accent_orange</color>
+    <color name="workout_secondary">@color/accent_green</color>
+    <color name="workout_accent">@color/accent_blue</color>
+    <color name="workout_success">@color/accent_green</color>
+    <color name="workout_warning">#FFFF9800</color>
+    <color name="workout_error">#FFF44336</color>
+    
+    <!-- Progress and Status Colors -->
+    <color name="progress_background">@color/surface_medium</color>
+    <color name="progress_fill">@color/accent_green</color>
+    <color name="status_active">@color/accent_green</color>
+    <color name="status_paused">@color/workout_warning</color>
+    <color name="status_completed">@color/accent_blue</color>
 </resources>

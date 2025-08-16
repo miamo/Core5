@@ -19,6 +19,8 @@ import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
 import com.bumptech.glide.load.engine.cache.MemoryCacheAdapter
 import com.bumptech.glide.load.engine.cache.SafeKeyGenerator
 import com.bumptech.glide.signature.EmptySignature
+import android.util.Log
+import com.google.android.gms.common.GoogleApiAvailability
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -27,8 +29,15 @@ class Core5App : Application() {
     @Inject
     lateinit var exerciseRepository: ExerciseRepository
     
+    companion object {
+        private const val TAG = "Core5App"
+    }
+    
     override fun onCreate() {
         super.onCreate()
+        
+        // Check Google Play Services availability early
+        checkGooglePlayServices()
         
         // Log initial memory information
         MemoryManager.logMemoryInfo(this)
@@ -66,6 +75,33 @@ class Core5App : Application() {
         }
         
         seedDatabase()
+    }
+    
+    private fun checkGooglePlayServices() {
+        try {
+            val googleApiAvailability = GoogleApiAvailability.getInstance()
+            val resultCode = googleApiAvailability.isGooglePlayServicesAvailable(this)
+            
+            when (resultCode) {
+                com.google.android.gms.common.ConnectionResult.SUCCESS -> {
+                    Log.d(TAG, "Google Play Services is available")
+                }
+                com.google.android.gms.common.ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED -> {
+                    Log.w(TAG, "Google Play Services update required")
+                }
+                com.google.android.gms.common.ConnectionResult.SERVICE_DISABLED -> {
+                    Log.w(TAG, "Google Play Services is disabled")
+                }
+                com.google.android.gms.common.ConnectionResult.SERVICE_INVALID -> {
+                    Log.w(TAG, "Google Play Services is invalid")
+                }
+                else -> {
+                    Log.w(TAG, "Google Play Services unavailable: $resultCode")
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking Google Play Services", e)
+        }
     }
     
     private fun seedDatabase() {
@@ -178,6 +214,22 @@ class Core5App : Application() {
             
             exercises.forEach { exercise ->
                 exerciseRepository.insertExercise(exercise)
+            }
+        }
+        
+        // Also ensure there's at least one user profile
+        seedDefaultProfile()
+    }
+    
+    private fun seedDefaultProfile() {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                // Check if any user profiles exist
+                val userProfileRepository = (this@Core5App as Core5App).exerciseRepository
+                // Note: We'll need to inject UserProfileRepository here, but for now we'll let the ViewModel handle this
+                android.util.Log.d("Core5App", "Default profile seeding will be handled by UserProfileViewModel")
+            } catch (e: Exception) {
+                android.util.Log.w("Core5App", "Could not seed default profile: ${e.message}")
             }
         }
     }

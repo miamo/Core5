@@ -14,6 +14,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.ml.MLExerciseDetector
 import com.miamo.core5.ui.WorkoutViewModel
+import java.util.Locale
 
 class CalibrationFragment : Fragment() {
     
@@ -161,8 +162,8 @@ class CalibrationFragment : Fragment() {
             val thresholdValue = thresholdSlider.value.coerceIn(0.0f, 1.0f)
             
             // Display the values directly (they're already in the correct range)
-            this.sensitivityValue.text = "Sensitivity: ${String.format("%.2f", sensitivityValue)}"
-            this.thresholdValue.text = "Threshold: ${String.format("%.2f", thresholdValue)}"
+            this.sensitivityValue.text = "Sensitivity: ${String.format(Locale.US, "%.2f", sensitivityValue)}"
+            this.thresholdValue.text = "Threshold: ${String.format(Locale.US, "%.2f", thresholdValue)}"
         } catch (e: Exception) {
             android.util.Log.e("CalibrationFragment", "Error updating slider values: ${e.message}")
         }
@@ -192,8 +193,8 @@ class CalibrationFragment : Fragment() {
                 }
                 
                 statusText.text = "Calibrated: ${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }}\n" +
-                    "Sensitivity: ${String.format("%.2f", calibrationData.sensitivity)}\n" +
-                    "Threshold: ${String.format("%.2f", calibrationData.threshold)}"
+                    "Sensitivity: ${String.format(Locale.US, "%.2f", calibrationData.sensitivity)}\n" +
+                    "Threshold: ${String.format(Locale.US, "%.2f", calibrationData.threshold)}"
                 statusText.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
                 
                 calibrateButton.text = "Update Calibration"
