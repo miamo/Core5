@@ -1,15 +1,12 @@
 package com.miamo.core5.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.miamo.core5.model.UserProfile
-import com.miamo.core5.model.WorkoutLevel
-import com.miamo.core5.model.MemoryProfile
+import com.miamo.core5.model.*
 import com.miamo.core5.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -30,12 +27,22 @@ class UserProfileViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     
+    // Fallback: in-memory active profile ID
+    private var lastSelectedProfileId: Long? = null
+    
     init {
         try {
-            loadUserProfiles()
-            loadActiveProfile()
+            // Use viewModelScope.launch to ensure operations run on background thread
+            viewModelScope.launch {
+                // Test if the isActive field is working
+                val isActiveFieldWorking = userProfileRepository.testIsActiveField()
+                android.util.Log.d("UserProfileViewModel", "isActive field test result: $isActiveFieldWorking")
+                
+                loadUserProfiles()
+                loadActiveProfile()
+            }
         } catch (e: Exception) {
-            android.util.Log.e("UserProfileViewModel", "Error in init: ${e.message}", e)
+            Log.e("UserProfileViewModel", "Error in init: ${e.message}", e)
         }
     }
     
@@ -47,8 +54,11 @@ class UserProfileViewModel @Inject constructor(
                     _userProfiles.value = profiles
                 }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileViewModel", "Error loading user profiles: ${e.message}", e)
-                _errorMessage.value = "Failed to load user profiles: ${e.message}"
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    Log.e("UserProfileViewModel", "Error loading user profiles: ${e.message}", e)
+                    _errorMessage.value = "Failed to load user profiles: ${e.message}"
+                }
             } finally {
                 _isLoading.value = false
             }
@@ -58,25 +68,32 @@ class UserProfileViewModel @Inject constructor(
     private fun loadActiveProfile() {
         viewModelScope.launch {
             try {
+                _isLoading.value = true
                 _activeProfile.value = userProfileRepository.getActiveProfile()
+                if (_activeProfile.value == null) {
+                    android.util.Log.w("UserProfileViewModel", "No active profile loaded, this might be normal for new installations")
+                }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileViewModel", "Error loading active profile: ${e.message}", e)
-                _errorMessage.value = "Failed to load active profile: ${e.message}"
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    Log.e("UserProfileViewModel", "Error loading active profile: ${e.message}", e)
+                    _errorMessage.value = "Failed to load active profile: ${e.message}"
+                }
+                // Don't crash the app, just log the error
+            } finally {
+                _isLoading.value = false
             }
         }
     }
     
-    fun createNewProfile(
-        name: String,
-        age: Int,
-        weight: Float,
-        height: Float,
-        workoutLevel: WorkoutLevel,
-        memoryProfile: MemoryProfile
-    ) {
+    fun createProfile(name: String, age: Int, weight: Float, height: Float, workoutLevel: WorkoutLevel, memoryProfile: MemoryProfile) {
         viewModelScope.launch {
             try {
                 _isLoading.value = true
+                
+                // Check if this is the first profile
+                val existingProfiles = userProfileRepository.getAllUserProfiles().first()
+                val isFirstProfile = existingProfiles.isEmpty()
                 
                 val newProfile = UserProfile(
                     name = name,
@@ -92,7 +109,8 @@ class UserProfileViewModel @Inject constructor(
                     memoryProfile = memoryProfile,
                     personalRecords = emptyMap(),
                     weeklyGoal = 3,
-                    currentStreak = 0
+                    currentStreak = 0,
+                    isActive = isFirstProfile // Mark as active if it's the first profile
                 )
                 
                 val createdProfile = userProfileRepository.createUserProfile(newProfile)
@@ -103,7 +121,7 @@ class UserProfileViewModel @Inject constructor(
                 loadUserProfiles()
                 
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileViewModel", "Error creating profile: ${e.message}", e)
+                Log.e("UserProfileViewModel", "Error creating profile: ${e.message}", e)
                 _errorMessage.value = "Failed to create profile: ${e.message}"
             } finally {
                 _isLoading.value = false
@@ -130,15 +148,36 @@ class UserProfileViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _isLoading.value = true
+                android.util.Log.d("UserProfileViewModel", "switchToProfile called with ID: $profileId")
+                
+                // Store the selected profile ID in memory as fallback
+                lastSelectedProfileId = profileId
+                
                 val profile = userProfileRepository.switchToProfile(profileId)
+                android.util.Log.d("UserProfileViewModel", "Repository returned profile: ${profile?.name} (ID: ${profile?.id})")
+                
                 if (profile != null) {
                     _activeProfile.value = profile
+                    android.util.Log.d("UserProfileViewModel", "Active profile updated to: ${profile.name}")
                     _errorMessage.value = null
                 } else {
+                    android.util.Log.e("UserProfileViewModel", "Profile not found for ID: $profileId")
                     _errorMessage.value = "Profile not found"
                 }
             } catch (e: Exception) {
+                android.util.Log.e("UserProfileViewModel", "Failed to switch profile: ${e.message}", e)
                 _errorMessage.value = "Failed to switch profile: ${e.message}"
+                
+                // Fallback: try to get the profile directly and use in-memory selection
+                try {
+                    val fallbackProfile = userProfileRepository.getUserProfileById(profileId)
+                    if (fallbackProfile != null) {
+                        _activeProfile.value = fallbackProfile
+                        android.util.Log.d("UserProfileViewModel", "Fallback: using profile ${fallbackProfile.name}")
+                    }
+                } catch (fallbackError: Exception) {
+                    android.util.Log.e("UserProfileViewModel", "Fallback also failed: ${fallbackError.message}", fallbackError)
+                }
             } finally {
                 _isLoading.value = false
             }

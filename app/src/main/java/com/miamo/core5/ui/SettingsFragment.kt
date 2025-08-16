@@ -12,14 +12,19 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textview.MaterialTextView
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.button.MaterialButton
+import androidx.navigation.fragment.findNavController
 import com.miamo.core5.R
 import com.miamo.core5.model.UserProfile
+import com.miamo.core5.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class SettingsFragment : Fragment() {
     
-    private val viewModel: UserProfileViewModel by viewModels()
+    private val viewModel: UserProfileViewModel by lazy { 
+        (requireActivity() as MainActivity).getSharedUserProfileViewModel() 
+    }
     private var currentProfile: UserProfile? = null
     
     override fun onCreateView(
@@ -45,7 +50,10 @@ class SettingsFragment : Fragment() {
                     updateSettingsUI(profile)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("SettingsFragment", "Error collecting active profile: ${e.message}", e)
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    android.util.Log.e("SettingsFragment", "Error collecting active profile: ${e.message}", e)
+                }
             }
         }
     }
@@ -104,6 +112,18 @@ class SettingsFragment : Fragment() {
                 
                 val message = if (isChecked) "Achievements enabled" else "Achievements disabled"
                 Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+            }
+        }
+        
+        // Calibrate Button
+        view?.findViewById<MaterialButton>(R.id.button_calibrate)?.setOnClickListener {
+            // Navigate to calibration fragment
+            try {
+                findNavController().navigate(R.id.action_settings_to_calibration)
+            } catch (e: Exception) {
+                // If navigation fails, show a message
+                Snackbar.make(requireView(), "Calibration feature coming soon", Snackbar.LENGTH_SHORT).show()
+                android.util.Log.e("SettingsFragment", "Navigation to calibration failed: ${e.message}", e)
             }
         }
     }

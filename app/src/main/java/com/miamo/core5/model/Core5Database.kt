@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Exercise::class, WorkoutSession::class, ProgressPhoto::class, UserProfile::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -82,6 +82,42 @@ abstract class Core5Database : RoomDatabase() {
                         $currentTime, $currentTime
                     )
                 """)
+            }
+        }
+        
+        // Migration from version 3 to 4: Add isActive column to user_profiles table
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                try {
+                    // Check if isActive column already exists
+                    val cursor = database.query("PRAGMA table_info(user_profiles)")
+                    var columnExists = false
+                    
+                    cursor.use { 
+                        while (it.moveToNext()) {
+                            val columnName = it.getString(1) // column name is at index 1
+                            if (columnName == "isActive") {
+                                columnExists = true
+                                break
+                            }
+                        }
+                    }
+                    
+                    if (!columnExists) {
+                        // Add isActive column with default value 0 (false)
+                        database.execSQL("ALTER TABLE user_profiles ADD COLUMN isActive INTEGER NOT NULL DEFAULT 0")
+                        android.util.Log.d("Core5Database", "Added isActive column to user_profiles table")
+                        
+                        // Set the first profile (Default User) as active
+                        database.execSQL("UPDATE user_profiles SET isActive = 1 WHERE id = 1")
+                        android.util.Log.d("Core5Database", "Set first profile as active")
+                    } else {
+                        android.util.Log.d("Core5Database", "isActive column already exists")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("Core5Database", "Error in migration 3_4: ${e.message}", e)
+                    // Continue with migration even if there's an error
+                }
             }
         }
     }

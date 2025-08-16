@@ -41,6 +41,9 @@ data class UserProfile(
     val enableProgressPhotos: Boolean = true,
     val enableAchievements: Boolean = true,
     
+    // Profile state
+    val isActive: Boolean = false,
+    
     // Timestamps
     val createdAt: Long = System.currentTimeMillis(),
     val lastUpdated: Long = System.currentTimeMillis()
@@ -78,5 +81,6 @@ data class MemorySettings(
     val enableMemoryMonitoring: Boolean,
     val cacheCleanupThreshold: Float // percentage of available memory
 )
+
 
 

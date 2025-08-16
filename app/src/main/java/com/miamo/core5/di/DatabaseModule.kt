@@ -28,7 +28,7 @@ object DatabaseModule {
     ): Core5Database =
         Room.databaseBuilder(appContext, Core5Database::class.java, "core5_database")
             .addCallback(callback)
-            .addMigrations(Core5Database.MIGRATION_1_2, Core5Database.MIGRATION_2_3)
+            .addMigrations(Core5Database.MIGRATION_1_2, Core5Database.MIGRATION_2_3, Core5Database.MIGRATION_3_4)
             .build()
 
     @Provides

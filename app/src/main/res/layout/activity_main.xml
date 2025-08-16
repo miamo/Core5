@@ -21,5 +21,12 @@
         android:layout_height="wrap_content"
         android:background="@android:color/white"
         android:minHeight="56dp"
-        android:visibility="visible" />
+        android:visibility="visible"
+        app:menu="@menu/bottom_nav_menu"
+        app:itemIconTint="@color/bottom_nav_item_color"
+        app:itemTextColor="@color/bottom_nav_item_color"
+        app:elevation="8dp"
+        app:labelVisibilityMode="labeled"
+        android:theme="@style/Widget.MaterialComponents.BottomNavigationView" />
+
 </LinearLayout>

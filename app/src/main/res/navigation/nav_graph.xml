@@ -48,6 +48,15 @@
     <fragment
         android:id="@+id/nav_settings"
         android:name="com.miamo.core5.ui.SettingsFragment"
-        android:label="Settings" />
+        android:label="Settings">
+        <action
+            android:id="@+id/action_settings_to_calibration"
+            app:destination="@id/calibrationFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/calibrationFragment"
+        android:name="com.miamo.core5.ui.CalibrationFragment"
+        android:label="Exercise Calibration" />
 
 </navigation>

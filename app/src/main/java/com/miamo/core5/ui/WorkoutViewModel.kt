@@ -123,7 +123,7 @@ class WorkoutViewModel @Inject constructor(
         if (currentIndex < exercises.size - 1) {
             // Log current exercise before moving to next
             android.util.Log.d("WorkoutViewModel", "Logging current exercise and moving to next")
-            logWorkout()
+            logWorkout(resetTimer = false)
             
             // Move to next exercise
             _currentExerciseIndex.value = currentIndex + 1
@@ -134,12 +134,12 @@ class WorkoutViewModel @Inject constructor(
             // Update progress
             _workoutProgress.value = (currentIndex + 1).toFloat() / exercises.size
             
-            // Start countdown for next exercise
-            startCountdown()
+            // Don't automatically start countdown - let user decide when to start
+            // startCountdown()
         } else {
             // Round complete - start regeneration timer
             android.util.Log.d("WorkoutViewModel", "Round $currentRound complete, starting regeneration timer")
-            logWorkout()
+            logWorkout(resetTimer = false)
             startRegenerationTimer()
         }
     }
@@ -164,7 +164,8 @@ class WorkoutViewModel @Inject constructor(
                 val exercises = _exercises.value
                 if (exercises.isNotEmpty()) {
                     selectExercise(exercises[0])
-                    startCountdown()
+                    // Don't automatically start countdown - let user decide when to start
+                    // startCountdown()
                 }
             } else {
                 // Workout complete
@@ -197,8 +198,26 @@ class WorkoutViewModel @Inject constructor(
     }
 
     fun pauseTimer() {
-        _isTimerRunning.value = false
-        timerJob?.cancel()
+        if (_isTimerRunning.value) {
+            // Timer is running, so pause it
+            _isTimerRunning.value = false
+            timerJob?.cancel()
+        } else {
+            // Timer is paused, so resume it
+            resumeTimer()
+        }
+    }
+
+    fun resumeTimer() {
+        if (!_isTimerRunning.value) {
+            _isTimerRunning.value = true
+            timerJob = viewModelScope.launch {
+                while (_isTimerRunning.value) {
+                    delay(1000)
+                    _timerSeconds.value = _timerSeconds.value + 1
+                }
+            }
+        }
     }
 
     fun reset() {
@@ -216,7 +235,7 @@ class WorkoutViewModel @Inject constructor(
     }
 
     // Workout logging
-    fun logWorkout(notes: String? = null) {
+    fun logWorkout(notes: String? = null, resetTimer: Boolean = false) {
         val exercise = _selectedExercise.value ?: return
         val reps = if (exercise.type == "rep") _repCount.value else null
         val duration = if (exercise.type == "timed") _timerSeconds.value else null
@@ -231,7 +250,9 @@ class WorkoutViewModel @Inject constructor(
                 )
             )
             _logSuccess.value = true
-            reset()
+            if (resetTimer) {
+                reset()
+            }
             // Reset log success after a short delay so UI can observe again
             kotlinx.coroutines.delay(500)
             _logSuccess.value = false

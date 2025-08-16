@@ -42,11 +42,15 @@ interface UserProfileDao {
     @Query("SELECT * FROM user_profiles ORDER BY lastUpdated DESC LIMIT 1")
     suspend fun getMostRecentUserProfile(): UserProfile?
     
+    @Query("SELECT * FROM user_profiles WHERE isActive = 1 LIMIT 1")
+    suspend fun getActiveProfile(): UserProfile?
+    
     @Query("UPDATE user_profiles SET currentStreak = :newStreak WHERE id = :profileId")
     suspend fun updateUserStreak(profileId: Long, newStreak: Int)
     
     @Query("UPDATE user_profiles SET personalRecords = :personalRecords WHERE id = :profileId")
     suspend fun updatePersonalRecords(profileId: Long, personalRecords: Map<String, Int>)
 }
+
 
 

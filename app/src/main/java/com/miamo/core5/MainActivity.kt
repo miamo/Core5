@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.miamo.core5.ui.UserProfileViewModel
+import androidx.activity.viewModels
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -26,6 +28,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var backupService: BackupService
+    
+    // Shared ViewModel for all fragments
+    private val userProfileViewModel: UserProfileViewModel by viewModels()
     
     // Permission launcher for RECORD_AUDIO
     private val audioPermissionLauncher = registerForActivityResult(
@@ -53,20 +58,16 @@ class MainActivity : AppCompatActivity() {
 
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottom_navigation)
         
-        // Set up the menu programmatically to avoid inflation issues
+        // Set up the bottom navigation with the navigation controller
         try {
             android.util.Log.d("MainActivity", "Setting up bottom navigation...")
             android.util.Log.d("MainActivity", "Bottom nav found: ${bottomNav != null}")
             
-            // Inflate the menu
-            bottomNav.inflateMenu(R.menu.bottom_nav_menu)
-            android.util.Log.d("MainActivity", "Menu inflated successfully")
-            
-            // Set up with navigation controller
+            // Set up with navigation controller (menu is now handled in XML)
             bottomNav.setupWithNavController(navController)
             android.util.Log.d("MainActivity", "Navigation controller setup complete")
             
-            // Log the number of menu items
+            // Log the number of menu items for debugging
             val menu = bottomNav.menu
             android.util.Log.d("MainActivity", "Menu items count: ${menu.size()}")
             for (i in 0 until menu.size()) {
@@ -166,4 +167,7 @@ class MainActivity : AppCompatActivity() {
             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
+
+    // Getter for fragments to access the shared ViewModel
+    fun getSharedUserProfileViewModel(): UserProfileViewModel = userProfileViewModel
 }

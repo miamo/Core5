@@ -23,13 +23,16 @@ import android.widget.ImageView
 import com.miamo.core5.model.UserProfile
 import com.miamo.core5.model.WorkoutLevel
 import com.miamo.core5.model.MemoryProfile
+import com.miamo.core5.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class UserProfileFragment : Fragment() {
     
-    private val viewModel: UserProfileViewModel by viewModels()
+    private val viewModel: UserProfileViewModel by lazy { 
+        (requireActivity() as MainActivity).getSharedUserProfileViewModel() 
+    }
     private lateinit var profileAdapter: UserProfileAdapter
     
     override fun onCreateView(
@@ -75,7 +78,10 @@ class UserProfileFragment : Fragment() {
                     profileAdapter.submitList(profiles)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileFragment", "Error collecting user profiles: ${e.message}", e)
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    android.util.Log.e("UserProfileFragment", "Error collecting user profiles: ${e.message}", e)
+                }
             }
         }
         
@@ -85,7 +91,10 @@ class UserProfileFragment : Fragment() {
                     profileAdapter.setActiveProfile(activeProfile?.id)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileFragment", "Error collecting active profile: ${e.message}", e)
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    android.util.Log.e("UserProfileFragment", "Error collecting active profile: ${e.message}", e)
+                }
             }
         }
         
@@ -98,7 +107,10 @@ class UserProfileFragment : Fragment() {
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileFragment", "Error collecting error messages: ${e.message}", e)
+                // Only log actual errors, not cancellation
+                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
+                    android.util.Log.e("UserProfileFragment", "Error collecting error messages: ${e.message}", e)
+                }
             }
         }
     }
@@ -147,7 +159,7 @@ class UserProfileFragment : Fragment() {
                     val memoryProfile = memoryProfiles[memoryProfileSpinner.selectedItemPosition]
                     
                     // Create new profile using the repository method
-                    viewModel.createNewProfile(name, age, weight, height, workoutLevel, memoryProfile)
+                    viewModel.createProfile(name, age, weight, height, workoutLevel, memoryProfile)
                 }
             }
             .setNegativeButton("Cancel", null)
