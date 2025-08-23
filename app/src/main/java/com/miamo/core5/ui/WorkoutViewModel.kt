@@ -103,9 +103,15 @@ class WorkoutViewModel @Inject constructor(
 
     fun loadExercises() {
         viewModelScope.launch {
+            Log.d("WorkoutViewModel", "Loading exercises from repository...")
             val list = exerciseRepository.getAllExercises()
+            Log.d("WorkoutViewModel", "Retrieved ${list.size} exercises from repository")
+            list.forEach { exercise ->
+                Log.d("WorkoutViewModel", "Exercise: ${exercise.name} (ID: ${exercise.id}, Type: ${exercise.type})")
+            }
             _exercises.value = list
             if (list.isNotEmpty() && _selectedExercise.value == null) {
+                Log.d("WorkoutViewModel", "Auto-selecting first exercise: ${list[0].name}")
                 selectExercise(list[0])
             }
         }

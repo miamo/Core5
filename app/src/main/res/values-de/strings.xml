@@ -78,6 +78,15 @@
     <string name="system_settings">Systemeinstellungen</string>
     <string name="profile_management">Profilverwaltung</string>
     
+    <!-- Voice Commands -->
+    <string name="voice_commands">Sprachbefehle</string>
+    <string name="voice_commands_description">Aktiviert Sprachsteuerung für Workouts und Navigation</string>
+    <string name="voice_commands_enabled">Sprachbefehle aktiviert</string>
+    <string name="voice_commands_disabled">Sprachbefehle deaktiviert</string>
+    <string name="voice_command_recognized">Sprachbefehl erkannt: %1$s</string>
+    <string name="voice_command_error">Fehler bei Sprachbefehl</string>
+    <string name="microphone_permission_required">Mikrofon-Berechtigung für Sprachbefehle erforderlich</string>
+    
     <string name="profile_selected">Profil \'%1$s\' ausgewählt</string>
     <string name="profile_deleted">Profil \'%1$s\' gelöscht</string>
     <string name="error_deleting_profile">Fehler beim Löschen des Profils: %1$s</string>
@@ -92,8 +101,7 @@
     <string name="workout_preferences">Workout-Einstellungen</string>
     <string name="pocket_counting">Taschen-Zählung</string>
     <string name="pocket_counting_description">Automatisch Wiederholungen mit den Sensoren des Telefons zählen</string>
-    <string name="voice_commands">Sprachbefehle</string>
-    <string name="voice_commands_description">Workouts mit Sprachbefehlen steuern</string>
+
     <string name="progress_photos">Fortschrittsfotos</string>
     <string name="progress_photos_description">Fotos machen und Fortschritt speichern</string>
     <string name="achievements">Erfolge</string>

@@ -117,44 +117,29 @@ class TestFragment : Fragment() {
     }
     
     private fun initializeVoiceCommands() {
-        voiceCommandManager = VoiceCommandManager(
-            context = requireContext(),
-            onCommand = { command ->
-                val message = "Voice command received: ${command.name}"
-                Log.d("TestFragment", message)
-                addToLog(message)
-            },
-            onError = { error ->
-                val message = "Voice command error: $error"
-                Log.e("TestFragment", message)
-                addToLog(message)
-            }
-        )
+        voiceCommandManager = VoiceCommandManager(requireContext())
+        voiceCommandManager.initialize()
+        
+        // Setze den Voice Command Callback
+        voiceCommandManager.onVoiceCommand = { command, action ->
+            val message = "Voice command received: $command -> $action"
+            Log.d("TestFragment", message)
+            addToLog(message)
+        }
+        
         updateStatus("Voice commands initialized successfully!")
     }
     
     private fun startVoiceCommands() {
-        if (::voiceCommandManager.isInitialized) {
-            if (voiceCommandManager.hasRequiredPermissions()) {
-                voiceCommandManager.startListening()
-                updateStatus("Voice commands started - speak now!")
-                addToLog("Started listening for voice commands")
-            } else {
-                updateStatus("Missing microphone permission!")
-                addToLog("ERROR: Missing microphone permission")
-            }
-        } else {
-            updateStatus("Voice commands not initialized!")
-            addToLog("ERROR: Voice commands not initialized")
-        }
+        voiceCommandManager.startListening()
+        updateStatus("Voice commands started - speak now!")
+        addToLog("Started listening for voice commands")
     }
     
     private fun stopVoiceCommands() {
-        if (::voiceCommandManager.isInitialized) {
-            voiceCommandManager.stopListening()
-            updateStatus("Voice commands stopped")
-            addToLog("Stopped listening for voice commands")
-        }
+        voiceCommandManager.stopListening()
+        updateStatus("Voice commands stopped")
+        addToLog("Stopped listening for voice commands")
     }
     
     private fun updateStatus(status: String) {
@@ -168,8 +153,6 @@ class TestFragment : Fragment() {
     
     override fun onDestroyView() {
         super.onDestroyView()
-        if (::voiceCommandManager.isInitialized) {
-            voiceCommandManager.release()
-        }
+        voiceCommandManager.cleanup()
     }
 }

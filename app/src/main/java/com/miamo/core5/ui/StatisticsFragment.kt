@@ -755,6 +755,7 @@ class StatisticsFragment : BaseFragment() {
         card.radius = 16f
         card.cardElevation = 4f
         card.setPadding(32)
+        card.setCardBackgroundColor(ContextCompat.getColor(requireContext(), R.color.white))
         
         val titleView = TextView(requireContext())
         titleView.text = title

@@ -22,6 +22,7 @@ import com.miamo.core5.R
 import com.miamo.core5.model.UserProfile
 import com.miamo.core5.MainActivity
 import com.miamo.core5.util.LanguageManager
+import com.miamo.core5.service.VoiceCommandManager
 import dagger.hilt.android.AndroidEntryPoint
 import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
@@ -56,6 +57,9 @@ class SettingsFragment : BaseFragment() {
     private var manageProfilesButton: MaterialButton? = null
 
     private var languageSpinner: android.widget.Spinner? = null
+    
+    // Voice Command Manager
+    private var voiceCommandManager: VoiceCommandManager? = null
     
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -290,6 +294,13 @@ class SettingsFragment : BaseFragment() {
                         viewModel.updateProfile(updatedProfile)
                         val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
                         Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
+                        
+                        // Initialize or update Voice Command Manager
+                        if (isChecked) {
+                            initializeVoiceCommandManager()
+                        } else {
+                            cleanupVoiceCommandManager()
+                        }
                     } catch (e: Exception) {
                         Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
                         Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
@@ -334,11 +345,23 @@ class SettingsFragment : BaseFragment() {
         achievementsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Achievements setting updated
-                currentProfile = profile.copy()
-                val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
-                Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
-                refreshSettingsUI()
+                // Update profile with new setting
+                val updatedProfile = profile.copy(achievements = isChecked)
+                currentProfile = updatedProfile
+                
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
+                        Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save achievements setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        achievementsSwitch?.isChecked = !isChecked
+                    }
+                }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
                 achievementsSwitch?.isChecked = !isChecked
@@ -522,11 +545,16 @@ class SettingsFragment : BaseFragment() {
             // Temporarily disable listeners to prevent feedback loops
             disableSwitchListeners()
             
-            // Update switch states
-            pocketCountingSwitch?.isChecked = false
-            voiceCommandsSwitch?.isChecked = false
-            progressPhotosSwitch?.isChecked = false
-            achievementsSwitch?.isChecked = false
+            // Update switch states with actual profile values
+            pocketCountingSwitch?.isChecked = it.pocketCounting
+            voiceCommandsSwitch?.isChecked = it.voiceCommands
+            progressPhotosSwitch?.isChecked = it.progressPhotos
+            achievementsSwitch?.isChecked = it.achievements
+            
+            // Initialize Voice Command Manager if enabled
+            if (it.voiceCommands) {
+                initializeVoiceCommandManager()
+            }
             
             // Re-enable listeners after a short delay to ensure UI is stable
             pocketCountingSwitch?.post {
@@ -549,11 +577,23 @@ class SettingsFragment : BaseFragment() {
         pocketCountingSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Pocket counting setting updated
-                currentProfile = profile.copy()
-                val pocketMessage = if (isChecked) "Pocket counting enabled for ${profile.name}" else "Pocket counting disabled for ${profile.name}"
-                Snackbar.make(requireView(), pocketMessage, Snackbar.LENGTH_SHORT).show()
-                refreshSettingsUI()
+                // Update profile with new setting
+                val updatedProfile = profile.copy(pocketCounting = isChecked)
+                currentProfile = updatedProfile
+                
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val pocketMessage = if (isChecked) "Pocket counting enabled for ${profile.name}" else "Pocket counting disabled for ${profile.name}"
+                        Snackbar.make(requireView(), pocketMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save pocket counting setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        pocketCountingSwitch?.isChecked = !isChecked
+                    }
+                }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
                 pocketCountingSwitch?.isChecked = !isChecked
@@ -564,11 +604,31 @@ class SettingsFragment : BaseFragment() {
         voiceCommandsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Voice commands setting updated
-                currentProfile = profile.copy()
-                val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
-                Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
-                refreshSettingsUI()
+                // Update profile with new setting
+                val updatedProfile = profile.copy(voiceCommands = isChecked)
+                currentProfile = updatedProfile
+                
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
+                        Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
+                        
+                        // Initialize or update Voice Command Manager
+                        if (isChecked) {
+                            initializeVoiceCommandManager()
+                        } else {
+                            cleanupVoiceCommandManager()
+                        }
+                        
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        voiceCommandsSwitch?.isChecked = !isChecked
+                    }
+                }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
                 voiceCommandsSwitch?.isChecked = !isChecked
@@ -579,11 +639,23 @@ class SettingsFragment : BaseFragment() {
         progressPhotosSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Progress photos setting updated
-                currentProfile = profile.copy()
-                val photoMessage = if (isChecked) "Progress photos enabled for ${profile.name}" else "Progress photos disabled for ${profile.name}"
-                Snackbar.make(requireView(), photoMessage, Snackbar.LENGTH_SHORT).show()
-                refreshSettingsUI()
+                // Update profile with new setting
+                val updatedProfile = profile.copy(progressPhotos = isChecked)
+                currentProfile = updatedProfile
+                
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val photoMessage = if (isChecked) "Progress photos enabled for ${profile.name}" else "Progress photos disabled for ${profile.name}"
+                        Snackbar.make(requireView(), photoMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save progress photos setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        progressPhotosSwitch?.isChecked = !isChecked
+                    }
+                }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
                 progressPhotosSwitch?.isChecked = !isChecked
@@ -594,11 +666,23 @@ class SettingsFragment : BaseFragment() {
         achievementsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Achievements setting updated
-                currentProfile = profile.copy()
-                val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
-                Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
-                refreshSettingsUI()
+                // Update profile with new setting
+                val updatedProfile = profile.copy(achievements = isChecked)
+                currentProfile = updatedProfile
+                
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
+                        Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save achievements setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        achievementsSwitch?.isChecked = !isChecked
+                    }
+                }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
                 achievementsSwitch?.isChecked = !isChecked
@@ -1116,6 +1200,40 @@ class SettingsFragment : BaseFragment() {
         } catch (e: Exception) {
             Snackbar.make(requireView(), "Error restarting app: ${e.message}", Snackbar.LENGTH_SHORT).show()
         }
+    }
+    
+    // Voice Command Manager Functions
+    private fun initializeVoiceCommandManager() {
+        try {
+            if (voiceCommandManager == null) {
+                voiceCommandManager = VoiceCommandManager(requireContext())
+                voiceCommandManager?.initialize()
+                Log.d("SettingsFragment", "Voice Command Manager initialisiert")
+            }
+            
+            // Setze den Status basierend auf dem aktuellen Profil
+            voiceCommandManager?.setVoiceCommandsEnabled(true)
+            
+        } catch (e: Exception) {
+            Log.e("SettingsFragment", "Fehler beim Initialisieren des Voice Command Managers: ${e.message}", e)
+            Snackbar.make(requireView(), "Voice commands konnten nicht aktiviert werden", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+    
+    private fun cleanupVoiceCommandManager() {
+        try {
+            voiceCommandManager?.setVoiceCommandsEnabled(false)
+            voiceCommandManager?.cleanup()
+            voiceCommandManager = null
+            Log.d("SettingsFragment", "Voice Command Manager aufgeräumt")
+        } catch (e: Exception) {
+            Log.e("SettingsFragment", "Fehler beim Aufräumen des Voice Command Managers: ${e.message}", e)
+        }
+    }
+    
+    override fun onDestroy() {
+        super.onDestroy()
+        cleanupVoiceCommandManager()
     }
 }
 

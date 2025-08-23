@@ -78,6 +78,15 @@
     <string name="system_settings">System Settings</string>
     <string name="profile_management">Profile Management</string>
     
+    <!-- Voice Commands -->
+    <string name="voice_commands">Voice Commands</string>
+    <string name="voice_commands_description">Enable voice control for workouts and navigation</string>
+    <string name="voice_commands_enabled">Voice commands enabled</string>
+    <string name="voice_commands_disabled">Voice commands disabled</string>
+    <string name="voice_command_recognized">Voice command recognized: %1$s</string>
+    <string name="voice_command_error">Voice command error</string>
+    <string name="microphone_permission_required">Microphone permission required for voice commands</string>
+    
     <string name="profile_selected">Profile \'%1$s\' selected</string>
     <string name="profile_deleted">Profile \'%1$s\' deleted</string>
     <string name="error_deleting_profile">Error deleting profile: %1$s</string>
@@ -92,8 +101,7 @@
     <string name="workout_preferences">Workout Preferences</string>
     <string name="pocket_counting">Pocket Counting</string>
     <string name="pocket_counting_description">Automatically count reps using your phone\'s sensors</string>
-    <string name="voice_commands">Voice Commands</string>
-    <string name="voice_commands_description">Control workouts using voice commands</string>
+
     <string name="progress_photos">Progress Photos</string>
     <string name="progress_photos_description">Take and store progress photos</string>
     <string name="achievements">Achievements</string>

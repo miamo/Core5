@@ -35,7 +35,8 @@
                 android:layout_height="wrap_content"
                 android:text="@string/exercise_name_placeholder"
                 android:textSize="18sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:textColor="@color/text_primary" />
 
             <TextView
                 android:id="@+id/exerciseTypeText"

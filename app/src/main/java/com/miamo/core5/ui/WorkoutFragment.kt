@@ -87,6 +87,10 @@ class WorkoutFragment : BaseFragment() {
     // Voice command manager for hands-free workout control
     private var voiceCommandManager: VoiceCommandManager? = null
     private var isVoiceCommandsEnabled = false
+    private var currentExerciseName: String? = null
+    
+    // Exercise names that support voice commands
+    private val VOICE_COMMAND_EXERCISES = setOf("handstand", "plank", "planks", "handstands")
     
     // UI elements - declared as class properties to avoid duplicate findViewById calls
     private lateinit var timerCounter: ClickableTextView
@@ -172,16 +176,13 @@ class WorkoutFragment : BaseFragment() {
     
     private fun initializeVoiceCommandManager() {
         try {
-            voiceCommandManager = VoiceCommandManager(
-                context = requireContext(),
-                onCommand = { command ->
-                    handleVoiceCommand(command)
-                },
-                onError = { errorMessage ->
-                    
-                    showSnackbar("Voice command error: $errorMessage")
-                }
-            )
+            voiceCommandManager = VoiceCommandManager(requireContext())
+            voiceCommandManager?.initialize()
+            
+            // Setze den Voice Command Callback
+            voiceCommandManager?.onVoiceCommand = { command, action ->
+                handleVoiceCommand(command, action)
+            }
             
         } catch (e: Exception) {
             // Log voice command manager initialization errors for debugging
@@ -214,12 +215,31 @@ class WorkoutFragment : BaseFragment() {
         }
     }
     
+    private fun updateVoiceCommandContext(exerciseName: String?) {
+        currentExerciseName = exerciseName
+        val shouldActivate = exerciseName != null && isExerciseVoiceEnabled(exerciseName)
+        
+        voiceCommandManager?.setContextuallyActive(exerciseName, shouldActivate)
+        
+        if (shouldActivate && isVoiceCommandsEnabled) {
+            showSnackbar("Voice commands aktiviert für $exerciseName - Sag 'count rep' oder 'stop timer'!")
+        }
+    }
+    
+    private fun isExerciseVoiceEnabled(exerciseName: String): Boolean {
+        val exerciseLower = exerciseName.lowercase()
+        return VOICE_COMMAND_EXERCISES.any { supportedExercise ->
+            exerciseLower.contains(supportedExercise)
+        }
+    }
+    
     private fun startVoiceCommands() {
         if (isVoiceCommandsEnabled && voiceCommandManager != null) {
             try {
-                voiceCommandManager?.startListening()
+                // Voice Commands werden jetzt kontextuell durch updateVoiceCommandContext() gesteuert
+                updateVoiceCommandContext(currentExerciseName)
                 
-                showSnackbar("Voice commands enabled - Say 'start counting' or 'stop timer'!")
+                showSnackbar("Voice commands bereit für unterstützte Übungen (Handstand, Plank)")
             } catch (e: Exception) {
                 // Log voice command start errors for debugging
                 android.util.Log.w("WorkoutFragment", "Failed to start voice commands: ${e.message}", e)
@@ -238,10 +258,12 @@ class WorkoutFragment : BaseFragment() {
     
     private fun stopVoiceCommands() {
         try {
+            // Deaktiviere den aktuellen Kontext
+            voiceCommandManager?.setContextuallyActive(null, false)
             voiceCommandManager?.stopListening()
             
         } catch (e: Exception) {
-            
+            android.util.Log.w("WorkoutFragment", "Failed to stop voice commands: ${e.message}", e)
         }
     }
     
@@ -282,67 +304,86 @@ class WorkoutFragment : BaseFragment() {
         }
     }
     
-    private fun handleVoiceCommand(command: VoiceCommandManager.VoiceCommand) {
+    private fun handleVoiceCommand(command: String, action: String) {
         try {
-            when (command) {
-                VoiceCommandManager.VoiceCommand.START_TIMER -> {
+            when (action) {
+                "start_workout" -> {
                     if (!viewModel.isWorkoutMode.value) {
                         viewModel.startWorkoutMode()
                         acquireWakeLock()
                         showSnackbar("Voice command: Workout started!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.STOP_TIMER -> {
+                "stop_workout" -> {
                     if (viewModel.isWorkoutMode.value) {
                         viewModel.endWorkoutMode()
                         releaseWakeLock()
                         showSnackbar("Voice command: Workout stopped!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.START_COUNTING -> {
-                    if (!isAutomaticCountingEnabled) {
-                        isAutomaticCountingEnabled = true
-                        startAutomaticCounting()
-                        showSnackbar("Voice command: Automatic counting started!")
+                "start_timer" -> {
+                    if (!viewModel.isWorkoutMode.value) {
+                        viewModel.startWorkoutMode()
+                        acquireWakeLock()
+                        showSnackbar("Voice command: Timer started!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.STOP_COUNTING -> {
-                    if (isAutomaticCountingEnabled) {
-                        isAutomaticCountingEnabled = false
-                        stopAutomaticCounting()
-                        showSnackbar("Voice command: Automatic counting stopped!")
+                "stop_timer" -> {
+                    if (viewModel.isWorkoutMode.value) {
+                        viewModel.endWorkoutMode()
+                        releaseWakeLock()
+                        showSnackbar("Voice command: Timer stopped!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.PAUSE_WORKOUT -> {
+                "pause_workout" -> {
                     // Pause the workout timer
                     showSnackbar("Voice command: Workout paused!")
                 }
-                VoiceCommandManager.VoiceCommand.RESUME_WORKOUT -> {
-                    // Resume the workout timer
-                    showSnackbar("Voice command: Workout resumed!")
+                "pause_timer" -> {
+                    // Pause the workout timer
+                    showSnackbar("Voice command: Timer paused!")
                 }
-                VoiceCommandManager.VoiceCommand.NEXT_EXERCISE -> {
+                "next_exercise" -> {
                     // Move to next exercise
                     showSnackbar("Voice command: Next exercise!")
                 }
-                VoiceCommandManager.VoiceCommand.PREVIOUS_EXERCISE -> {
+                "previous_exercise" -> {
                     // Move to previous exercise
                     showSnackbar("Voice command: Previous exercise!")
                 }
-                VoiceCommandManager.VoiceCommand.INCREMENT_REP -> {
+                "finish_workout" -> {
+                    if (viewModel.isWorkoutMode.value) {
+                        viewModel.endWorkoutMode()
+                        releaseWakeLock()
+                        showSnackbar("Voice command: Workout finished!")
+                    }
+                }
+                "count_rep" -> {
                     if (selectedExercise?.type == "rep") {
                         viewModel.incrementRep()
-                        showSnackbar("Voice command: Rep added!")
+                        showSnackbar("Voice command: Rep counted!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.DECREMENT_REP -> {
+                "increment_counter" -> {
+                    if (selectedExercise?.type == "rep") {
+                        viewModel.incrementRep()
+                        showSnackbar("Voice command: Counter incremented!")
+                    }
+                }
+                "decrement_counter" -> {
                     if (selectedExercise?.type == "rep") {
                         viewModel.decrementRep()
-                        showSnackbar("Voice command: Rep removed!")
+                        showSnackbar("Voice command: Counter decremented!")
                     }
                 }
-                VoiceCommandManager.VoiceCommand.UNKNOWN -> {
-                    showSnackbar("Voice command not recognized")
+                "reset_counter" -> {
+                    if (selectedExercise?.type == "rep") {
+                        viewModel.clearCurrentExerciseReps()
+                        showSnackbar("Voice command: Counter reset!")
+                    }
+                }
+                else -> {
+                    showSnackbar("Voice command not recognized: $command")
                 }
             }
         } catch (e: Exception) {
@@ -914,6 +955,11 @@ class WorkoutFragment : BaseFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.exercises.collectLatest { exercises ->
+                    Log.d("WorkoutFragment", "Exercises loaded: ${exercises.size} exercises")
+                    exercises.forEach { exercise ->
+                        Log.d("WorkoutFragment", "Exercise: ${exercise.name} (ID: ${exercise.id}, Type: ${exercise.type})")
+                    }
+                    
                     exerciseList = exercises
                     
                     // Process exercises if needed in the future
@@ -922,8 +968,10 @@ class WorkoutFragment : BaseFragment() {
                     // }
                     
                     val names = exercises.map { it.name }
+                    Log.d("WorkoutFragment", "Exercise names: $names")
                     val adapter = ArrayAdapter(requireContext(), R.layout.item_dropdown_item, names)
                     dropdown.setAdapter(adapter)
+                    Log.d("WorkoutFragment", "Adapter set with ${names.size} items")
                     
                     
                     if (exercises.isNotEmpty()) {
@@ -950,7 +998,7 @@ class WorkoutFragment : BaseFragment() {
                             selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                         }
                     } else {
-                        
+                        Log.w("WorkoutFragment", "No exercises found in database")
                     }
                 }
             }
@@ -991,6 +1039,10 @@ class WorkoutFragment : BaseFragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.selectedExercise.collectLatest { exercise ->
                     selectedExercise = exercise
+                    
+                    // Update Voice Command context based on selected exercise
+                    updateVoiceCommandContext(exercise?.name)
+                    
                     // Update UI when exercise changes (especially in workout mode)
                     exercise?.let { 
                         selectExercise(it, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
@@ -1249,6 +1301,18 @@ class WorkoutFragment : BaseFragment() {
         return view
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Stoppe Voice Commands wenn Fragment nicht sichtbar ist
+        voiceCommandManager?.setContextuallyActive(null, false)
+    }
+    
+    override fun onResume() {
+        super.onResume()
+        // Reaktiviere Voice Commands für die aktuelle Übung
+        updateVoiceCommandContext(currentExerciseName)
+    }
+    
     override fun onDestroyView() {
         super.onDestroyView()
         releaseWakeLock()
@@ -1258,7 +1322,7 @@ class WorkoutFragment : BaseFragment() {
         
         // Stop voice commands
         stopVoiceCommands()
-        voiceCommandManager?.release()
+        voiceCommandManager?.cleanup()
         
         // Clean up SoundPool
         soundPool?.let { pool ->
