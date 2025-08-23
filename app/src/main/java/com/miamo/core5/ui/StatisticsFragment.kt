@@ -1,6 +1,7 @@
 package com.miamo.core5.ui
 
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.setPadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import com.miamo.core5.ui.BaseFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -25,11 +27,16 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class StatisticsFragment : Fragment() {
+class StatisticsFragment : BaseFragment() {
     private val viewModel: StatisticsViewModel by viewModels()
+    private val userProfileViewModel: UserProfileViewModel by viewModels()
 
     @Inject
     lateinit var backupService: BackupService
+    
+    // UI Components
+    private lateinit var profileIndicatorCard: com.google.android.material.card.MaterialCardView
+    private lateinit var currentProfileName: TextView
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -37,7 +44,20 @@ class StatisticsFragment : Fragment() {
     ): View? {
         val view = inflater.inflate(R.layout.fragment_statistics, container, false)
         val statsLayout = view.findViewById<LinearLayout>(R.id.layout_stats)
-        val achievementsLayout = view.findViewById<LinearLayout>(R.id.layout_achievements)
+        
+        // Initialize UI components
+        profileIndicatorCard = view.findViewById(R.id.profileIndicatorCard)
+        currentProfileName = view.findViewById(R.id.currentProfileName)
+        
+        // Check if views are properly initialized
+        checkProfileIndicatorViews()
+        
+        // Immediately update profile indicator with current active profile
+        val initialProfile = userProfileViewModel.activeProfile.value
+        if (initialProfile != null) {
+            Log.d("StatisticsFragment", "Immediately updating profile indicator for: ${initialProfile.name}")
+            updateProfileIndicator(initialProfile)
+        }
 
         // Setup backup/restore buttons
         val buttonBackup = view.findViewById<MaterialButton>(R.id.button_backup)
@@ -50,25 +70,25 @@ class StatisticsFragment : Fragment() {
         buttonBackup.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    android.util.Log.d("StatisticsFragment", "Manual backup requested")
+                    
                     
                     // Log current database state before backup
                     backupService.logCurrentDatabaseState()
                     
                     val result = backupService.createBackup(requireContext())
                     result.fold(
-                        onSuccess = { backupPath ->
-                            android.util.Log.d("StatisticsFragment", "Manual backup created: $backupPath")
-                            Snackbar.make(
-                                view,
-                                "Backup created successfully!",
-                                Snackbar.LENGTH_LONG
-                            ).show()
+                        onSuccess = { _ ->
+                            
+                                                         Snackbar.make(
+                                 view,
+                                 getString(R.string.backup_created_success),
+                                 Snackbar.LENGTH_LONG
+                             ).show()
                             // Update backup status
                             updateBackupStatus(textBackupStatus)
                         },
                         onFailure = { exception ->
-                            android.util.Log.e("StatisticsFragment", "Manual backup failed: ${exception.message}")
+                            
                             Snackbar.make(
                                 view,
                                 "Failed to create backup: ${exception.message}",
@@ -77,7 +97,7 @@ class StatisticsFragment : Fragment() {
                         }
                     )
                 } catch (e: Exception) {
-                    android.util.Log.e("StatisticsFragment", "Manual backup error: ${e.message}")
+                    
                     Snackbar.make(
                         view,
                         "Error creating backup: ${e.message}",
@@ -90,35 +110,37 @@ class StatisticsFragment : Fragment() {
         buttonRestore.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    android.util.Log.d("StatisticsFragment", "Manual restore requested")
+                    
                     
                     // Check if BackupService is properly injected
-                    android.util.Log.d("StatisticsFragment", "BackupService injected: ${::backupService.isInitialized}")
+                    
                     
                     // Log current database state before restore
-                    android.util.Log.d("StatisticsFragment", "About to log database state before restore")
+                    
                     try {
                         backupService.logCurrentDatabaseState()
-                        android.util.Log.d("StatisticsFragment", "Successfully called logCurrentDatabaseState")
+                        
                     } catch (e: Exception) {
-                        android.util.Log.e("StatisticsFragment", "Error calling logCurrentDatabaseState: ${e.message}")
+                        // Log database logging errors for debugging
+                        Log.w("StatisticsFragment", "Failed to log database state: ${e.message}", e)
                     }
                     
                     val latestBackup = backupService.getLatestBackup(requireContext())
                     if (latestBackup != null) {
-                        android.util.Log.d("StatisticsFragment", "Found backup: $latestBackup")
+                        
                         val result = backupService.restoreBackup(requireContext(), latestBackup)
                         result.fold(
                             onSuccess = {
-                                android.util.Log.d("StatisticsFragment", "Restore completed successfully")
+                                
                                 
                                 // Log database state after restore
-                                android.util.Log.d("StatisticsFragment", "About to log database state after restore")
+                                
                                 try {
                                     backupService.logCurrentDatabaseState()
-                                    android.util.Log.d("StatisticsFragment", "Successfully called logCurrentDatabaseState after restore")
+                                    
                                 } catch (e: Exception) {
-                                    android.util.Log.e("StatisticsFragment", "Error calling logCurrentDatabaseState after restore: ${e.message}")
+                                    // Log database logging errors for debugging
+                                    Log.w("StatisticsFragment", "Failed to log database state after restore: ${e.message}", e)
                                 }
                                 
                                 Snackbar.make(
@@ -128,18 +150,21 @@ class StatisticsFragment : Fragment() {
                                 ).show()
                                 
                                 // Force reload statistics after restore
-                                android.util.Log.d("StatisticsFragment", "Reloading statistics...")
+                                
                                 
                                 // Add a small delay to ensure database operations complete
                                 kotlinx.coroutines.delay(500)
                                 
-                                viewModel.loadStatistics()
+                                // Get active profile ID and load statistics
+                                val activeProfile = userProfileViewModel.activeProfile.value
+                                val profileId = activeProfile?.id ?: 0L
+                                viewModel.loadStatistics(profileId)
                                 
                                 // Update backup status
                                 updateBackupStatus(textBackupStatus)
                             },
                             onFailure = { exception ->
-                                android.util.Log.e("StatisticsFragment", "Restore failed: ${exception.message}")
+                                
                                 Snackbar.make(
                                     view,
                                     "Failed to restore backup: ${exception.message}",
@@ -148,7 +173,7 @@ class StatisticsFragment : Fragment() {
                             }
                         )
                     } else {
-                        android.util.Log.d("StatisticsFragment", "No backup found")
+                        
                         Snackbar.make(
                             view,
                             "No backup found to restore",
@@ -156,7 +181,7 @@ class StatisticsFragment : Fragment() {
                         ).show()
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("StatisticsFragment", "Restore error: ${e.message}")
+                    
                     Snackbar.make(
                         view,
                         "Error restoring backup: ${e.message}",
@@ -166,156 +191,175 @@ class StatisticsFragment : Fragment() {
             }
         }
 
-        // Stats cards
+        // Load statistics for the active profile
+        val initialActiveProfile = userProfileViewModel.activeProfile.value
+        val profileId = initialActiveProfile?.id ?: 0L
+        viewModel.loadStatistics(profileId)
+        
+        // Also refresh statistics when fragment becomes visible
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.stats.collectLatest { statsList ->
-                    statsLayout.removeAllViews()
-                    statsList.forEach { stat ->
-                        val card = MaterialCardView(requireContext())
-                        card.layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { setMargins(0, 0, 0, 24) }
-                        card.radius = 16f
-                        card.cardElevation = 4f
-                        card.setPadding(32)
-
-                        val title = TextView(requireContext())
-                        title.text = stat.exercise.name
-                        title.textSize = 20f
-                        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Headline6)
-
-                        // Removed description from statistics page
-
-                        val total = TextView(requireContext())
-                        total.text = when {
-                            stat.exercise.type == "rep" -> "Total reps: ${stat.totalReps}"
-                            stat.exercise.type == "timed" -> "Total time: ${stat.totalTime} sec"
-                            else -> ""
-                        }
-                        total.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body1)
-
-                        val record = TextView(requireContext())
-                        record.text = when {
-                            stat.exercise.type == "rep" -> "Personal best: ${stat.maxReps} reps"
-                            stat.exercise.type == "timed" -> "Personal best: ${stat.maxTime} sec"
-                            else -> ""
-                        }
-                        record.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body1)
-
-                        val cardLayout = LinearLayout(requireContext())
-                        cardLayout.orientation = LinearLayout.VERTICAL
-                        cardLayout.addView(title)
-                        cardLayout.addView(total)
-                        cardLayout.addView(record)
-                        card.addView(cardLayout)
-                        statsLayout.addView(card)
+                // Get current active profile ID
+                val currentProfileId = userProfileViewModel.activeProfile.value?.id ?: 0L
+                
+                // Refresh profile indicator when fragment becomes visible
+                refreshProfileIndicator()
+                
+                // Refresh statistics every time the fragment becomes visible
+                viewModel.refreshStatistics(currentProfileId)
+                
+                // Also refresh when returning from background
+                Log.d("StatisticsFragment", "Fragment became visible, refreshing statistics for profile: $currentProfileId")
+                
+                // Refresh statistics every 30 seconds while fragment is visible
+                while (true) {
+                    kotlinx.coroutines.delay(30000) // 30 seconds
+                    val periodicProfileId = userProfileViewModel.activeProfile.value?.id ?: 0L
+                    Log.d("StatisticsFragment", "Periodic statistics refresh for profile: $periodicProfileId")
+                    viewModel.refreshStatistics(periodicProfileId)
+                }
+            }
+        }
+        
+        // Observe active profile changes and reload statistics
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                Log.d("StatisticsFragment", "Starting to observe active profile changes")
+                userProfileViewModel.activeProfile.collectLatest { profile ->
+                    if (profile != null) {
+                        Log.d("StatisticsFragment", "Active profile changed to: ${profile.name} (ID: ${profile.id}), updating UI and loading statistics")
+                        
+                        // Update profile indicator immediately
+                        updateProfileIndicator(profile)
+                        
+                        // Clear existing statistics before loading new ones
+                        viewModel.clearAllStatistics()
+                        
+                        // Load new statistics for the new profile
+                        viewModel.loadStatistics(profile.id)
+                        
+                        // Force a UI refresh
+                        refreshProfileIndicator()
+                        
+                        Log.d("StatisticsFragment", "Profile change processing completed for: ${profile.name}")
+                    } else {
+                        Log.d("StatisticsFragment", "No active profile found in observation, hiding profile indicator and displaying no profile message")
+                        hideProfileIndicator()
+                        // Display message that no profile exists
+                        displayNoProfileMessage(statsLayout)
                     }
                 }
             }
         }
-        // Achievements cards
+        
+        // Check if we have an active profile, if not show message
+        val currentActiveProfile = userProfileViewModel.activeProfile.value
+        if (currentActiveProfile == null) {
+            Log.d("StatisticsFragment", "No active profile found, displaying no profile message")
+            hideProfileIndicator()
+            displayNoProfileMessage(statsLayout)
+        } else {
+            // Get current active profile ID and load statistics
+            val currentProfileId = currentActiveProfile.id
+            Log.d("StatisticsFragment", "Active profile found: ${currentActiveProfile.name} (ID: $currentProfileId), loading statistics")
+            updateProfileIndicator(currentActiveProfile)
+            viewModel.loadStatistics(currentProfileId)
+        }
+        
+        // Observe statistics data
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.achievements.collectLatest { achievements ->
-                    achievementsLayout.removeAllViews()
-                    achievements.forEach { achievement ->
-                        val card = MaterialCardView(requireContext())
-                        card.layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { setMargins(0, 0, 0, 24) }
-                        card.radius = 16f
-                        card.cardElevation = 4f
-                        card.setPadding(32)
-                        card.strokeWidth = if (achievement.isEarned) 6 else 0
-                        card.strokeColor = if (achievement.isEarned)
-                            ContextCompat.getColor(requireContext(), com.google.android.material.R.color.design_default_color_secondary)
-                        else 0
-
-                        val icon = ImageView(requireContext())
-                        val iconRes = when (achievement.iconResName) {
-                            "ic_achievement_first_workout" -> R.drawable.ic_achievement_first_workout
-                            "ic_achievement_streak_7" -> R.drawable.ic_achievement_streak_7
-                            "ic_achievement_streak_30" -> R.drawable.ic_achievement_streak_30
-                            "ic_achievement_pushups_100" -> R.drawable.ic_achievement_pushups_100
-                            "ic_achievement_plank_10" -> R.drawable.ic_achievement_plank_10
-                            "ic_achievement_pushups_50_in_one" -> R.drawable.ic_achievement_pushups_50_in_one
-                            "ic_achievement_full_workout" -> R.drawable.ic_achievement_full_workout
-                            "ic_achievement_weekly_streak" -> R.drawable.ic_achievement_weekly_streak
-                            "ic_achievement_plank_30s" -> R.drawable.ic_achievement_plank_30s
-                            "ic_achievement_plank_1min" -> R.drawable.ic_achievement_plank_1min
-                            "ic_achievement_plank_3min" -> R.drawable.ic_achievement_plank_3min
-                            "ic_achievement_pushup_first" -> R.drawable.ic_achievement_pushup_first
-                            "ic_achievement_pushup_10" -> R.drawable.ic_achievement_pushup_10
-                            "ic_achievement_pullup_first" -> R.drawable.ic_achievement_pullup_first
-                            "ic_achievement_pullup_5" -> R.drawable.ic_achievement_pullup_5
-                            "ic_achievement_squat_20" -> R.drawable.ic_achievement_squat_20
-                            "ic_achievement_squat_50" -> R.drawable.ic_achievement_squat_50
-                            "ic_achievement_handstand_10s" -> R.drawable.ic_achievement_handstand_10s
-                            "ic_achievement_handstand_30s" -> R.drawable.ic_achievement_handstand_30s
-                            "ic_achievement_personal_record" -> R.drawable.ic_achievement_personal_record
-                            else -> R.drawable.ic_achievement_first_workout
-                        }
-                        icon.setImageResource(iconRes)
-                        icon.layoutParams = LinearLayout.LayoutParams(96, 96)
-                        icon.alpha = if (achievement.isEarned) 1.0f else 0.3f
-
-                        val title = TextView(requireContext())
-                        title.text = achievement.name
-                        title.textSize = 18f
-                        title.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Headline6)
-                        title.alpha = if (achievement.isEarned) 1.0f else 0.5f
-
-                        val desc = TextView(requireContext())
-                        desc.text = achievement.description
-                        desc.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
-                        desc.alpha = if (achievement.isEarned) 1.0f else 0.5f
-
-                        val cardLayout = LinearLayout(requireContext())
-                        cardLayout.orientation = LinearLayout.VERTICAL
-                        cardLayout.addView(icon)
-                        cardLayout.addView(title)
-                        cardLayout.addView(desc)
-                        card.addView(cardLayout)
-                        achievementsLayout.addView(card)
+                viewModel.userProfileStats.collectLatest { stats ->
+                    Log.d("StatisticsFragment", "Received user profile stats: $stats")
+                    stats?.let { displayUserProfileStats(it, statsLayout) }
+                }
+            }
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.workoutSessionStats.collectLatest { stats ->
+                    Log.d("StatisticsFragment", "Received workout session stats: $stats")
+                    displayWorkoutSessionStats(stats, statsLayout)
+                }
+            }
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.exerciseStats.collectLatest { stats ->
+                    Log.d("StatisticsFragment", "Received exercise stats: $stats")
+                    displayExerciseStats(stats, statsLayout)
+                }
+            }
+        }
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.individualExerciseStats.collectLatest { stats ->
+                    Log.d("StatisticsFragment", "Received individual exercise stats: ${stats.size} exercises")
+                    displayIndividualExerciseStats(stats, statsLayout)
+                    
+                    // Only refresh profile indicator if we have an active profile
+                    val profileForRefresh = userProfileViewModel.activeProfile.value
+                    if (profileForRefresh != null) {
+                        forceRefreshProfileIndicator()
                     }
                 }
             }
         }
-        viewModel.loadStatistics()
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.streakData.collectLatest { streakData ->
+                    Log.d("StatisticsFragment", "Received streak data: $streakData")
+                    displayStreakData(streakData, statsLayout)
+                }
+            }
+        }
+        
+        // Observe error messages
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.errorMessage.collectLatest { errorMessage ->
+                    errorMessage?.let { error ->
+                        Log.e("StatisticsFragment", "Statistics error: $error")
+                        Snackbar.make(view, error, Snackbar.LENGTH_LONG).show()
+                        viewModel.clearError()
+                    }
+                }
+            }
+        }
+        
+        // Observe loading state
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.isLoading.collectLatest { isLoading ->
+                    Log.d("StatisticsFragment", "Loading state: $isLoading")
+                    // You can add a progress indicator here if needed
+                }
+            }
+        }
         
         // Create a backup automatically when statistics page is loaded
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val result = backupService.autoBackup(requireContext())
-                result.fold(
-                    onSuccess = { backupPath ->
-                        android.util.Log.d("StatisticsFragment", "Auto backup created: $backupPath")
-                    },
-                    onFailure = { exception ->
-                        android.util.Log.e("StatisticsFragment", "Auto backup failed: ${exception.message}")
-                    }
-                )
-            } catch (e: Exception) {
-                android.util.Log.e("StatisticsFragment", "Auto backup error: ${e.message}")
-            }
-        }
+        // Use async version to avoid lifecycle cancellation issues
+        backupService.autoBackupAsync(requireContext())
         
         // Add debug logging for statistics
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.stats.collectLatest { statsList ->
-                    android.util.Log.d("StatisticsFragment", "Statistics updated: ${statsList.size} exercises")
-                    statsList.forEach { stat ->
-                        android.util.Log.d("StatisticsFragment", "  - ${stat.exercise.name}: totalReps=${stat.totalReps}, totalTime=${stat.totalTime}, maxReps=${stat.maxReps}, maxTime=${stat.maxTime}")
-                    }
-                }
+                // Statistics logging simplified
+                android.util.Log.d("StatisticsFragment", "Statistics page loaded")
             }
         }
         
         return view
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Log.d("StatisticsFragment", "onResume called, refreshing profile indicator")
+        refreshProfileIndicator()
     }
 
     private fun updateBackupStatus(textView: TextView) {
@@ -342,14 +386,409 @@ class StatisticsFragment : Fragment() {
                             "Available"
                         }
                     }
-                    textView.text = "Latest backup: $backupDate"
+                    textView.text = getString(R.string.latest_backup, backupDate)
                 } else {
-                    textView.text = "No backup found"
+                    textView.text = getString(R.string.no_backup_found)
                 }
             } catch (e: Exception) {
-                textView.text = "Error checking backup status"
-                android.util.Log.e("StatisticsFragment", "Error checking backup status: ${e.message}")
+                textView.text = getString(R.string.error_checking_backup)
+                
             }
+        }
+    }
+    
+    private fun displayNoProfileMessage(layout: LinearLayout) {
+        try {
+            // Clear existing content
+            layout.removeAllViews()
+            
+            // Create a card with message
+            val messageCard = createStatsCard(
+                "No Profile Found",
+                listOf(
+                    "Please create a user profile to see your workout statistics.",
+                    "Go to the Profile tab to create your first profile."
+                )
+            )
+            layout.addView(messageCard)
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display no profile message: ${e.message}", e)
+        }
+    }
+    
+    private fun updateProfileIndicator(profile: com.miamo.core5.model.UserProfile) {
+        try {
+            Log.d("StatisticsFragment", "Updating profile indicator for: ${profile.name} (ID: ${profile.id})")
+            
+            // Ensure we're on the main thread
+            if (isAdded && activity != null) {
+                profileIndicatorCard.visibility = View.VISIBLE
+                currentProfileName.text = profile.name
+                Log.d("StatisticsFragment", "Profile indicator updated successfully: ${profile.name}")
+            } else {
+                Log.w("StatisticsFragment", "Fragment not attached or activity null, cannot update profile indicator")
+            }
+        } catch (e: Exception) {
+            Log.e("StatisticsFragment", "Failed to update profile indicator: ${e.message}", e)
+        }
+    }
+    
+    private fun hideProfileIndicator() {
+        try {
+            profileIndicatorCard.visibility = View.GONE
+            Log.d("StatisticsFragment", "Hidden profile indicator")
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to hide profile indicator: ${e.message}", e)
+        }
+    }
+
+    private fun refreshProfileIndicator() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val profile = userProfileViewModel.activeProfile.value
+            if (profile != null) {
+                Log.d("StatisticsFragment", "Refreshing profile indicator for: ${profile.name}")
+                updateProfileIndicator(profile)
+            } else {
+                Log.d("StatisticsFragment", "No active profile found, hiding profile indicator")
+                hideProfileIndicator()
+            }
+        }
+    }
+    
+    private fun forceRefreshProfileIndicator() {
+        try {
+            Log.d("StatisticsFragment", "Force refreshing profile indicator")
+            val profile = userProfileViewModel.activeProfile.value
+            if (profile != null && isAdded && activity != null) {
+                // Update UI immediately on main thread
+                profileIndicatorCard.visibility = View.VISIBLE
+                currentProfileName.text = profile.name
+                Log.d("StatisticsFragment", "Force refreshed profile indicator: ${profile.name}")
+            } else {
+                Log.d("StatisticsFragment", "Skipping profile indicator refresh - profile: $profile, isAdded: $isAdded, activity: ${activity != null}")
+            }
+        } catch (e: Exception) {
+            Log.e("StatisticsFragment", "Failed to force refresh profile indicator: ${e.message}", e)
+        }
+    }
+    
+    private fun checkProfileIndicatorViews() {
+        try {
+            Log.d("StatisticsFragment", "Checking profile indicator views:")
+            Log.d("StatisticsFragment", "profileIndicatorCard initialized: ${::profileIndicatorCard.isInitialized}")
+            Log.d("StatisticsFragment", "currentProfileName initialized: ${::currentProfileName.isInitialized}")
+            
+            if (::profileIndicatorCard.isInitialized && ::currentProfileName.isInitialized) {
+                Log.d("StatisticsFragment", "Profile indicator views are properly initialized")
+            } else {
+                Log.w("StatisticsFragment", "Profile indicator views are NOT properly initialized")
+            }
+        } catch (e: Exception) {
+            Log.e("StatisticsFragment", "Error checking profile indicator views: ${e.message}", e)
+        }
+    }
+    
+    private fun displayUserProfileStats(stats: com.miamo.core5.repository.StatisticsRepository.UserProfileStatistics, layout: LinearLayout) {
+        try {
+            // Clear existing stats cards
+            layout.removeAllViews()
+            
+            // User Profile Stats Card
+            val profileCard = createStatsCard(
+                "Profile Statistics",
+                listOf(
+                    "Total Workouts: ${stats.totalWorkouts}",
+                    "Current Streak: ${stats.currentStreak}",
+                    "Longest Streak: ${stats.longestStreak}",
+                    "Total Workout Time: ${formatDuration(stats.totalWorkoutTime)}"
+                )
+            )
+            layout.addView(profileCard)
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display user profile stats: ${e.message}", e)
+        }
+    }
+    
+    private fun displayWorkoutSessionStats(stats: com.miamo.core5.repository.StatisticsRepository.WorkoutSessionStatistics, layout: LinearLayout) {
+        try {
+            Log.d("StatisticsFragment", "Displaying workout session stats: $stats")
+            
+            // Workout Session Stats Card
+            val sessionCard = createStatsCard(
+                "Workout Sessions",
+                listOf(
+                    "Total Sessions: ${stats.totalSessions}",
+                    "Total Duration: ${formatDuration(stats.totalDuration)}",
+                    "Average Duration: ${formatDuration(stats.averageDuration)}",
+                    "Sessions per Day: ${String.format("%.1f", stats.sessionsPerDay)}",
+                    "Most Active Day: ${stats.mostActiveDay}"
+                )
+            )
+            layout.addView(sessionCard)
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display workout session stats: ${e.message}", e)
+        }
+    }
+    
+    private fun displayExerciseStats(stats: com.miamo.core5.repository.StatisticsRepository.ExerciseStatistics, layout: LinearLayout) {
+        try {
+            // Exercise Stats Card
+            val exerciseCard = createStatsCard(
+                "Exercise Statistics",
+                listOf(
+                    "Total Exercises: ${stats.totalExercises}",
+                    "Total Sets: ${stats.totalSets}",
+                    "Total Reps: ${stats.totalReps}",
+                    "Most Used: ${stats.mostUsedExercise}",
+                    "Least Used: ${stats.leastUsedExercise}",
+                    "Avg Sets/Session: ${String.format("%.1f", stats.averageSetsPerSession)}"
+                )
+            )
+            layout.addView(exerciseCard)
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display exercise stats: ${e.message}", e)
+        }
+    }
+    
+    private fun displayIndividualExerciseStats(stats: List<com.miamo.core5.repository.StatisticsRepository.IndividualExerciseStats>, layout: LinearLayout) {
+        try {
+            if (stats.isEmpty()) {
+                // Show message if no exercises have been done
+                val noExercisesCard = createStatsCard(
+                    "Exercise Statistics",
+                    listOf("No exercises completed yet. Start working out to see your progress!")
+                )
+                layout.addView(noExercisesCard)
+                return
+            }
+            
+            // Create a card for each exercise with detailed statistics
+            stats.forEach { exerciseStat ->
+                val exerciseCard = createIndividualExerciseCard(exerciseStat)
+                layout.addView(exerciseCard)
+            }
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display individual exercise stats: ${e.message}", e)
+        }
+    }
+    
+    private fun createIndividualExerciseCard(exerciseStat: com.miamo.core5.repository.StatisticsRepository.IndividualExerciseStats): MaterialCardView {
+        val card = MaterialCardView(requireContext())
+        card.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 0, 0, 16) }
+        card.radius = 16f
+        card.cardElevation = 6f
+        card.setPadding(24)
+        card.setCardBackgroundColor(ContextCompat.getColor(requireContext(), R.color.white))
+        
+        val cardLayout = LinearLayout(requireContext())
+        cardLayout.orientation = LinearLayout.VERTICAL
+        
+        // Exercise name header with icon
+        val headerLayout = LinearLayout(requireContext())
+        headerLayout.orientation = LinearLayout.HORIZONTAL
+        headerLayout.gravity = android.view.Gravity.CENTER_VERTICAL
+        headerLayout.setPadding(0, 0, 0, 16)
+        
+        // Exercise icon based on type
+        val iconView = ImageView(requireContext())
+        val iconRes = when (exerciseStat.exerciseName.lowercase()) {
+            "push-ups" -> R.drawable.ic_pushup
+            "squats" -> R.drawable.ic_squat
+            "pull-ups" -> R.drawable.ic_pullup
+            "plank" -> R.drawable.ic_plank
+            "handstand" -> R.drawable.ic_handstand
+            else -> R.drawable.ic_exercise_placeholder
+        }
+        iconView.setImageResource(iconRes)
+        iconView.layoutParams = LinearLayout.LayoutParams(32, 32)
+        iconView.setColorFilter(ContextCompat.getColor(requireContext(), R.color.workout_primary))
+        
+        val titleLayout = LinearLayout(requireContext())
+        titleLayout.orientation = LinearLayout.VERTICAL
+        titleLayout.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        titleLayout.setPadding(16, 0, 0, 0)
+        
+        val titleView = TextView(requireContext())
+        titleView.text = exerciseStat.exerciseName
+        titleView.textSize = 20f
+        titleView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Headline6)
+        titleView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
+        titleView.setPadding(0, 0, 0, 4)
+        
+        val typeView = TextView(requireContext())
+        typeView.text = exerciseStat.exerciseType.replaceFirstChar { it.uppercase() }
+        typeView.textSize = 12f
+        typeView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Caption)
+        typeView.setTextColor(ContextCompat.getColor(requireContext(), R.color.workout_accent))
+        typeView.setPadding(0, 0, 0, 0)
+        
+        titleLayout.addView(titleView)
+        titleLayout.addView(typeView)
+        
+        headerLayout.addView(iconView)
+        headerLayout.addView(titleLayout)
+        
+        // Statistics grid with better visual design
+        val statsGrid = LinearLayout(requireContext())
+        statsGrid.orientation = LinearLayout.HORIZONTAL
+        statsGrid.weightSum = 2f
+        statsGrid.setPadding(0, 8, 0, 16)
+        
+        // Left column - Sessions and Reps
+        val leftColumn = LinearLayout(requireContext())
+        leftColumn.orientation = LinearLayout.VERTICAL
+        leftColumn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        leftColumn.setPadding(0, 0, 16, 0)
+        
+        val sessionsView = createStatRow("Sessions", "${exerciseStat.totalSessions}", R.color.workout_primary)
+        val repsView = createStatRow("Total Reps", "${exerciseStat.totalReps}", R.color.workout_accent)
+        leftColumn.addView(sessionsView)
+        leftColumn.addView(repsView)
+        
+        // Right column - Duration and Average
+        val rightColumn = LinearLayout(requireContext())
+        rightColumn.orientation = LinearLayout.VERTICAL
+        rightColumn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        
+        val durationView = createStatRow("Duration", formatDuration(exerciseStat.totalDuration), R.color.text_secondary)
+        val avgRepsView = createStatRow("Avg Reps", String.format("%.1f", exerciseStat.averageReps), R.color.text_secondary)
+        rightColumn.addView(durationView)
+        rightColumn.addView(avgRepsView)
+        
+        statsGrid.addView(leftColumn)
+        statsGrid.addView(rightColumn)
+        
+        // Progress indicator
+        val progressLayout = LinearLayout(requireContext())
+        progressLayout.orientation = LinearLayout.VERTICAL
+        progressLayout.setPadding(0, 8, 0, 16)
+        
+        val progressLabel = TextView(requireContext())
+        progressLabel.text = "Progress"
+        progressLabel.textSize = 12f
+        progressLabel.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Caption)
+        progressLabel.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+        progressLabel.setPadding(0, 0, 0, 8)
+        
+        val progressBar = com.google.android.material.progressindicator.LinearProgressIndicator(requireContext())
+        progressBar.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        progressBar.progress = if (exerciseStat.totalSessions > 0) 100 else 0
+        progressBar.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.workout_primary))
+        progressBar.trackColor = ContextCompat.getColor(requireContext(), R.color.surface_light)
+        
+        progressLayout.addView(progressLabel)
+        progressLayout.addView(progressBar)
+        
+        // Last workout date
+        val lastWorkoutView = TextView(requireContext())
+        if (exerciseStat.lastWorkoutDate > 0) {
+            val date = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
+                .format(java.util.Date(exerciseStat.lastWorkoutDate))
+            lastWorkoutView.text = "Last workout: $date"
+        } else {
+            lastWorkoutView.text = "No workouts yet"
+        }
+        lastWorkoutView.textSize = 12f
+        lastWorkoutView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Caption)
+        lastWorkoutView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+        lastWorkoutView.setPadding(0, 8, 0, 0)
+        lastWorkoutView.gravity = android.view.Gravity.CENTER
+        
+        // Add all views to card
+        cardLayout.addView(headerLayout)
+        cardLayout.addView(statsGrid)
+        cardLayout.addView(progressLayout)
+        cardLayout.addView(lastWorkoutView)
+        
+        card.addView(cardLayout)
+        return card
+    }
+    
+    private fun createStatRow(label: String, value: String, colorRes: Int): TextView {
+        val textView = TextView(requireContext())
+        textView.text = "$label: $value"
+        textView.textSize = 14f
+        textView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
+        textView.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
+        textView.setPadding(0, 0, 0, 12)
+        textView.setTypeface(null, android.graphics.Typeface.BOLD)
+        return textView
+    }
+    
+    private fun displayStreakData(streakData: com.miamo.core5.repository.StatisticsRepository.StreakData, layout: LinearLayout) {
+        try {
+            // Streak Data Card
+            val streakCard = createStatsCard(
+                "Streak Information",
+                listOf(
+                    "Current Streak: ${streakData.currentStreak}",
+                    "Longest Streak: ${streakData.longestStreak}",
+                    "Total Workouts: ${streakData.totalWorkouts}",
+                    "Weekly Workouts: ${streakData.weeklyWorkouts}",
+                    "On Fire: ${if (streakData.isOnFire) "🔥" else "❄️"}"
+                )
+            )
+            layout.addView(streakCard)
+            
+        } catch (e: Exception) {
+            Log.w("StatisticsFragment", "Failed to display streak data: ${e.message}", e)
+        }
+    }
+    
+    private fun createStatsCard(title: String, stats: List<String>): MaterialCardView {
+        val card = MaterialCardView(requireContext())
+        card.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 0, 0, 24) }
+        card.radius = 16f
+        card.cardElevation = 4f
+        card.setPadding(32)
+        
+        val titleView = TextView(requireContext())
+        titleView.text = title
+        titleView.textSize = 20f
+        titleView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Headline6)
+        titleView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
+        titleView.setPadding(0, 0, 0, 16)
+        
+        val cardLayout = LinearLayout(requireContext())
+        cardLayout.orientation = LinearLayout.VERTICAL
+        cardLayout.addView(titleView)
+        
+        stats.forEach { stat ->
+            val statView = TextView(requireContext())
+            statView.text = stat
+            statView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body1)
+            statView.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+            statView.setPadding(0, 0, 0, 8)
+            cardLayout.addView(statView)
+        }
+        
+        card.addView(cardLayout)
+        return card
+    }
+    
+    private fun formatDuration(milliseconds: Long): String {
+        val seconds = milliseconds / 1000
+        val minutes = seconds / 60
+        val hours = minutes / 60
+        
+        return when {
+            hours > 0 -> "${hours}h ${minutes % 60}m"
+            minutes > 0 -> "${minutes}m ${seconds % 60}s"
+            else -> "${seconds}s"
         }
     }
 }

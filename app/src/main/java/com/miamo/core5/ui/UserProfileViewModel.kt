@@ -1,12 +1,15 @@
 package com.miamo.core5.ui
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.miamo.core5.model.*
+import com.miamo.core5.model.UserProfile
+import com.miamo.core5.model.WorkoutLevel
+
 import com.miamo.core5.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -15,6 +18,7 @@ class UserProfileViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository
 ) : ViewModel() {
     
+    // State Flows
     private val _userProfiles = MutableStateFlow<List<UserProfile>>(emptyList())
     val userProfiles: StateFlow<List<UserProfile>> = _userProfiles.asStateFlow()
     
@@ -27,30 +31,54 @@ class UserProfileViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     
-    // Fallback: in-memory active profile ID
-    private var lastSelectedProfileId: Long? = null
-    
     init {
-        try {
-            // Use viewModelScope.launch to ensure operations run on background thread
-            viewModelScope.launch {
-                // Check and fix database schema if needed
-                val schemaFixed = userProfileRepository.checkAndFixDatabaseSchema()
-                android.util.Log.d("UserProfileViewModel", "Database schema check result: $schemaFixed")
-                
-                // Test if the isActive field is working
-                val isActiveFieldWorking = userProfileRepository.testIsActiveField()
-                android.util.Log.d("UserProfileViewModel", "isActive field test result: $isActiveFieldWorking")
-                
-                // Test database schema
-                val schemaTestResult = userProfileRepository.testDatabaseSchema()
-                android.util.Log.d("UserProfileViewModel", "Database schema test result: $schemaTestResult")
-                
-                loadUserProfiles()
-                loadActiveProfile()
+        loadUserProfiles()
+        loadActiveProfile()
+        
+        // Create a default profile if none exists
+        viewModelScope.launch {
+            try {
+                val profiles = userProfileRepository.getAllUserProfiles()
+                if (profiles.isEmpty()) {
+                    android.util.Log.d("UserProfileViewModel", "No profiles found, creating default profile")
+                    createDefaultProfile()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("UserProfileViewModel", "Failed to check/create default profile: ${e.message}", e)
             }
+        }
+    }
+    
+    // Create a default profile for new users
+    private suspend fun createDefaultProfile() {
+        try {
+            android.util.Log.d("UserProfileViewModel", "Creating default profile")
+            
+            val defaultProfile = UserProfile(
+                id = 0, // Will be set by Room
+                name = "Default User",
+                age = 25,
+                weight = 70.0f,
+                height = 170.0f,
+                workoutLevel = WorkoutLevel.BEGINNER,
+                isActive = true,
+                currentStreak = 0,
+                longestStreak = 0,
+                totalWorkouts = 0,
+                totalWorkoutTime = 0L,
+                createdAt = System.currentTimeMillis(),
+                lastUpdated = System.currentTimeMillis()
+            )
+            
+            val profileId = userProfileRepository.createUserProfile(defaultProfile)
+            android.util.Log.d("UserProfileViewModel", "Created default profile with ID: $profileId")
+            
+            // Reload profiles and set as active
+            loadUserProfiles()
+            loadActiveProfile()
+            
         } catch (e: Exception) {
-            Log.e("UserProfileViewModel", "Error in init: ${e.message}", e)
+            android.util.Log.e("UserProfileViewModel", "Failed to create default profile: ${e.message}", e)
         }
     }
     
@@ -58,15 +86,21 @@ class UserProfileViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 _isLoading.value = true
-                userProfileRepository.getAllUserProfiles().collect { profiles ->
-                    _userProfiles.value = profiles
+                android.util.Log.d("UserProfileViewModel", "Loading user profiles...")
+                
+                val profiles = userProfileRepository.getAllUserProfiles()
+                android.util.Log.d("UserProfileViewModel", "Loaded ${profiles.size} profiles")
+                
+                _userProfiles.value = profiles
+                
+                // Log profile details for debugging
+                profiles.forEach { profile ->
+                    android.util.Log.d("UserProfileViewModel", "Profile: ${profile.name}, ID: ${profile.id}, Active: ${profile.isActive}")
                 }
+                
             } catch (e: Exception) {
-                // Only log actual errors, not cancellation
-                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
-                    Log.e("UserProfileViewModel", "Error loading user profiles: ${e.message}", e)
-                    _errorMessage.value = "Failed to load user profiles: ${e.message}"
-                }
+                android.util.Log.e("UserProfileViewModel", "Failed to load user profiles: ${e.message}", e)
+                _errorMessage.value = "Failed to load profiles: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
@@ -76,251 +110,104 @@ class UserProfileViewModel @Inject constructor(
     fun loadActiveProfile() {
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _activeProfile.value = userProfileRepository.getActiveProfile()
-                if (_activeProfile.value == null) {
-                    android.util.Log.w("UserProfileViewModel", "No active profile loaded, this might be normal for new installations")
-                    
-                    // Check if we have any profiles at all
-                    val allProfiles = userProfileRepository.getAllUserProfiles().first()
-                    if (allProfiles.isEmpty()) {
-                        android.util.Log.d("UserProfileViewModel", "No profiles exist, creating default profile")
-                        createDefaultProfile()
-                    }
-                }
+                val activeProfile = userProfileRepository.getActiveUserProfile()
+                android.util.Log.d("UserProfileViewModel", "Active profile: ${activeProfile?.name}")
+                _activeProfile.value = activeProfile
             } catch (e: Exception) {
-                // Only log actual errors, not cancellation
-                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
-                    Log.e("UserProfileViewModel", "Error loading active profile: ${e.message}", e)
-                    _errorMessage.value = "Failed to load active profile: ${e.message}"
-                }
-                // Don't crash the app, just log the error
-            } finally {
-                _isLoading.value = false
+                android.util.Log.e("UserProfileViewModel", "Failed to load active profile: ${e.message}", e)
             }
         }
     }
     
-
-    
-    private fun createDefaultProfile() {
+    fun createProfile(
+        name: String,
+        age: Int,
+        weight: Float,
+        height: Float,
+        workoutLevel: WorkoutLevel
+    ) {
         viewModelScope.launch {
             try {
-                android.util.Log.d("UserProfileViewModel", "Creating default profile for new user")
-                
-                val defaultProfile = UserProfile(
-                    name = "Default User",
-                    age = 25,
-                    weight = 70.0f,
-                    height = 170.0f,
-                    workoutLevel = WorkoutLevel.BEGINNER,
-                    preferredWorkoutDuration = 30,
-                    restTimeBetweenExercises = 60,
-                    targetWorkoutsPerWeek = 3,
-                    favoriteExercises = emptyList(),
-                    avoidExercises = emptyList(),
-                    memoryProfile = MemoryProfile.BALANCED,
-                    personalRecords = emptyMap(),
-                    weeklyGoal = 3,
-                    currentStreak = 0,
-                    isActive = true, // Mark as active since it's the only profile
-                    enableVoiceCommands = true,
-                    enableAutoCounting = true,
-                    enableProgressPhotos = true,
-                    enableAchievements = true
-                )
-                
-                val createdProfile = userProfileRepository.createUserProfile(defaultProfile)
-                _activeProfile.value = createdProfile
-                android.util.Log.d("UserProfileViewModel", "Default profile created: ${createdProfile.name}")
-                
-            } catch (e: Exception) {
-                Log.e("UserProfileViewModel", "Error creating default profile: ${e.message}", e)
-                _errorMessage.value = "Failed to create default profile: ${e.message}"
-            }
-        }
-    }
-    
-    fun createProfile(name: String, age: Int, weight: Float, height: Float, workoutLevel: WorkoutLevel, memoryProfile: MemoryProfile) {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                
-                // Check if this is the first profile
-                val existingProfiles = userProfileRepository.getAllUserProfiles().first()
-                val isFirstProfile = existingProfiles.isEmpty()
+                android.util.Log.d("UserProfileViewModel", "Creating new profile: $name")
                 
                 val newProfile = UserProfile(
+                    id = 0, // Will be set by Room
                     name = name,
                     age = age,
                     weight = weight,
                     height = height,
                     workoutLevel = workoutLevel,
-                    preferredWorkoutDuration = 30,
-                    restTimeBetweenExercises = 60,
-                    targetWorkoutsPerWeek = 3,
-                    favoriteExercises = emptyList(),
-                    avoidExercises = emptyList(),
-                    memoryProfile = memoryProfile,
-                    personalRecords = emptyMap(),
-                    weeklyGoal = 3,
+                    isActive = false,
                     currentStreak = 0,
-                    isActive = isFirstProfile // Mark as active if it's the first profile
+                    longestStreak = 0,
+                    totalWorkouts = 0,
+                    totalWorkoutTime = 0L,
+                    createdAt = System.currentTimeMillis(),
+                    lastUpdated = System.currentTimeMillis()
                 )
                 
-                val createdProfile = userProfileRepository.createUserProfile(newProfile)
-                _activeProfile.value = createdProfile
-                _errorMessage.value = null
+                val profileId = userProfileRepository.createUserProfile(newProfile)
+                android.util.Log.d("UserProfileViewModel", "Created profile with ID: $profileId")
                 
-                // Refresh the profiles list
+                // Reload profiles
                 loadUserProfiles()
                 
+                // Show success message
+                _errorMessage.value = "Profile '$name' created successfully!"
+                
             } catch (e: Exception) {
-                Log.e("UserProfileViewModel", "Error creating profile: ${e.message}", e)
+                android.util.Log.e("UserProfileViewModel", "Failed to create profile: ${e.message}", e)
                 _errorMessage.value = "Failed to create profile: ${e.message}"
-            } finally {
-                _isLoading.value = false
             }
         }
     }
     
-    fun updateProfile(userProfile: UserProfile) {
+    fun updateProfile(updatedProfile: UserProfile) {
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                userProfileRepository.updateUserProfile(userProfile)
-                _activeProfile.value = userProfile
-                _errorMessage.value = null
+                android.util.Log.d("UserProfileViewModel", "Updating profile: ${updatedProfile.name}")
+                
+                userProfileRepository.updateUserProfile(updatedProfile)
+                
+                // Reload profiles
+                loadUserProfiles()
+                
+                // Update active profile if this was the active one
+                if (updatedProfile.isActive) {
+                    _activeProfile.value = updatedProfile
+                }
+                
+                // Show success message
+                _errorMessage.value = "Profile '${updatedProfile.name}' updated successfully!"
+                
             } catch (e: Exception) {
+                android.util.Log.e("UserProfileViewModel", "Failed to update profile: ${e.message}", e)
                 _errorMessage.value = "Failed to update profile: ${e.message}"
-            } finally {
-                _isLoading.value = false
             }
         }
     }
     
-    // Specific update methods for individual settings to ensure profile isolation
-    fun updateAutoCounting(profileId: Long, enabled: Boolean) {
+    fun deleteProfile(profile: UserProfile) {
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                userProfileRepository.updateAutoCounting(profileId, enabled)
+                android.util.Log.d("UserProfileViewModel", "Deleting profile: ${profile.name}")
                 
-                // Update the active profile if it's the one being updated
-                _activeProfile.value?.let { profile ->
-                    if (profile.id == profileId) {
-                        _activeProfile.value = profile.copy(
-                            enableAutoCounting = enabled,
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    }
-                }
+                userProfileRepository.deleteUserProfile(profile)
                 
-                // Refresh the profiles list to ensure all profiles have the latest data
+                // Reload profiles
                 loadUserProfiles()
                 
-                _errorMessage.value = null
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to update auto counting: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-    
-    fun updateVoiceCommands(profileId: Long, enabled: Boolean) {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                userProfileRepository.updateVoiceCommands(profileId, enabled)
-                
-                // Update the active profile if it's the one being updated
-                _activeProfile.value?.let { profile ->
-                    if (profile.id == profileId) {
-                        _activeProfile.value = profile.copy(
-                            enableVoiceCommands = enabled,
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    }
+                // Clear active profile if this was the active one
+                if (profile.isActive) {
+                    _activeProfile.value = null
                 }
                 
-                // Refresh the profiles list to ensure all profiles have the latest data
-                loadUserProfiles()
+                // Show success message
+                _errorMessage.value = "Profile '${profile.name}' deleted successfully!"
                 
-                _errorMessage.value = null
             } catch (e: Exception) {
-                _errorMessage.value = "Failed to update voice commands: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-    
-    fun updateProgressPhotos(profileId: Long, enabled: Boolean) {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                userProfileRepository.updateProgressPhotos(profileId, enabled)
-                
-                // Update the active profile if it's the one being updated
-                _activeProfile.value?.let { profile ->
-                    if (profile.id == profileId) {
-                        _activeProfile.value = profile.copy(
-                            enableProgressPhotos = enabled,
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    }
-                }
-                
-                // Refresh the profiles list to ensure all profiles have the latest data
-                loadUserProfiles()
-                
-                _errorMessage.value = null
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to update progress photos: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-    
-    fun updateAchievements(profileId: Long, enabled: Boolean) {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                android.util.Log.d("UserProfileViewModel", "updateAchievements called: profileId=$profileId, enabled=$enabled")
-                
-                userProfileRepository.updateAchievements(profileId, enabled)
-                android.util.Log.d("UserProfileViewModel", "Database update completed for achievements")
-                
-                // Update the active profile if it's the one being updated
-                _activeProfile.value?.let { profile ->
-                    if (profile.id == profileId) {
-                        android.util.Log.d("UserProfileViewModel", "Updating active profile in memory")
-                        _activeProfile.value = profile.copy(
-                            enableAchievements = enabled,
-                            lastUpdated = System.currentTimeMillis()
-                        )
-                    }
-                }
-                
-                // Refresh the profiles list to ensure all profiles have the latest data
-                loadUserProfiles()
-                
-                // Verify the update by reading from database
-                try {
-                    val updatedProfile = userProfileRepository.getUserProfileById(profileId)
-                    android.util.Log.d("UserProfileViewModel", "Verification - Profile ${updatedProfile?.name}: enableAchievements=${updatedProfile?.enableAchievements}")
-                } catch (e: Exception) {
-                    android.util.Log.e("UserProfileViewModel", "Error verifying update: ${e.message}", e)
-                }
-                
-                _errorMessage.value = null
-            } catch (e: Exception) {
-                android.util.Log.e("UserProfileViewModel", "Failed to update achievements: ${e.message}", e)
-                _errorMessage.value = "Failed to update achievements: ${e.message}"
-            } finally {
-                _isLoading.value = false
+                android.util.Log.e("UserProfileViewModel", "Failed to delete profile: ${e.message}", e)
+                _errorMessage.value = "Failed to delete profile: ${e.message}"
             }
         }
     }
@@ -328,109 +215,43 @@ class UserProfileViewModel @Inject constructor(
     fun switchToProfile(profileId: Long) {
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                android.util.Log.d("UserProfileViewModel", "switchToProfile called with ID: $profileId")
+                android.util.Log.d("UserProfileViewModel", "Switching to profile ID: $profileId")
                 
-                // Store the selected profile ID in memory as fallback
-                lastSelectedProfileId = profileId
+                // Get current profiles
+                val allProfiles = _userProfiles.value
+                val targetProfile = allProfiles.find { it.id == profileId }
                 
-                val profile = userProfileRepository.switchToProfile(profileId)
-                android.util.Log.d("UserProfileViewModel", "Repository returned profile: ${profile?.name} (ID: ${profile?.id})")
-                
-                if (profile != null) {
-                    _activeProfile.value = profile
-                    android.util.Log.d("UserProfileViewModel", "Active profile updated to: ${profile.name}")
+                if (targetProfile != null) {
+                    // Deactivate all profiles first
+                    allProfiles.forEach { profile ->
+                        if (profile.isActive) {
+                            val deactivatedProfile = profile.copy(isActive = false)
+                            userProfileRepository.updateUserProfile(deactivatedProfile)
+                        }
+                    }
                     
-                    // Refresh the profiles list to ensure we have the latest data
-                    loadUserProfiles()
+                    // Activate the selected profile
+                    val activatedProfile = targetProfile.copy(isActive = true)
+                    userProfileRepository.updateUserProfile(activatedProfile)
                     
-                    _errorMessage.value = null
+                    // Update the active profile immediately in the ViewModel
+                    _activeProfile.value = activatedProfile
+                    
+                    // Update the profiles list to reflect the new active state
+                    val updatedProfiles = allProfiles.map { profile ->
+                        if (profile.id == profileId) activatedProfile else profile.copy(isActive = false)
+                    }
+                    _userProfiles.value = updatedProfiles
+                    
+                    android.util.Log.d("UserProfileViewModel", "Successfully switched to profile: ${activatedProfile.name} (ID: ${activatedProfile.id})")
                 } else {
-                    android.util.Log.e("UserProfileViewModel", "Profile not found for ID: $profileId")
+                    android.util.Log.w("UserProfileViewModel", "Target profile with ID $profileId not found")
                     _errorMessage.value = "Profile not found"
                 }
+                
             } catch (e: Exception) {
                 android.util.Log.e("UserProfileViewModel", "Failed to switch profile: ${e.message}", e)
                 _errorMessage.value = "Failed to switch profile: ${e.message}"
-                
-                // Fallback: try to get the profile directly and use in-memory selection
-                try {
-                    val fallbackProfile = userProfileRepository.getUserProfileById(profileId)
-                    if (fallbackProfile != null) {
-                        _activeProfile.value = fallbackProfile
-                        android.util.Log.d("UserProfileViewModel", "Fallback: using profile ${fallbackProfile.name}")
-                        
-                        // Refresh the profiles list
-                        loadUserProfiles()
-                    }
-                } catch (fallbackError: Exception) {
-                    android.util.Log.e("UserProfileViewModel", "Fallback also failed: ${fallbackError.message}", fallbackError)
-                }
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-    
-    fun deleteProfile(userProfile: UserProfile) {
-        viewModelScope.launch {
-            try {
-                _isLoading.value = true
-                userProfileRepository.deleteUserProfile(userProfile)
-                
-                // If we deleted the active profile, switch to another one
-                if (_activeProfile.value?.id == userProfile.id) {
-                    val remainingProfiles = _userProfiles.value.filter { it.id != userProfile.id }
-                    if (remainingProfiles.isNotEmpty()) {
-                        _activeProfile.value = remainingProfiles.first()
-                    } else {
-                        _activeProfile.value = null
-                    }
-                }
-                
-                _errorMessage.value = null
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to delete profile: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-    
-    fun updatePersonalRecord(exerciseName: String, newRecord: Int) {
-        val currentProfile = _activeProfile.value ?: return
-        
-        viewModelScope.launch {
-            try {
-                val currentRecords = currentProfile.personalRecords.toMutableMap()
-                val currentRecord = currentRecords[exerciseName] ?: 0
-                
-                if (newRecord > currentRecord) {
-                    currentRecords[exerciseName] = newRecord
-                    val updatedProfile = currentProfile.copy(
-                        personalRecords = currentRecords,
-                        lastUpdated = System.currentTimeMillis()
-                    )
-                    updateProfile(updatedProfile)
-                }
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to update personal record: ${e.message}"
-            }
-        }
-    }
-    
-    fun updateStreak(newStreak: Int) {
-        val currentProfile = _activeProfile.value ?: return
-        
-        viewModelScope.launch {
-            try {
-                val updatedProfile = currentProfile.copy(
-                    currentStreak = newStreak,
-                    lastUpdated = System.currentTimeMillis()
-                )
-                updateProfile(updatedProfile)
-            } catch (e: Exception) {
-                _errorMessage.value = "Failed to update streak: ${e.message}"
             }
         }
     }
@@ -439,7 +260,54 @@ class UserProfileViewModel @Inject constructor(
         _errorMessage.value = null
     }
     
-    fun getWorkoutLevels(): List<WorkoutLevel> = WorkoutLevel.values().toList()
+    // Utility functions
+    fun getWorkoutLevels(): List<WorkoutLevel> {
+        return WorkoutLevel.values().toList()
+    }
     
-    fun getMemoryProfiles(): List<MemoryProfile> = MemoryProfile.values().toList()
+
+    
+    fun getProfileById(profileId: Long): UserProfile? {
+        return _userProfiles.value.find { it.id == profileId }
+    }
+    
+    fun getActiveProfileName(): String {
+        return _activeProfile.value?.name ?: "No Active Profile"
+    }
+    
+    fun isProfileActive(profileId: Long): Boolean {
+        return _activeProfile.value?.id == profileId
+    }
+    
+    fun getProfileCount(): Int {
+        return _userProfiles.value.size
+    }
+    
+    fun hasProfiles(): Boolean {
+        return _userProfiles.value.isNotEmpty()
+    }
+    
+    fun getProfileStats(profileId: Long): ProfileStats? {
+        val profile = getProfileById(profileId) ?: return null
+        
+        return ProfileStats(
+            name = profile.name,
+            currentStreak = profile.currentStreak,
+            longestStreak = profile.longestStreak,
+            totalWorkouts = profile.totalWorkouts,
+            totalWorkoutTime = profile.totalWorkoutTime,
+            workoutLevel = profile.workoutLevel.name,
+
+        )
+    }
+    
+    data class ProfileStats(
+        val name: String,
+        val currentStreak: Int,
+        val longestStreak: Int,
+        val totalWorkouts: Int,
+        val totalWorkoutTime: Long,
+        val workoutLevel: String,
+
+    )
 }

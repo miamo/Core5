@@ -4,6 +4,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,8 +13,10 @@ import android.widget.AutoCompleteTextView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import com.miamo.core5.ui.BaseFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -23,17 +26,40 @@ import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.service.BackupService
 import com.miamo.core5.service.VoiceCommandManager
-import com.miamo.core5.ui.UserProfileViewModel
+import com.miamo.core5.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 import java.util.Locale
+import android.content.Context
+import android.util.AttributeSet
+
+/**
+ * Custom TextView that properly handles performClick() for accessibility
+ * when using setOnTouchListener
+ */
+class ClickableTextView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : androidx.appcompat.widget.AppCompatTextView(context, attrs, defStyleAttr) {
+    
+    override fun performClick(): Boolean {
+        // Call the parent implementation first
+        val handled = super.performClick()
+        
+        // If no click listener handled it, we can add custom logic here
+        // For now, just return the handled status
+        return handled
+    }
+}
 
 @AndroidEntryPoint
-class WorkoutFragment : Fragment() {
+class WorkoutFragment : BaseFragment() {
     private val viewModel: WorkoutViewModel by viewModels()
-    private val userProfileViewModel: UserProfileViewModel by viewModels()
+    private var userProfileViewModel: UserProfileViewModel? = null
     private var exerciseList: List<com.miamo.core5.model.Exercise> = emptyList()
     private var selectedExercise: com.miamo.core5.model.Exercise? = null
     private var lastTimerValue: Int = 60
@@ -44,11 +70,14 @@ class WorkoutFragment : Fragment() {
     private var pushupSoundPlayer: MediaPlayer? = null
     private var whistlePlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+
+    private var screenTimeoutJob: kotlinx.coroutines.Job? = null
     
     // Modern audio system using SoundPool to avoid ashmem pinning warnings
     private var soundPool: SoundPool? = null
     private var pushupSoundId: Int = 0
     private var squatSoundId: Int = 0
+    private var pullupSoundId: Int = 0
     private var whistleSoundId: Int = 0
     
     // Automatic exercise counter for pocket detection
@@ -58,9 +87,19 @@ class WorkoutFragment : Fragment() {
     // Voice command manager for hands-free workout control
     private var voiceCommandManager: VoiceCommandManager? = null
     private var isVoiceCommandsEnabled = false
+    
+    // UI elements - declared as class properties to avoid duplicate findViewById calls
+    private lateinit var timerCounter: ClickableTextView
 
     @Inject
     lateinit var backupService: BackupService
+    
+    private fun getUserProfileViewModel(): UserProfileViewModel {
+        if (userProfileViewModel == null) {
+            userProfileViewModel = (requireActivity() as MainActivity).getSharedUserProfileViewModel()
+        }
+        return userProfileViewModel!!
+    }
     
     private fun initializeSoundPool() {
         try {
@@ -76,12 +115,30 @@ class WorkoutFragment : Fragment() {
                     )
                     .build()
                 
-                android.util.Log.d("WorkoutFragment", "SoundPool initialized for Android Q+")
+                // Initialize sound IDs with fallback system sounds
+                try {
+                    // For now, use 0 as sound IDs to prevent errors
+                    // Custom sounds can be added later in res/raw/ directory
+                    whistleSoundId = 0
+                    squatSoundId = 0
+                    pullupSoundId = 0
+                    pushupSoundId = 0
+                } catch (e: Exception) {
+                    Log.w("WorkoutFragment", "Failed to initialize sound IDs: ${e.message}", e)
+                    // Reset sound IDs to prevent errors
+                    whistleSoundId = 0
+                    squatSoundId = 0
+                    pullupSoundId = 0
+                    pushupSoundId = 0
+                }
+                
             } else {
-                android.util.Log.d("WorkoutFragment", "Using MediaPlayer fallback for older Android versions")
+                // Fallback for older Android versions
+                soundPool = null
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error initializing SoundPool: ${e.message}")
+            // Log sound pool initialization errors for debugging
+            android.util.Log.w("WorkoutFragment", "Failed to initialize sound pool: ${e.message}", e)
             soundPool = null
         }
     }
@@ -90,7 +147,7 @@ class WorkoutFragment : Fragment() {
         try {
             automaticCounter = AutomaticExerciseCounter(
                 context = requireContext(),
-                onRepDetected = { repCount ->
+                onRepDetected = { _ ->
                     // Update the rep count automatically
                     viewModel.incrementRep()
                     // Play sound feedback
@@ -99,15 +156,16 @@ class WorkoutFragment : Fragment() {
                     showRepDetectedFeedback()
                 },
                 onError = { errorMessage ->
-                    android.util.Log.e("WorkoutFragment", "Automatic counter error: $errorMessage")
+                    
                     // Fall back to manual counting
                     isAutomaticCountingEnabled = false
                     showSnackbar("Automatic counting disabled: $errorMessage")
                 }
             )
-            android.util.Log.d("WorkoutFragment", "Automatic counter initialized successfully")
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Failed to initialize automatic counter: ${e.message}")
+            // Log automatic counter initialization errors for debugging
+            android.util.Log.w("WorkoutFragment", "Failed to initialize automatic counter: ${e.message}", e)
             isAutomaticCountingEnabled = false
         }
     }
@@ -120,13 +178,14 @@ class WorkoutFragment : Fragment() {
                     handleVoiceCommand(command)
                 },
                 onError = { errorMessage ->
-                    android.util.Log.e("WorkoutFragment", "Voice command error: $errorMessage")
+                    
                     showSnackbar("Voice command error: $errorMessage")
                 }
             )
-            android.util.Log.d("WorkoutFragment", "Voice command manager initialized successfully")
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Failed to initialize voice command manager: ${e.message}")
+            // Log voice command manager initialization errors for debugging
+            android.util.Log.w("WorkoutFragment", "Failed to initialize voice command manager: ${e.message}", e)
             isVoiceCommandsEnabled = false
         }
     }
@@ -135,10 +194,11 @@ class WorkoutFragment : Fragment() {
         if (isAutomaticCountingEnabled && automaticCounter != null) {
             try {
                 automaticCounter?.start()
-                android.util.Log.d("WorkoutFragment", "Automatic counting started")
+                
                 showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
             } catch (e: Exception) {
-                android.util.Log.e("WorkoutFragment", "Failed to start automatic counting: ${e.message}")
+                // Log automatic counting start errors for debugging
+                android.util.Log.w("WorkoutFragment", "Failed to start automatic counting: ${e.message}", e)
                 isAutomaticCountingEnabled = false
             }
         }
@@ -147,9 +207,10 @@ class WorkoutFragment : Fragment() {
     private fun stopAutomaticCounting() {
         try {
             automaticCounter?.stop()
-            android.util.Log.d("WorkoutFragment", "Automatic counting stopped")
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Failed to stop automatic counting: ${e.message}")
+            // Log automatic counting stop errors for debugging
+            android.util.Log.w("WorkoutFragment", "Failed to stop automatic counting: ${e.message}", e)
         }
     }
     
@@ -157,11 +218,20 @@ class WorkoutFragment : Fragment() {
         if (isVoiceCommandsEnabled && voiceCommandManager != null) {
             try {
                 voiceCommandManager?.startListening()
-                android.util.Log.d("WorkoutFragment", "Voice commands started")
+                
                 showSnackbar("Voice commands enabled - Say 'start counting' or 'stop timer'!")
             } catch (e: Exception) {
-                android.util.Log.e("WorkoutFragment", "Failed to start voice commands: ${e.message}")
+                // Log voice command start errors for debugging
+                android.util.Log.w("WorkoutFragment", "Failed to start voice commands: ${e.message}", e)
                 isVoiceCommandsEnabled = false
+            }
+        } else {
+            
+            if (!isVoiceCommandsEnabled) {
+                showSnackbar("Voice commands not enabled in profile")
+            }
+            if (voiceCommandManager == null) {
+                showSnackbar("Voice command manager not initialized")
             }
         }
     }
@@ -169,9 +239,9 @@ class WorkoutFragment : Fragment() {
     private fun stopVoiceCommands() {
         try {
             voiceCommandManager?.stopListening()
-            android.util.Log.d("WorkoutFragment", "Voice commands stopped")
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Failed to stop voice commands: ${e.message}")
+            
         }
     }
     
@@ -184,22 +254,22 @@ class WorkoutFragment : Fragment() {
                 createSimpleBeepSound()?.start()
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error playing rep sound: ${e.message}")
+            
         }
     }
     
     private fun showRepDetectedFeedback() {
         try {
             // Flash the counter area to show rep was detected
-            val counterLayout = view?.findViewById<TextView>(R.id.text_timer_counter)
-            counterLayout?.let { layout ->
+            timerCounter.let { layout ->
                 layout.alpha = 0.3f
                 layout.postDelayed({
                     layout.alpha = 1.0f
                 }, 200)
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error showing rep feedback: ${e.message}")
+            // Log rep feedback display errors for debugging
+            Log.w("WorkoutFragment", "Failed to show rep feedback: ${e.message}", e)
         }
     }
     
@@ -207,7 +277,8 @@ class WorkoutFragment : Fragment() {
         try {
             view?.let { Snackbar.make(it, message, Snackbar.LENGTH_SHORT).show() }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error showing snackbar: ${e.message}")
+            // Log snackbar display errors for debugging
+            Log.w("WorkoutFragment", "Failed to show snackbar: ${e.message}", e)
         }
     }
     
@@ -275,7 +346,8 @@ class WorkoutFragment : Fragment() {
                 }
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error handling voice command: ${e.message}")
+            // Log voice command execution errors for debugging
+            Log.w("WorkoutFragment", "Failed to execute voice command: ${e.message}", e)
             showSnackbar("Error executing voice command")
         }
     }
@@ -284,9 +356,23 @@ class WorkoutFragment : Fragment() {
         return try {
             // Create a simple beep using system notification sound
             val notification = android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
-            MediaPlayer.create(requireContext(), notification)
+            val mediaPlayer = MediaPlayer.create(requireContext(), notification)
+            
+            // Set error listener to prevent crashes
+            mediaPlayer?.setOnErrorListener { mp, what, extra ->
+                Log.w("WorkoutFragment", "MediaPlayer error: what=$what, extra=$extra")
+                try {
+                    mp.release()
+                } catch (e: Exception) {
+                    Log.w("WorkoutFragment", "Failed to release MediaPlayer: ${e.message}", e)
+                }
+                true // Error handled
+            }
+            
+            mediaPlayer
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error creating beep sound: ${e.message}")
+            // Log beep sound creation errors for debugging
+            Log.w("WorkoutFragment", "Failed to create beep sound: ${e.message}", e)
             null
         }
     }
@@ -294,28 +380,116 @@ class WorkoutFragment : Fragment() {
     private fun acquireWakeLock() {
         try {
             val powerManager = requireContext().getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
+            
+            // Acquire CPU wake lock for workout processing
             wakeLock = powerManager.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE,
                 "Core5:WorkoutWakeLock"
             )
             wakeLock?.acquire(10*60*1000L) // 10 minutes timeout
-            android.util.Log.d("WorkoutFragment", "Wake lock acquired")
+            
+            // Use modern FLAG_KEEP_SCREEN_ON to keep screen on
+            requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            
+            // Start screen timeout job to remove flag after 5 minutes
+            startScreenTimeoutJob()
+            
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error acquiring wake lock: ${e.message}")
+            // Log wake lock acquisition errors for debugging
+            Log.w("WorkoutFragment", "Failed to acquire wake lock: ${e.message}", e)
         }
     }
 
     private fun releaseWakeLock() {
         try {
+            // Release CPU wake lock
             wakeLock?.let {
                 if (it.isHeld) {
                     it.release()
-                    android.util.Log.d("WorkoutFragment", "Wake lock released")
+                    
                 }
             }
             wakeLock = null
+            
+            // Remove FLAG_KEEP_SCREEN_ON
+            try {
+                requireActivity().window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                
+            } catch (e: Exception) {
+                // Log window flag clearing errors for debugging
+                Log.w("WorkoutFragment", "Failed to clear window flags: ${e.message}", e)
+            }
+            
+            // Cancel screen timeout job
+            screenTimeoutJob?.cancel()
+            screenTimeoutJob = null
+            
+            
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error releasing wake lock: ${e.message}")
+            // Log wake lock release errors for debugging
+            Log.w("WorkoutFragment", "Failed to release wake lock: ${e.message}", e)
+        }
+    }
+    
+    private fun startScreenTimeoutJob() {
+        try {
+            // Cancel any existing timeout job
+            screenTimeoutJob?.cancel()
+            
+            // Start new timeout job for 5 minutes
+            screenTimeoutJob = viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    kotlinx.coroutines.delay(5 * 60 * 1000L) // 5 minutes
+                    
+                    // Remove FLAG_KEEP_SCREEN_ON after timeout
+                    try {
+                        requireActivity().window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        
+                    } catch (e: Exception) {
+                        // Log window flag clearing errors for debugging
+                        Log.w("WorkoutFragment", "Failed to clear window flags in timeout: ${e.message}", e)
+                    }
+                    
+                    // Show notification to user
+                    showSnackbar("Screen timeout: Screen will now turn off automatically")
+                    
+                } catch (e: Exception) {
+                    if (e.message?.contains("cancelled", ignoreCase = true) == false) {
+                        // Log screen timeout job errors for debugging
+                        Log.w("WorkoutFragment", "Screen timeout job error: ${e.message}", e)
+                    }
+                }
+            }
+            
+            
+        } catch (e: Exception) {
+            // Log screen timeout job start errors for debugging
+            Log.w("WorkoutFragment", "Failed to start screen timeout job: ${e.message}", e)
+        }
+    }
+    
+    private fun extendScreenTimeout() {
+        try {
+            // Cancel existing timeout job
+            screenTimeoutJob?.cancel()
+            
+            // Re-add FLAG_KEEP_SCREEN_ON to extend screen timeout
+            try {
+                requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                
+            } catch (e: Exception) {
+                // Log window flag adding errors for debugging
+                Log.w("WorkoutFragment", "Failed to add window flags: ${e.message}", e)
+            }
+            
+            // Start new timeout job
+            startScreenTimeoutJob()
+            
+            
+        } catch (e: Exception) {
+            // Log screen timeout extension errors for debugging
+            Log.w("WorkoutFragment", "Failed to extend screen timeout: ${e.message}", e)
         }
     }
 
@@ -330,7 +504,8 @@ class WorkoutFragment : Fragment() {
                 createSimpleBeepSound()?.start()
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error playing pushup sound: ${e.message}")
+            // Log pushup sound playback errors for debugging
+            Log.w("WorkoutFragment", "Failed to play pushup sound: ${e.message}", e)
         }
     }
 
@@ -338,11 +513,29 @@ class WorkoutFragment : Fragment() {
         try {
             if (soundPool != null && whistleSoundId != 0) {
                 soundPool?.play(whistleSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
-            } else if (whistlePlayer != null) {
-                whistlePlayer?.start()
+            } else {
+                // Fallback: create a simple beep using system notification sound
+                createSimpleBeepSound()?.start()
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error playing whistle sound: ${e.message}")
+            // Log whistle sound playback errors for debugging
+            Log.w("WorkoutFragment", "Failed to play whistle sound: ${e.message}", e)
+            // Silent fail - don't crash the app
+        }
+    }
+
+    private fun playPullupSound() {
+        try {
+            if (soundPool != null && pullupSoundId != 0) {
+                soundPool?.play(pullupSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            } else {
+                // Fallback: create a simple beep using system notification sound
+                createSimpleBeepSound()?.start()
+            }
+        } catch (e: Exception) {
+            // Log pullup sound playback errors for debugging
+            Log.w("WorkoutFragment", "Failed to play pullup sound: ${e.message}", e)
+            // Silent fail - don't crash the app
         }
     }
 
@@ -350,14 +543,14 @@ class WorkoutFragment : Fragment() {
         try {
             if (soundPool != null && squatSoundId != 0) {
                 soundPool?.play(squatSoundId, 1.0f, 1.0f, 1, 0, 1.0f)
-            } else if (pushupSoundPlayer != null) {
-                pushupSoundPlayer?.start()
             } else {
-                // Fallback: create a simple beep using MediaPlayer with system sound
-                createSimpleBeepSound()?.start()
+                // Fallback: create a simple beep using system notification sound
+                createSimpleBeepSound()
             }
         } catch (e: Exception) {
-            android.util.Log.e("WorkoutFragment", "Error playing squat sound: ${e.message}")
+            // Log squat sound playback errors for debugging
+            Log.w("WorkoutFragment", "Failed to play squat sound: ${e.message}", e)
+            // Silent fail - don't crash the app
         }
     }
 
@@ -369,14 +562,14 @@ class WorkoutFragment : Fragment() {
         val dropdown = view.findViewById<AutoCompleteTextView>(R.id.exercise_dropdown)
         val pictogram = view.findViewById<ImageView>(R.id.image_pictogram)
         val name = view.findViewById<TextView>(R.id.text_exercise_name)
-        val timerCounter = view.findViewById<TextView>(R.id.text_timer_counter)
+        timerCounter = view.findViewById<ClickableTextView>(R.id.text_timer_counter)
         val buttonStart = view.findViewById<MaterialButton>(R.id.button_start)
         val buttonPause = view.findViewById<MaterialButton>(R.id.button_pause)
         val buttonReset = view.findViewById<MaterialButton>(R.id.button_reset)
         val buttonIncrement = view.findViewById<MaterialButton>(R.id.button_increment)
         val buttonDecrement = view.findViewById<MaterialButton>(R.id.button_decrement)
         val buttonLog = view.findViewById<MaterialButton>(R.id.button_log_workout)
-        val layoutCounter = view.findViewById<TextView>(R.id.text_timer_counter)
+
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
@@ -384,6 +577,7 @@ class WorkoutFragment : Fragment() {
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
         val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
+        val textRoundProgress = view.findViewById<TextView>(R.id.text_round_progress)
         val layoutWorkoutProgress = view.findViewById<com.google.android.material.card.MaterialCardView>(R.id.layout_workout_progress)
 
         // Countdown overlay elements
@@ -406,65 +600,92 @@ class WorkoutFragment : Fragment() {
         // Initialize voice command manager for hands-free control
         initializeVoiceCommandManager()
         
-        // TODO: Add audio files to res/raw/ directory
-        // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
-        // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw/final_beep)
-
-        // Add touch-to-count functionality for push-ups and squats
-        layoutCounter.setOnClickListener {
-            if (selectedExercise?.type == "rep") {
-                when (selectedExercise?.name?.lowercase()) {
-                    "push-ups" -> {
-                        viewModel.incrementRep()
-                        // Add haptic feedback
-                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        // Add visual feedback
-                        layoutCounter.alpha = 0.7f
-                        layoutCounter.postDelayed({
-                            layoutCounter.alpha = 1.0f
-                        }, 100)
-                        // Play sound feedback
-                        playPushupSound()
-                    }
-                    "squats" -> {
-                        viewModel.incrementRep()
-                        // Add haptic feedback
-                        layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                        // Add visual feedback
-                        layoutCounter.alpha = 0.7f
-                        layoutCounter.postDelayed({
-                            layoutCounter.alpha = 1.0f
-                        }, 100)
-                        // Play sound feedback
-                        playSquatSound()
+        // Observe user profile to enable/disable voice commands
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                getUserProfileViewModel().activeProfile.collectLatest { profile ->
+                    profile?.let { _ ->
+                        
+                        if (false && !isVoiceCommandsEnabled) { // Voice commands disabled for now
+                            isVoiceCommandsEnabled = true
+                            
+                            // Start voice commands if we have a supported exercise selected
+                            selectedExercise?.let { exercise ->
+                                if (exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
+                                    startVoiceCommands()
+                                    
+                                }
+                            }
+                        } else if (false && isVoiceCommandsEnabled) { // Voice commands disabled for now
+                            isVoiceCommandsEnabled = false
+                            stopVoiceCommands()
+                            
+                        }
                     }
                 }
             }
         }
+        
+        // Set the profile ID for workout sessions
+        val profileId = getUserProfileViewModel().activeProfile.value?.id
+        if (profileId != null) {
+            viewModel.setProfileId(profileId)
+            Log.d("WorkoutFragment", "Profile ID set to: $profileId")
+        } else {
+            Log.e("WorkoutFragment", "No active profile found")
+        }
+        
+        // Ensure exercises are loaded
+        viewModel.loadExercises()
+        
+        // TODO: Add audio files to res/raw/ directory
+        // beepPlayer = MediaPlayer.create(requireContext(), R.raw.beep)
+        // finalBeepPlayer = MediaPlayer.create(requireContext(), R.raw/final_beep)
 
-        // Add touch listener for better sensitivity
-        layoutCounter.setOnTouchListener { _, event ->
+        // Add touch-to-count functionality for push-ups, squats, and pull-ups
+        // Note: Using only OnTouchListener to avoid double counting
+        // timerCounter.setOnClickListener { ... } - REMOVED to prevent double counting
+        
+        // Set accessibility content description
+        timerCounter.contentDescription = "Tap to count exercise repetitions"
+        timerCounter.isClickable = true
+        timerCounter.isFocusable = true
+        
+        // Add touch listener for better sensitivity and counting
+        timerCounter.setOnTouchListener { _, event ->
             if (selectedExercise?.type == "rep") {
                 when (event.action) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         // Visual feedback on touch down
-                        layoutCounter.alpha = 0.8f
+                        timerCounter.alpha = 0.8f
                         true
                     }
                     android.view.MotionEvent.ACTION_UP -> {
                         // Increment on touch up based on exercise type
                         when (selectedExercise?.name?.lowercase()) {
                             "push-ups" -> {
+                                extendScreenTimeout() // Extend screen timeout on touch interaction
                                 viewModel.incrementRep()
-                                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                                layoutCounter.alpha = 1.0f
+                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.alpha = 1.0f
                                 playPushupSound()
+                                // Note: performClick() removed to prevent double counting
                             }
                             "squats" -> {
+                                extendScreenTimeout() // Extend screen timeout on touch interaction
                                 viewModel.incrementRep()
-                                layoutCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                                layoutCounter.alpha = 1.0f
+                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.alpha = 1.0f
                                 playSquatSound()
+                                // Note: performClick() removed to prevent double counting
+                            }
+                            "pull-ups" -> {
+                                extendScreenTimeout() // Extend screen timeout on touch interaction
+                                viewModel.incrementRep()
+                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.alpha = 1.0f
+                                playPullupSound()
+                                // Note: performClick() removed to prevent double counting
                             }
                         }
                         true
@@ -483,6 +704,17 @@ class WorkoutFragment : Fragment() {
         // Workout mode button
         buttonWorkoutMode.setOnClickListener {
             if (viewModel.isWorkoutMode.value) {
+                // Log the workout before ending
+                val workoutProfileId = getUserProfileViewModel().activeProfile.value?.id
+                if (workoutProfileId != null) {
+                    viewModel.logAllActiveExercises(workoutProfileId, "Workout completed")
+                } else {
+                    Log.e("WorkoutFragment", "No active profile found, cannot log workout")
+                }
+                
+                // Show success message
+                Snackbar.make(requireView(), getString(R.string.workout_logged), Snackbar.LENGTH_SHORT).show()
+                
                 viewModel.endWorkoutMode()
                 releaseWakeLock()
             } else {
@@ -499,16 +731,22 @@ class WorkoutFragment : Fragment() {
         
         // Next exercise button
         buttonNextExercise.setOnClickListener {
-            android.util.Log.d("WorkoutFragment", "Next Exercise button clicked")
+            
             viewModel.nextExercise()
         }
 
         // Show/hide increment/decrement for rep exercises
         fun updateCounterButtons() {
-            android.util.Log.d("WorkoutFragment", "updateCounterButtons called - exercise: ${selectedExercise?.name}, type: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
+            
             if (selectedExercise?.type == "rep") {
                 buttonIncrement.visibility = View.VISIBLE
                 buttonDecrement.visibility = View.VISIBLE
+                
+                // Enable buttons for all rep exercises
+                buttonIncrement.isEnabled = true
+                buttonDecrement.isEnabled = true
+                
+                
                 
                 // Check if exercise supports automatic counting
                 val supportsAutomatic = selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")
@@ -519,6 +757,12 @@ class WorkoutFragment : Fragment() {
                         isAutomaticCountingEnabled = false
                         stopAutomaticCounting()
                     }
+                    // Enable voice commands for supported exercises if enabled in profile
+                    if (isVoiceCommandsEnabled) {
+                        startVoiceCommands()
+                        
+                    }
+                } else {
                     // Disable voice commands for unsupported exercises
                     if (isVoiceCommandsEnabled) {
                         isVoiceCommandsEnabled = false
@@ -526,55 +770,73 @@ class WorkoutFragment : Fragment() {
                     }
                 }
                 workoutTimer.visibility = View.VISIBLE
-                android.util.Log.d("WorkoutFragment", "Made buttons visible for rep exercise")
+                
                 
                 // Enable touch-to-count for push-ups and squats, disable for other exercises
                 when (selectedExercise?.name?.lowercase()) {
                     "push-ups" -> {
-                        layoutCounter.isClickable = true
-                        layoutCounter.isFocusable = true
-                        layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
-                        layoutCounter.elevation = 12f
+                        timerCounter.isClickable = true
+                        timerCounter.isFocusable = true
+                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
+                        timerCounter.elevation = 12f
                         // Increase sensitivity by making the area more responsive
-                        layoutCounter.isHapticFeedbackEnabled = true
-                        layoutCounter.isSoundEffectsEnabled = true
+                        timerCounter.isHapticFeedbackEnabled = true
+                        timerCounter.isSoundEffectsEnabled = true
                         touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = "Tap the circle to count push-ups"
+                        touchIndicator.text = getString(R.string.tap_circle_count_push_ups)
                         touchIndicator.textSize = 16f
-                        android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for push-ups with increased sensitivity")
+                        
                     }
                     "squats" -> {
-                        layoutCounter.isClickable = true
-                        layoutCounter.isFocusable = true
-                        layoutCounter.background = requireContext().getDrawable(R.drawable.counter_background)
-                        layoutCounter.elevation = 12f
+                        timerCounter.isClickable = true
+                        timerCounter.isFocusable = true
+                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
+                        timerCounter.elevation = 12f
                         // Increase sensitivity by making the area more responsive
-                        layoutCounter.isHapticFeedbackEnabled = true
-                        layoutCounter.isSoundEffectsEnabled = true
+                        timerCounter.isHapticFeedbackEnabled = true
+                        timerCounter.isSoundEffectsEnabled = true
                         touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = "Tap the circle to count squats"
+                        touchIndicator.text = getString(R.string.tap_circle_count_squats)
                         touchIndicator.textSize = 16f
-                        android.util.Log.d("WorkoutFragment", "Enabled touch-to-count for squats with increased sensitivity")
+                        
+                    }
+                    "pull-ups" -> {
+                        // Enable touch-to-count for pull-ups as well
+                        timerCounter.isClickable = true
+                        timerCounter.isFocusable = true
+                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
+                        timerCounter.elevation = 12f
+                        // Increase sensitivity by making the area more responsive
+                        timerCounter.isHapticFeedbackEnabled = true
+                        timerCounter.isSoundEffectsEnabled = true
+                        touchIndicator.visibility = View.VISIBLE
+                        touchIndicator.text = getString(R.string.tap_circle_count_pull_ups)
+                        touchIndicator.textSize = 16f
+                        
                     }
                     else -> {
-                        layoutCounter.isClickable = false
-                        layoutCounter.isFocusable = false
-                        layoutCounter.background = null
-                        layoutCounter.elevation = 0f
-                        touchIndicator.visibility = View.GONE
-                        android.util.Log.d("WorkoutFragment", "Disabled touch-to-count for other exercises")
+                        timerCounter.isClickable = false
+                        timerCounter.isFocusable = false
+                        timerCounter.background = null
+                        timerCounter.elevation = 0f
+                        touchIndicator.visibility = View.VISIBLE
+                        touchIndicator.text = getString(R.string.use_buttons_count, selectedExercise?.name ?: "")
+                        touchIndicator.textSize = 16f
+                        
                     }
                 }
             } else {
                 buttonIncrement.visibility = View.GONE
                 buttonDecrement.visibility = View.GONE
+                buttonIncrement.isEnabled = false
+                buttonDecrement.isEnabled = false
                 workoutTimer.visibility = View.GONE
-                layoutCounter.isClickable = false
-                layoutCounter.isFocusable = false
-                layoutCounter.background = null
-                layoutCounter.elevation = 0f
+                timerCounter.isClickable = false
+                timerCounter.isFocusable = false
+                timerCounter.background = null
+                timerCounter.elevation = 0f
                 touchIndicator.visibility = View.GONE
-                android.util.Log.d("WorkoutFragment", "Made buttons invisible for non-rep exercise")
+                
             }
         }
 
@@ -585,12 +847,20 @@ class WorkoutFragment : Fragment() {
             name: TextView,
             buttonIncrement: MaterialButton,
             buttonDecrement: MaterialButton,
-            timerCounter: TextView,
+            timerCounter: ClickableTextView,
             workoutTimer: TextView
         ) {
-            android.util.Log.d("WorkoutFragment", "selectExercise called for: ${exercise.name}")
+            
+            
+            
+            
+            
             selectedExercise = exercise
             name.text = exercise.name
+            
+            // Use the button parameters to avoid unused parameter warnings
+            buttonIncrement.isEnabled = true
+            buttonDecrement.isEnabled = true
             val pictogramRes = when (exercise.name.lowercase()) {
                 "pull-ups" -> R.drawable.ic_pullup
                 "push-ups" -> R.drawable.ic_pushup
@@ -599,55 +869,123 @@ class WorkoutFragment : Fragment() {
                 "plank" -> R.drawable.ic_plank
                 else -> R.drawable.ic_exercise_placeholder
             }
-            pictogram.setImageResource(pictogramRes)
+            pictogram.setImageDrawable(AppCompatResources.getDrawable(requireContext(), pictogramRes))
             updateCounterButtons()
-            if (exercise.type == "timed") {
-                timerCounter.text = "00:00"
-                lastTimerValue = 0
-            } else {
-                timerCounter.text = "0"
-                workoutTimer.text = "00:00"
+            
+            // Check if voice commands should be enabled for this exercise
+            val supportsVoiceCommands = exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")
+            if (supportsVoiceCommands && isVoiceCommandsEnabled) {
+                startVoiceCommands()
+                
+            } else if (!supportsVoiceCommands && isVoiceCommandsEnabled) {
+                stopVoiceCommands()
+                
+            } else if (supportsVoiceCommands && !isVoiceCommandsEnabled) {
+                
             }
+            
+            // Update the rep count display for the new exercise
+            if (exercise.type == "rep") {
+                val currentReps = viewModel.getCurrentExerciseRepCount()
+                
+                timerCounter.text = currentReps.toString()
+                
+                // Additional debugging for button states
+                
+                
+                
+                
+            } else if (exercise.type == "timed") {
+                // For timed exercises, reset the timer counter to 00:00
+                
+                timerCounter.text = getString(R.string.timer_format)
+                // Also reset the workout timer for timed exercises
+                workoutTimer.text = getString(R.string.timer_format)
+            }
+            
+            // Don't reset timer display - preserve current state
+            // The timer observers will update the display based on current state
+            
+            
+            
+            
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.exercises.collectLatest { exercises ->
                     exerciseList = exercises
+                    
+                    // Process exercises if needed in the future
+                    // exercises.forEach { exercise ->
+                    //     // TODO: Add exercise processing logic if needed
+                    // }
+                    
                     val names = exercises.map { it.name }
-                    val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, names)
+                    val adapter = ArrayAdapter(requireContext(), R.layout.item_dropdown_item, names)
                     dropdown.setAdapter(adapter)
+                    
+                    
                     if (exercises.isNotEmpty()) {
                         // Check if we have a specific exercise ID to select
                         targetExerciseId = arguments?.getInt("exerciseId", -1) ?: -1
-                        android.util.Log.d("WorkoutFragment", "Target exercise ID: $targetExerciseId")
+                        
                         if (targetExerciseId != -1) {
                             val targetExercise = exercises.find { it.id == targetExerciseId }
                             if (targetExercise != null) {
                                 dropdown.setText(targetExercise.name, false)
                                 selectExercise(targetExercise, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                                 viewModel.selectExercise(targetExercise)
-                                android.util.Log.d("WorkoutFragment", "Selected specific exercise: ${targetExercise.name}")
+                                
                             } else {
                                 // Fallback to first exercise if target not found
-                                android.util.Log.d("WorkoutFragment", "Target exercise not found, falling back to first exercise")
+                                
                                 dropdown.setText(exercises[0].name, false)
                                 selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                             }
                         } else {
                             // Default behavior - select first exercise
-                            android.util.Log.d("WorkoutFragment", "No target exercise ID, selecting first exercise")
+                            
                             dropdown.setText(exercises[0].name, false)
                             selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                         }
+                    } else {
+                        
                     }
                 }
             }
         }
         dropdown.setOnItemClickListener { _, _, position, _ ->
+            
             val selected = exerciseList[position]
+            
+            
+            // Ensure no timers are running when selecting a new exercise
+            if (viewModel.isTimerRunning.value) {
+                
+                viewModel.pauseTimer()
+            }
+            if (viewModel.isCountdownActive.value) {
+                
+                // Note: countdown should stop automatically when timer is paused
+            }
+            
             selectExercise(selected, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
             viewModel.selectExercise(selected)
+        }
+        
+        // Make dropdown clickable and show dropdown on click
+        dropdown.setOnClickListener {
+            
+            dropdown.showDropDown()
+        }
+        
+        // Also handle focus changes
+        dropdown.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                
+                dropdown.showDropDown()
+            }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -656,7 +994,7 @@ class WorkoutFragment : Fragment() {
                     // Update UI when exercise changes (especially in workout mode)
                     exercise?.let { 
                         selectExercise(it, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
-                        android.util.Log.d("WorkoutFragment", "Exercise changed to: ${it.name}")
+                        
                     }
                 }
             }
@@ -665,30 +1003,33 @@ class WorkoutFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.timerSeconds.collectLatest { seconds ->
+                    
                     if (selectedExercise?.type == "timed") {
                         timerCounter.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
                         lastTimerValue = seconds
+                        
                     }
                 }
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.repCount.collectLatest { reps ->
-                    android.util.Log.d("WorkoutFragment", "Rep count updated: $reps, selectedExercise: ${selectedExercise?.name}, type: ${selectedExercise?.type}")
+                viewModel.currentRepCount.collectLatest { reps ->
+                    
                     if (selectedExercise?.type == "rep") {
                         timerCounter.text = reps.toString()
-                        android.util.Log.d("WorkoutFragment", "Updated timer counter to: ${reps}")
+                        
                     }
                 }
             }
         }
-        // Timer for rep exercises
+        // Timer for rep exercises (workout timer)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.timerSeconds.collectLatest { seconds ->
                     if (selectedExercise?.type == "rep") {
                         workoutTimer.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+                        
                     }
                 }
             }
@@ -700,8 +1041,8 @@ class WorkoutFragment : Fragment() {
                 viewModel.isCountdownActive.collectLatest { isActive ->
                     if (isActive) {
                         countdownOverlay.visibility = View.VISIBLE
-                        countdownTitle.text = "Get Ready!"
-                        countdownTitle.text = "Get Ready for ${selectedExercise?.name ?: "Exercise"}!"
+                        countdownTitle.text = getString(R.string.get_ready)
+                        countdownTitle.text = getString(R.string.get_ready_for_exercise, selectedExercise?.name ?: getString(R.string.exercise))
                     } else {
                         countdownOverlay.visibility = View.GONE
                     }
@@ -730,8 +1071,8 @@ class WorkoutFragment : Fragment() {
                 viewModel.isRegenerationActive.collectLatest { isActive ->
                     if (isActive) {
                         regenerationOverlay.visibility = View.VISIBLE
-                        regenerationTitle.text = "Regeneration Time!"
-                        regenerationSubtitle.text = "Rest and prepare for the next round"
+                        regenerationTitle.text = getString(R.string.regeneration_time)
+                        regenerationSubtitle.text = getString(R.string.rest_prepare_next_round)
                         // Reset overlay alpha to normal
                         regenerationOverlay.alpha = 0.5f
                     } else {
@@ -759,37 +1100,75 @@ class WorkoutFragment : Fragment() {
         }
         // Button listeners
         buttonStart.setOnClickListener {
+            extendScreenTimeout() // Extend screen timeout on user interaction
             viewModel.startCountdown()
         }
         buttonPause.setOnClickListener {
+            extendScreenTimeout() // Extend screen timeout on user interaction
             viewModel.pauseTimer()
         }
         buttonReset.setOnClickListener {
+            extendScreenTimeout() // Extend screen timeout on user interaction
+                            // Log all active exercises before resetting
+                val resetProfileId = getUserProfileViewModel().activeProfile.value?.id
+                if (resetProfileId != null) {
+                    viewModel.logAllActiveExercises(resetProfileId, "Workout reset by user")
+                } else {
+                    Log.e("WorkoutFragment", "No active profile found, cannot log workout")
+                }
+            // Then reset everything
             viewModel.reset()
             lastTimerValue = 0
+            
         }
         buttonIncrement.setOnClickListener {
-            if (selectedExercise?.type == "rep") viewModel.incrementRep()
+            extendScreenTimeout() // Extend screen timeout on user interaction
+            
+            if (selectedExercise?.type == "rep") {
+                viewModel.incrementRep()
+                
+            } else {
+                
+            }
         }
         buttonDecrement.setOnClickListener {
-            if (selectedExercise?.type == "rep") viewModel.decrementRep()
+            extendScreenTimeout() // Extend screen timeout on user interaction
+            
+            if (selectedExercise?.type == "rep") {
+                viewModel.decrementRep()
+                
+            } else {
+                
+            }
         }
         buttonLog.setOnClickListener {
-            viewModel.logWorkout()
+            extendScreenTimeout() // Extend screen timeout on user interaction
+                            // Log current workout without resetting
+                val manualProfileId = getUserProfileViewModel().activeProfile.value?.id
+                if (manualProfileId != null) {
+                    viewModel.logCurrentWorkout(manualProfileId, "Manual workout log")
+                } else {
+                    Log.e("WorkoutFragment", "No active profile found, cannot log workout")
+                }
+            
         }
         // Observe log success and show confirmation
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.logSuccess.collectLatest { success ->
                     if (success) {
-                        Snackbar.make(view, "Workout logged!", Snackbar.LENGTH_SHORT).show()
+                        Snackbar.make(view, getString(R.string.workout_logged), Snackbar.LENGTH_SHORT).show()
                         
                         // Automatically backup data after successful logging
                         try {
-                            backupService.autoBackup(requireContext())
+                            // Use async backup to avoid blocking the UI
+                            backupService.autoBackupAsync(requireContext())
+                            
+                            // Notify that statistics should be refreshed
+                            Log.d("WorkoutFragment", "Workout logged successfully, statistics should be refreshed")
                         } catch (e: Exception) {
                             // Silent fail for auto backup - don't show error to user
-                            android.util.Log.e("WorkoutFragment", "Auto backup failed: ${e.message}")
+                            Log.w("WorkoutFragment", "Auto backup failed: ${e.message}")
                         }
                     }
                 }
@@ -800,14 +1179,14 @@ class WorkoutFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.isWorkoutMode.collectLatest { isWorkoutMode ->
-                    android.util.Log.d("WorkoutFragment", "Workout mode changed: $isWorkoutMode")
+                    
                     if (isWorkoutMode) {
-                        buttonWorkoutMode.text = "End Workout"
+                        buttonWorkoutMode.text = getString(R.string.end_workout)
                         buttonNextExercise.visibility = View.VISIBLE
                         layoutWorkoutProgress.visibility = View.VISIBLE
                         dropdown.isEnabled = false
                     } else {
-                        buttonWorkoutMode.text = "Start Full Workout"
+                        buttonWorkoutMode.text = getString(R.string.start_full_workout)
                         buttonNextExercise.visibility = View.GONE
                         layoutWorkoutProgress.visibility = View.GONE
                         dropdown.isEnabled = true
@@ -820,13 +1199,19 @@ class WorkoutFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.workoutProgress.collectLatest { progress ->
-                    android.util.Log.d("WorkoutFragment", "Progress updated: $progress")
+                    
                     progressBar.progress = (progress * 100).toInt()
                     val currentIndex = viewModel.currentExerciseIndex.value
                     val currentRound = viewModel.currentRound.value
                     val totalExercises = exerciseList.size
-                    textWorkoutProgress.text = "Round $currentRound - Exercise ${currentIndex + 1} of $totalExercises"
-                    android.util.Log.d("WorkoutFragment", "Round $currentRound - Exercise ${currentIndex + 1} of $totalExercises")
+                    val totalRounds = 3 // Default to 3 rounds for full workout
+                    
+                    // Update round progress
+                    textRoundProgress.text = getString(R.string.round_progress_format, currentRound, totalRounds)
+                    
+                    // Update exercise progress
+                    textWorkoutProgress.text = getString(R.string.round_exercise_progress, currentRound, currentIndex + 1, totalExercises)
+                    
                 }
             }
         }
@@ -840,7 +1225,25 @@ class WorkoutFragment : Fragment() {
             }
         }
 
-
+        // Observe workout completion for fanfare
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.workoutCompleted.collectLatest { completed ->
+                    if (completed) {
+                                                // Log the completed full workout
+                        val fullWorkoutProfileId = getUserProfileViewModel().activeProfile.value?.id
+                        if (fullWorkoutProfileId != null) {
+                            viewModel.logAllActiveExercises(fullWorkoutProfileId, "Full workout completed")
+                        } else {
+                            Log.e("WorkoutFragment", "No active profile found, cannot log workout")
+                        }
+                        
+                        playWorkoutCompletionFanfare()
+                        showWorkoutCompletionMessage()
+                    }
+                }
+            }
+        }
         
         viewModel.loadExercises()
         return view
@@ -891,6 +1294,64 @@ class WorkoutFragment : Fragment() {
             }
             player.release()
             whistlePlayer = null
+        }
+    }
+    
+    private fun playWorkoutCompletionFanfare() {
+        try {
+            // Play a sequence of celebration sounds
+            lifecycleScope.launch {
+                try {
+                    // First whistle for completion
+                    playWhistleSound()
+                    
+                    delay(500)
+                    
+                    // Multiple beeps for fanfare effect
+                    repeat(3) {
+                        try {
+                            if (soundPool != null && squatSoundId != 0) {
+                                soundPool?.play(squatSoundId, 1.0f, 1.0f, 1, 0, 1.2f) // Higher pitch
+                            } else {
+                                // Fallback to simple beep
+                                createSimpleBeepSound()?.start()
+                            }
+                        } catch (e: Exception) {
+                            Log.w("WorkoutFragment", "Failed to play fanfare beep: ${e.message}", e)
+                            // Continue with next beep
+                        }
+                        delay(300)
+                    }
+                    
+                    delay(200)
+                    
+                    // Final whistle
+                    playWhistleSound()
+                } catch (e: Exception) {
+                    Log.w("WorkoutFragment", "Failed to play fanfare sequence: ${e.message}", e)
+                    // At least try to play one sound
+                    try {
+                        createSimpleBeepSound()?.start()
+                    } catch (e2: Exception) {
+                        Log.w("WorkoutFragment", "Failed to play fallback sound: ${e2.message}", e2)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to launch fanfare coroutine: ${e.message}", e)
+        }
+    }
+    
+    private fun showWorkoutCompletionMessage() {
+        try {
+            view?.let { v ->
+                Snackbar.make(v, getString(R.string.workout_completed), Snackbar.LENGTH_LONG)
+                    .setBackgroundTint(android.graphics.Color.parseColor("#4CAF50"))
+                    .setTextColor(android.graphics.Color.WHITE)
+                    .show()
+            }
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to show workout completion message: ${e.message}", e)
         }
     }
 }

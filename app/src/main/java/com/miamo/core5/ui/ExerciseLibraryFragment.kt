@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import com.miamo.core5.ui.BaseFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
-class ExerciseLibraryFragment : Fragment() {
+class ExerciseLibraryFragment : BaseFragment() {
     private val viewModel: ExerciseLibraryViewModel by viewModels()
     private lateinit var adapter: ExerciseAdapter
 
@@ -51,6 +52,7 @@ class ExerciseLibraryFragment : Fragment() {
             viewModel.loadExercises()
         } catch (e: Exception) {
             // Handle any database initialization issues
+            android.util.Log.w("ExerciseLibraryFragment", "Failed to load exercises: ${e.message}", e)
         }
         return view
     }

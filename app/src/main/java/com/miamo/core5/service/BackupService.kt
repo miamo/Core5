@@ -8,8 +8,12 @@ import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutSession
 import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.repository.WorkoutSessionRepository
+import com.miamo.core5.repository.UserProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.io.FileReader
 import java.io.FileWriter
@@ -21,7 +25,8 @@ import javax.inject.Singleton
 @Singleton
 class BackupService @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
-    private val workoutSessionRepository: WorkoutSessionRepository
+    private val workoutSessionRepository: WorkoutSessionRepository,
+    private val userProfileRepository: UserProfileRepository
 ) {
     private val gson = Gson()
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
@@ -36,7 +41,14 @@ class BackupService @Inject constructor(
     suspend fun createBackup(context: Context): Result<String> = withContext(Dispatchers.IO) {
         try {
             val exercises = exerciseRepository.getAllExercises()
-            val workoutSessions = workoutSessionRepository.getAllSessions()
+            // Get the active profile to filter sessions
+            val activeProfile = userProfileRepository.getActiveUserProfile()
+            if (activeProfile == null) {
+                Log.e("BackupService", "No active profile found, cannot create backup")
+                return@withContext Result.failure(Exception("No active profile found"))
+            }
+            
+            val workoutSessions = workoutSessionRepository.getSessionsForProfile(activeProfile.id)
             
             Log.d("BackupService", "Creating backup with ${exercises.size} exercises and ${workoutSessions.size} workout sessions")
             
@@ -154,15 +166,27 @@ class BackupService @Inject constructor(
             Log.d("BackupService", "Clearing existing sessions...")
             workoutSessionRepository.deleteAllSessions()
             
-            // Restore workout sessions with updated exercise IDs
+            // Get the active profile ID for restoring sessions
+            val activeProfile = userProfileRepository.getActiveUserProfile()
+            if (activeProfile == null) {
+                Log.e("BackupService", "No active profile found, cannot restore sessions")
+                return@withContext Result.failure(Exception("No active profile found"))
+            }
+            
+            Log.d("BackupService", "Using active profile ID: ${activeProfile.id} for restored sessions")
+            
+            // Restore workout sessions with updated exercise IDs and profileId
             Log.d("BackupService", "Restoring ${backupData.workoutSessions.size} sessions...")
             backupData.workoutSessions.forEach { session ->
                 // First try to find the new exercise ID using the mapping
                 val newExerciseId = oldToNewExerciseIdMapping[session.exerciseId]
                 if (newExerciseId != null) {
-                    val updatedSession = session.copy(exerciseId = newExerciseId)
+                    val updatedSession = session.copy(
+                        exerciseId = newExerciseId,
+                        profileId = activeProfile.id
+                    )
                     val exerciseName = currentExercises.find { it.id == newExerciseId }?.name ?: "Unknown"
-                    Log.d("BackupService", "Restoring session: $exerciseName (old ID: ${session.exerciseId} -> new ID: $newExerciseId), reps: ${session.reps}, durationSeconds: ${session.durationSeconds}")
+                    Log.d("BackupService", "Restoring session: $exerciseName (old ID: ${session.exerciseId} -> new ID: $newExerciseId), profileId: ${activeProfile.id}, reps: ${session.reps}, durationSeconds: ${session.durationSeconds}")
                     workoutSessionRepository.insertSession(updatedSession)
                 } else {
                     // Fallback: try to find the exercise name from the backup data
@@ -170,8 +194,11 @@ class BackupService @Inject constructor(
                     if (exerciseName != null) {
                         val currentExerciseId = exerciseNameToId[exerciseName]
                         if (currentExerciseId != null) {
-                            val updatedSession = session.copy(exerciseId = currentExerciseId)
-                            Log.d("BackupService", "Restoring session: $exerciseName (old ID: ${session.exerciseId} -> new ID: $currentExerciseId), reps: ${session.reps}, durationSeconds: ${session.durationSeconds}")
+                            val updatedSession = session.copy(
+                                exerciseId = currentExerciseId,
+                                profileId = activeProfile.id
+                            )
+                            Log.d("BackupService", "Restoring session: $exerciseName (old ID: ${session.exerciseId} -> new ID: $currentExerciseId), profileId: ${activeProfile.id}, reps: ${session.reps}, durationSeconds: ${session.durationSeconds}")
                             workoutSessionRepository.insertSession(updatedSession)
                         } else {
                             Log.w("BackupService", "Could not find current ID for exercise: $exerciseName")
@@ -225,6 +252,31 @@ class BackupService @Inject constructor(
 
     suspend fun autoBackup(context: Context): Result<String> = withContext(Dispatchers.IO) {
         try {
+            Log.d("BackupService", "Starting auto backup process")
+            
+            // Check if there's data to backup
+            val hasData = hasCurrentData()
+            if (!hasData) {
+                Log.d("BackupService", "No data to backup, skipping auto backup")
+                return@withContext Result.success("No data to backup")
+            }
+            
+            // Check if we already have a recent backup (within last hour)
+            val latestBackupPath = getLatestBackup(context)
+            if (latestBackupPath != null) {
+                val latestBackupFile = File(latestBackupPath)
+                if (latestBackupFile.exists()) {
+                    val backupAge = System.currentTimeMillis() - latestBackupFile.lastModified()
+                    val oneHour = 60 * 60 * 1000L
+                    if (backupAge < oneHour) {
+                        Log.d("BackupService", "Recent backup exists (${backupAge / 1000 / 60} minutes old), skipping auto backup")
+                        return@withContext Result.success("Recent backup exists")
+                    }
+                }
+            }
+            
+            Log.d("BackupService", "Starting auto backup")
+            
             // Keep only the 5 most recent backups
             val backupDir = getBackupDirectory()
             if (backupDir.exists()) {
@@ -241,10 +293,30 @@ class BackupService @Inject constructor(
                 }
             }
 
-            createBackup(context)
+            val result = createBackup(context)
+            Log.d("BackupService", "Auto backup completed: ${result.isSuccess}")
+            result
         } catch (e: Exception) {
             Log.e("BackupService", "Error in auto backup", e)
             Result.failure(e)
+        }
+    }
+    
+    // Non-suspending version for use in non-coroutine contexts
+    fun autoBackupAsync(context: Context) {
+        // Use a more robust coroutine scope that won't be cancelled prematurely
+        val backupScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        backupScope.launch {
+            try {
+                Log.d("BackupService", "Starting async auto backup")
+                val result = autoBackup(context)
+                Log.d("BackupService", "Async auto backup completed: ${result.isSuccess}")
+            } catch (e: Exception) {
+                Log.e("BackupService", "Error in async auto backup", e)
+            } finally {
+                // The scope will be cleaned up automatically when the job completes
+                // No need to explicitly cancel since it's a SupervisorJob
+            }
         }
     }
 
@@ -262,9 +334,15 @@ class BackupService @Inject constructor(
 
     suspend fun hasCurrentData(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val sessions = workoutSessionRepository.getAllSessions()
+            val activeProfile = userProfileRepository.getActiveUserProfile()
+            if (activeProfile == null) {
+                Log.d("BackupService", "No active profile found")
+                return@withContext false
+            }
+            
+            val sessions = workoutSessionRepository.getSessionsForProfile(activeProfile.id)
             val hasData = sessions.isNotEmpty()
-            Log.d("BackupService", "hasCurrentData: $hasData, session count: ${sessions.size}")
+            Log.d("BackupService", "hasCurrentData: $hasData, session count: ${sessions.size} for profile ${activeProfile.id}")
             hasData
         } catch (e: Exception) {
             Log.e("BackupService", "Error checking current data", e)
@@ -272,7 +350,7 @@ class BackupService @Inject constructor(
         }
     }
 
-    suspend fun listAllBackups(context: Context): List<File> = withContext(Dispatchers.IO) {
+    suspend fun listAllBackups(): List<File> = withContext(Dispatchers.IO) {
         try {
             val backupDir = getBackupDirectory()
             Log.d("BackupService", "Backup directory path: ${backupDir.absolutePath}")
@@ -309,8 +387,14 @@ class BackupService @Inject constructor(
 
     suspend fun logCurrentDatabaseState() {
         try {
-            val sessions = workoutSessionRepository.getAllSessions()
-            Log.d("BackupService", "Current database state: ${sessions.size} sessions")
+            val activeProfile = userProfileRepository.getActiveUserProfile()
+            if (activeProfile == null) {
+                Log.d("BackupService", "No active profile found, cannot log database state")
+                return
+            }
+            
+            val sessions = workoutSessionRepository.getSessionsForProfile(activeProfile.id)
+            Log.d("BackupService", "Current database state for profile ${activeProfile.id}: ${sessions.size} sessions")
             sessions.forEach { session ->
                 Log.d("BackupService", "  - exerciseId=${session.exerciseId}: ${session.reps} reps, ${session.durationSeconds} durationSeconds, timestamp=${session.timestamp}")
             }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 27+ specific theme attributes -->
+    <style name="Theme.Core5" parent="Theme.Core5.Base">
+        <!-- Navigation Bar Light Mode (API 27+) -->
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

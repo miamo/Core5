@@ -1,124 +1,419 @@
 package com.miamo.core5.model
 
-import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-import androidx.room.migration.Migration
+import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
+import android.util.Log
 
+/**
+ * Main database class for Core5 application
+ * Handles all data persistence including user profiles, exercises, workout sessions, and progress photos
+ */
 @Database(
-    entities = [Exercise::class, WorkoutSession::class, ProgressPhoto::class, UserProfile::class],
-    version = 4,
+    entities = [
+        UserProfile::class,
+        Exercise::class,
+        WorkoutSession::class,
+        ProgressPhoto::class
+    ],
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class Core5Database : RoomDatabase() {
+    
+    // DAO interfaces
+    abstract fun userProfileDao(): UserProfileDao
     abstract fun exerciseDao(): ExerciseDao
     abstract fun workoutSessionDao(): WorkoutSessionDao
     abstract fun progressPhotoDao(): ProgressPhotoDao
-    abstract fun userProfileDao(): UserProfileDao
-
+    
     companion object {
-        // Migration from version 1 to 2: Add displayOrder column to exercises table
-        val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                // Add displayOrder column with default value 0
-                database.execSQL("ALTER TABLE exercises ADD COLUMN displayOrder INTEGER NOT NULL DEFAULT 0")
-                
-                // Update existing exercises with correct displayOrder values
-                // Handstand = 1, Pull-ups = 2, Push-ups = 3, Squats = 4, Plank = 5
-                database.execSQL("UPDATE exercises SET displayOrder = 1 WHERE name = 'Handstand'")
-                database.execSQL("UPDATE exercises SET displayOrder = 2 WHERE name = 'Pull-ups'")
-                database.execSQL("UPDATE exercises SET displayOrder = 3 WHERE name = 'Push-ups'")
-                database.execSQL("UPDATE exercises SET displayOrder = 4 WHERE name = 'Squats'")
-                database.execSQL("UPDATE exercises SET displayOrder = 5 WHERE name = 'Plank'")
-            }
-        }
+        @Volatile
+        private var INSTANCE: Core5Database? = null
         
-        // Migration from version 2 to 3: Add user_profiles table
-        val MIGRATION_2_3 = object : Migration(2, 3) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                // Create user_profiles table
-                database.execSQL("""
-                    CREATE TABLE user_profiles (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        name TEXT NOT NULL,
-                        age INTEGER NOT NULL,
-                        weight REAL NOT NULL,
-                        height REAL NOT NULL,
-                        workoutLevel TEXT NOT NULL,
-                        preferredWorkoutDuration INTEGER NOT NULL,
-                        restTimeBetweenExercises INTEGER NOT NULL,
-                        targetWorkoutsPerWeek INTEGER NOT NULL,
-                        favoriteExercises TEXT NOT NULL,
-                        avoidExercises TEXT NOT NULL,
-                        memoryProfile TEXT NOT NULL,
-                        personalRecords TEXT NOT NULL,
-                        weeklyGoal INTEGER NOT NULL,
-                        currentStreak INTEGER NOT NULL,
-                        enableVoiceCommands INTEGER NOT NULL,
-                        enableAutoCounting INTEGER NOT NULL,
-                        enableProgressPhotos INTEGER NOT NULL,
-                        enableAchievements INTEGER NOT NULL,
-                        createdAt INTEGER NOT NULL,
-                        lastUpdated INTEGER NOT NULL
-                    )
-                """)
-                
-                // Insert default profile
-                val currentTime = System.currentTimeMillis()
-                database.execSQL("""
-                    INSERT INTO user_profiles (
-                        name, age, weight, height, workoutLevel, preferredWorkoutDuration,
-                        restTimeBetweenExercises, targetWorkoutsPerWeek, favoriteExercises,
-                        avoidExercises, memoryProfile, personalRecords, weeklyGoal,
-                        currentStreak, enableVoiceCommands, enableAutoCounting,
-                        enableProgressPhotos, enableAchievements, createdAt, lastUpdated
-                    ) VALUES (
-                        'Default User', 25, 70.0, 170.0, 'BEGINNER', 30, 60, 3,
-                        '[]', '[]', 'BALANCED', '{}', 3, 0, 1, 1, 1, 1,
-                        $currentTime, $currentTime
-                    )
-                """)
-            }
-        }
+        private const val DATABASE_NAME = "core5_database"
         
-        // Migration from version 3 to 4: Add isActive column to user_profiles table
-        val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(database: SupportSQLiteDatabase) {
+        // Migration from version 1 to 2: Remove memoryProfile column
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 try {
-                    // Check if isActive column already exists
-                    val cursor = database.query("PRAGMA table_info(user_profiles)")
-                    var columnExists = false
-                    
-                    cursor.use { 
-                        while (it.moveToNext()) {
-                            val columnName = it.getString(1) // column name is at index 1
-                            if (columnName == "isActive") {
-                                columnExists = true
-                                break
-                            }
-                        }
-                    }
-                    
-                    if (!columnExists) {
-                        // Add isActive column with default value 0 (false)
-                        database.execSQL("ALTER TABLE user_profiles ADD COLUMN isActive INTEGER NOT NULL DEFAULT 0")
-                        android.util.Log.d("Core5Database", "Added isActive column to user_profiles table")
+                    // Check if the user_profiles table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_profiles'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "user_profiles table does not exist, creating new table directly")
+                        tableExists.close()
                         
-                        // Set the first profile (Default User) as active
-                        database.execSQL("UPDATE user_profiles SET isActive = 1 WHERE id = 1")
-                        android.util.Log.d("Core5Database", "Set first profile as active")
-                    } else {
-                        android.util.Log.d("Core5Database", "isActive column already exists")
+                        // Create the table directly if it doesn't exist
+                        db.execSQL("""
+                            CREATE TABLE user_profiles (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                name TEXT NOT NULL,
+                                age INTEGER NOT NULL,
+                                weight REAL NOT NULL,
+                                height REAL NOT NULL,
+                                workoutLevel TEXT NOT NULL,
+                                currentStreak INTEGER NOT NULL,
+                                longestStreak INTEGER NOT NULL,
+                                totalWorkouts INTEGER NOT NULL,
+                                totalWorkoutTime INTEGER NOT NULL,
+                                isActive INTEGER NOT NULL,
+                                createdAt INTEGER NOT NULL,
+                                lastUpdated INTEGER NOT NULL
+                            )
+                        """)
+                        return
                     }
+                    tableExists.close()
+                    
+                    // Create new table without memoryProfile column
+                    db.execSQL("""
+                        CREATE TABLE user_profiles_new (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            name TEXT NOT NULL,
+                            age INTEGER NOT NULL,
+                            weight REAL NOT NULL,
+                            height REAL NOT NULL,
+                            workoutLevel TEXT NOT NULL,
+                            currentStreak INTEGER NOT NULL,
+                            longestStreak INTEGER NOT NULL,
+                            totalWorkouts INTEGER NOT NULL,
+                            totalWorkoutTime INTEGER NOT NULL,
+                            isActive INTEGER NOT NULL,
+                            createdAt INTEGER NOT NULL,
+                            lastUpdated INTEGER NOT NULL
+                        )
+                    """)
+                    
+                    // Copy data from old table to new table
+                    db.execSQL("""
+                        INSERT INTO user_profiles_new (
+                            id, name, age, weight, height, workoutLevel, 
+                            currentStreak, longestStreak, totalWorkouts, totalWorkoutTime, 
+                            isActive, createdAt, lastUpdated
+                        )
+                        SELECT id, name, age, weight, height, workoutLevel, 
+                               currentStreak, longestStreak, totalWorkouts, totalWorkoutTime, 
+                               isActive, createdAt, lastUpdated
+                        FROM user_profiles
+                    """)
+                    
+                    // Drop old table
+                    db.execSQL("DROP TABLE user_profiles")
+                    
+                    // Rename new table to original name
+                    db.execSQL("ALTER TABLE user_profiles_new RENAME TO user_profiles")
+                    
+                    Log.d("Core5Database", "Migration 1->2 completed successfully")
                 } catch (e: Exception) {
-                    android.util.Log.e("Core5Database", "Error in migration 3_4: ${e.message}", e)
-                    // Continue with migration even if there's an error
+                    Log.e("Core5Database", "Migration 1->2 failed: ${e.message}", e)
+                    throw e
                 }
             }
         }
+        
+        // Migration from version 2 to 3: Add feature settings columns
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the user_profiles table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_profiles'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "user_profiles table does not exist, creating it for migration 2->3")
+                        tableExists.close()
+                        
+                        // Create the table with all required columns if it doesn't exist
+                        db.execSQL("""
+                            CREATE TABLE user_profiles (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                name TEXT NOT NULL,
+                                age INTEGER NOT NULL,
+                                weight REAL NOT NULL,
+                                height REAL NOT NULL,
+                                workoutLevel TEXT NOT NULL,
+                                currentStreak INTEGER NOT NULL,
+                                longestStreak INTEGER NOT NULL,
+                                totalWorkouts INTEGER NOT NULL,
+                                totalWorkoutTime INTEGER NOT NULL,
+                                isActive INTEGER NOT NULL,
+                                createdAt INTEGER NOT NULL,
+                                lastUpdated INTEGER NOT NULL,
+                                pocketCounting INTEGER NOT NULL DEFAULT 0,
+                                voiceCommands INTEGER NOT NULL DEFAULT 0,
+                                progressPhotos INTEGER NOT NULL DEFAULT 0,
+                                achievements INTEGER NOT NULL DEFAULT 0
+                            )
+                        """)
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check which columns exist before adding them
+                    val cursor = db.query("PRAGMA table_info(user_profiles)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Add new feature settings columns to user_profiles table if they don't exist
+                    if (!columns.contains("pocketCounting")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN pocketCounting INTEGER NOT NULL DEFAULT 0")
+                    }
+                    if (!columns.contains("voiceCommands")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN voiceCommands INTEGER NOT NULL DEFAULT 0")
+                    }
+                    if (!columns.contains("progressPhotos")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN progressPhotos INTEGER NOT NULL DEFAULT 0")
+                    }
+                    if (!columns.contains("achievements")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN achievements INTEGER NOT NULL DEFAULT 0")
+                    }
+                    
+                    // Update existing profiles to have default values
+                    db.execSQL("UPDATE user_profiles SET pocketCounting = 0, voiceCommands = 0, progressPhotos = 0, achievements = 0 WHERE pocketCounting IS NULL")
+                    
+                    Log.d("Core5Database", "Migration 2->3 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 2->3 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
+        // Migration from version 3 to 4: Add profileId to workout_sessions table
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the workout_sessions table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='workout_sessions'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "workout_sessions table does not exist, skipping migration 3->4")
+                        tableExists.close()
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check if profileId column already exists
+                    val cursor = db.query("PRAGMA table_info(workout_sessions)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Add profileId column to workout_sessions table if it doesn't exist
+                    if (!columns.contains("profileId")) {
+                        db.execSQL("ALTER TABLE workout_sessions ADD COLUMN profileId INTEGER NOT NULL DEFAULT 1")
+                        
+                        // Update existing workout sessions to use profile ID 1 (assuming first profile)
+                        // This is a safe default for existing single-user apps
+                        db.execSQL("UPDATE workout_sessions SET profileId = 1 WHERE profileId IS NULL")
+                    }
+                    
+                    Log.d("Core5Database", "Migration 3->4 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 3->4 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
+        // Migration from version 4 to 5: Add displayOrder to exercises table
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the exercises table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='exercises'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "exercises table does not exist, creating it for migration 4->5")
+                        tableExists.close()
+                        
+                        // Create the exercises table with all required columns if it doesn't exist
+                        db.execSQL("""
+                            CREATE TABLE exercises (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                name TEXT NOT NULL,
+                                type TEXT NOT NULL,
+                                description TEXT NOT NULL,
+                                gifResName TEXT NOT NULL,
+                                tips TEXT NOT NULL,
+                                mistakes TEXT NOT NULL,
+                                displayOrder INTEGER NOT NULL DEFAULT 0
+                            )
+                        """)
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check if displayOrder column already exists
+                    val cursor = db.query("PRAGMA table_info(exercises)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Add displayOrder column to exercises table if it doesn't exist
+                    if (!columns.contains("displayOrder")) {
+                        db.execSQL("ALTER TABLE exercises ADD COLUMN displayOrder INTEGER NOT NULL DEFAULT 0")
+                    }
+                    
+                    // Set correct display order for exercises based on their names
+                    // This ensures the correct order: Handstand (1), Pull-ups (2), Push-ups (3), Squats (4), Plank (5)
+                    db.execSQL("UPDATE exercises SET displayOrder = 1 WHERE name = 'Handstand'")
+                    db.execSQL("UPDATE exercises SET displayOrder = 2 WHERE name = 'Pull-ups'")
+                    db.execSQL("UPDATE exercises SET displayOrder = 3 WHERE name = 'Push-ups'")
+                    db.execSQL("UPDATE exercises SET displayOrder = 4 WHERE name = 'Squats'")
+                    db.execSQL("UPDATE exercises SET displayOrder = 5 WHERE name = 'Plank'")
+                    
+                    // Set default display order for any other exercises
+                    db.execSQL("UPDATE exercises SET displayOrder = 999 WHERE displayOrder IS NULL OR displayOrder = 0")
+                    
+                    Log.d("Core5Database", "Migration 4->5 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 4->5 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
+
+        
+        fun getDatabase(context: Context): Core5Database {
+            return INSTANCE ?: synchronized(this) {
+                val instance = Room.databaseBuilder(
+                    context.applicationContext,
+                    Core5Database::class.java,
+                    DATABASE_NAME
+                )
+                .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        // Initialize database with default data if needed
+                        initializeDefaultData(context)
+                    }
+                })
+                .build()
+                
+                INSTANCE = instance
+                instance
+            }
+        }
+        
+        private fun initializeDefaultData(context: Context) {
+            // This will run on a background thread
+            // Initialize with default exercises, achievements, etc.
+            initializeDefaultExercises()
+            // Log database initialization for debugging
+            android.util.Log.d("Core5Database", "Database initialized in context: ${context.packageName}")
+        }
+        
+        private fun initializeDefaultExercises() {
+            // Default exercises will be added here
+            // This is called when the database is first created
+        }
+        
+        fun closeDatabase() {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
+        
+        fun isDatabaseOpen(): Boolean {
+            return INSTANCE?.isOpen == true
+        }
+        
+        fun getDatabasePath(context: Context): String {
+            return context.getDatabasePath(DATABASE_NAME).absolutePath
+        }
+        
+        fun getDatabaseSize(context: Context): Long {
+            return try {
+                context.getDatabasePath(DATABASE_NAME).length()
+            } catch (e: Exception) {
+                0L
+            }
+        }
+        
+        fun clearDatabase(context: Context) {
+            try {
+                context.deleteDatabase(DATABASE_NAME)
+                INSTANCE = null
+            } catch (e: Exception) {
+                // Handle exception
+            }
+        }
+        
+        fun backupDatabase(context: Context, backupPath: String): Boolean {
+            return try {
+                val dbFile = context.getDatabasePath(DATABASE_NAME)
+                val backupFile = java.io.File(backupPath)
+                
+                if (dbFile.exists()) {
+                    dbFile.copyTo(backupFile, overwrite = true)
+                    true
+                } else {
+                    false
+                }
+            } catch (e: Exception) {
+                false
+            }
+        }
+        
+        fun restoreDatabase(context: Context, backupPath: String): Boolean {
+            return try {
+                val backupFile = java.io.File(backupPath)
+                val dbFile = context.getDatabasePath(DATABASE_NAME)
+                
+                if (backupFile.exists()) {
+                    // Close current database connection
+                    closeDatabase()
+                    
+                    // Copy backup to database location
+                    backupFile.copyTo(dbFile, overwrite = true)
+                    
+                    // Reopen database
+                    getDatabase(context)
+                    true
+                } else {
+                    false
+                }
+            } catch (e: Exception) {
+                false
+            }
+        }
+        
+        fun validateDatabase(context: Context): DatabaseValidationResult {
+            return try {
+                val database = getDatabase(context)
+                val userProfiles = database.userProfileDao().getAllUserProfiles()
+                
+                DatabaseValidationResult(
+                    isValid = true,
+                    userProfileCount = userProfiles.size,
+                    exerciseCount = 0,
+                    errorMessage = null
+                )
+            } catch (e: Exception) {
+                DatabaseValidationResult(
+                    isValid = false,
+                    userProfileCount = 0,
+                    exerciseCount = 0,
+                    errorMessage = e.message
+                )
+            }
+        }
+        
+        data class DatabaseValidationResult(
+            val isValid: Boolean,
+            val userProfileCount: Int,
+            val exerciseCount: Int,
+            val errorMessage: String?
+        )
     }
 }

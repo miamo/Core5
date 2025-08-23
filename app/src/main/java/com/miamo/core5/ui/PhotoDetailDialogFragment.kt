@@ -37,9 +37,9 @@ class PhotoDetailDialogFragment : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val view = layoutInflater.inflate(R.layout.dialog_photo_detail, null)
         val image = view.findViewById<ImageView>(R.id.image_full)
-        val textDate = view.findViewById<TextView>(R.id.text_date)
-        val textTag = view.findViewById<TextView>(R.id.text_tag)
-        val textNotes = view.findViewById<TextView>(R.id.text_notes)
+        val textDate = view.findViewById<TextView>(R.id.photoDateText)
+        val textTag = view.findViewById<TextView>(R.id.photoTagText)
+        val textNotes = view.findViewById<TextView>(R.id.photoNotesText)
 
         val filePath = requireArguments().getString(ARG_FILE_PATH, "")
         val date = requireArguments().getLong(ARG_DATE, 0L)
@@ -51,7 +51,7 @@ class PhotoDetailDialogFragment : DialogFragment() {
             .placeholder(R.drawable.ic_exercise_placeholder)
             .into(image)
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-        textDate.text = "Date: ${sdf.format(Date(date))}"
+                    textDate.text = getString(R.string.date_format, sdf.format(Date(date)))
         textTag.text = if (tag.isNullOrEmpty()) "" else "Tag: $tag"
         textNotes.text = if (notes.isNullOrEmpty()) "" else "Notes: $notes"
 

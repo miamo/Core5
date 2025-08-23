@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="@color/surface_light">
 
     <ScrollView
         android:layout_width="match_parent"
@@ -34,51 +35,61 @@
                 android:layout_marginTop="16dp" />
 
             <TextView
-                android:id="@+id/text_name"
+                android:id="@+id/exerciseNameText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Exercise Name"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Headline5"
-                android:textColor="?attr/colorOnBackground"
-                android:layout_marginTop="16dp" />
+                android:text="@string/exercise_name"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="8dp" />
 
             <TextView
-                android:id="@+id/text_type"
+                android:id="@+id/exerciseTypeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Type"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body1"
-                android:textColor="?attr/colorSecondary"
-                android:layout_marginTop="4dp" />
+                android:text="@string/exercise_type"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_secondary"
+                android:layout_marginBottom="16dp" />
 
             <TextView
-                android:id="@+id/text_description"
-                android:layout_width="match_parent"
+                android:id="@+id/exerciseDescriptionText"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Description"
-                android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-                android:textColor="?attr/colorOnBackground"
-                android:layout_marginTop="24dp" />
+                android:text="@string/exercise_description"
+                android:textSize="16sp"
+                android:textColor="@color/text_secondary"
+                android:layout_marginBottom="24dp"
+                android:gravity="center"
+                android:lineSpacingMultiplier="1.4" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
+                app:cardCornerRadius="16dp"
+                app:cardElevation="4dp"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/surface_medium"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Form Tips"
-                        android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle1"
-                        android:textColor="?attr/colorPrimary" />
+                        android:text="@string/form_tips"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:layout_marginBottom="12dp" />
 
                     <LinearLayout
                         android:id="@+id/layout_tips"
@@ -93,21 +104,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="2dp">
+                app:cardCornerRadius="16dp"
+                app:cardElevation="4dp"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/surface_medium"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Common Mistakes"
-                        android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle1"
-                        android:textColor="?attr/colorError" />
+                        android:text="@string/common_mistakes"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/text_primary"
+                        android:layout_marginBottom="12dp" />
 
                     <LinearLayout
                         android:id="@+id/layout_mistakes"
@@ -123,25 +139,27 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:orientation="horizontal"
         android:padding="24dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_start_workout"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Start Workout"
-            android:layout_marginBottom="16dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="@string/start_workout"
             app:icon="@drawable/ic_workout"
             app:iconGravity="textStart"
             style="@style/Widget.MaterialComponents.Button" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_back"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Back to Library"
-            android:layout_gravity="center_horizontal"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/back_to_library"
             app:icon="@drawable/ic_library"
             app:iconGravity="textStart"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton" />

@@ -63,4 +63,9 @@
     <color name="status_active">@color/accent_green</color>
     <color name="status_paused">@color/workout_warning</color>
     <color name="status_completed">@color/accent_blue</color>
+    
+    <!-- Overlay Colors -->
+    <color name="overlay_background">#A0000000</color>
+    <color name="overlay_background_light">#80FFFFFF</color>
+    <color name="overlay_background_medium">#CC000000</color>
 </resources>

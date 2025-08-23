@@ -20,20 +20,21 @@
         android:gravity="center"
         android:layout_marginTop="16dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_take_photo"
+        <Button
+            android:id="@+id/takePhotoButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Take Photo" />
+            android:layout_marginEnd="8dp"
+            android:text="@string/take_photo" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_select_photo"
+        <Button
+            android:id="@+id/selectFromGalleryButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Select from Gallery"
-            android:layout_marginStart="8dp" />
+            android:layout_marginStart="8dp"
+            android:text="@string/select_from_gallery" />
     </LinearLayout>
 </LinearLayout>
 

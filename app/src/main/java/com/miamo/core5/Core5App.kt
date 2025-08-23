@@ -8,20 +8,17 @@ import kotlinx.coroutines.launch
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.util.MemoryManager
+import com.miamo.core5.util.LanguageManager
 import com.bumptech.glide.Glide
+import android.content.Context
 import com.bumptech.glide.GlideBuilder
 import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
 import com.bumptech.glide.load.engine.cache.LruResourceCache
-import com.bumptech.glide.load.engine.cache.DiskLruCacheFactory
 import com.bumptech.glide.load.engine.bitmap_recycle.LruBitmapPool
-import com.bumptech.glide.load.engine.cache.ExternalPreferredCacheDiskCacheFactory
 import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
-import com.bumptech.glide.load.engine.cache.MemoryCacheAdapter
-import com.bumptech.glide.load.engine.cache.SafeKeyGenerator
-import com.bumptech.glide.signature.EmptySignature
-import android.util.Log
 import com.google.android.gms.common.GoogleApiAvailability
 import javax.inject.Inject
+import android.util.Log
 
 @HiltAndroidApp
 class Core5App : Application() {
@@ -33,8 +30,24 @@ class Core5App : Application() {
         private const val TAG = "Core5App"
     }
     
+    override fun attachBaseContext(base: Context?) {
+        val languageCode = base?.let { LanguageManager.getCurrentLanguage(it) } ?: "en"
+        val context = base?.let { LanguageManager.setLocale(it, languageCode) } ?: base
+        super.attachBaseContext(context)
+    }
+    
     override fun onCreate() {
         super.onCreate()
+        
+        // Apply language to application context
+        val languageCode = LanguageManager.getCurrentLanguage(this)
+        LanguageManager.applyLocaleToResources(this, languageCode)
+        
+        // Apply saved theme before setting content view
+        applySavedTheme()
+        
+        // Apply saved theme before setting content view
+        applySavedTheme()
         
         // Check Google Play Services availability early
         checkGooglePlayServices()
@@ -70,7 +83,8 @@ class Core5App : Application() {
             try {
                 MemoryManager.clearCache(this@Core5App)
             } catch (e: Exception) {
-                // Ignore cache clearing errors
+                // Log cache clearing errors for debugging
+                Log.w("Core5App", "Failed to clear cache: ${e.message}", e)
             }
         }
         
@@ -80,27 +94,13 @@ class Core5App : Application() {
     private fun checkGooglePlayServices() {
         try {
             val googleApiAvailability = GoogleApiAvailability.getInstance()
-            val resultCode = googleApiAvailability.isGooglePlayServicesAvailable(this)
+            // Check Google Play Services availability (result not used)
+            googleApiAvailability.isGooglePlayServicesAvailable(this)
             
-            when (resultCode) {
-                com.google.android.gms.common.ConnectionResult.SUCCESS -> {
-                    Log.d(TAG, "Google Play Services is available")
-                }
-                com.google.android.gms.common.ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED -> {
-                    Log.w(TAG, "Google Play Services update required")
-                }
-                com.google.android.gms.common.ConnectionResult.SERVICE_DISABLED -> {
-                    Log.w(TAG, "Google Play Services is disabled")
-                }
-                com.google.android.gms.common.ConnectionResult.SERVICE_INVALID -> {
-                    Log.w(TAG, "Google Play Services is invalid")
-                }
-                else -> {
-                    Log.w(TAG, "Google Play Services unavailable: $resultCode")
-                }
-            }
+            // Google Play Services status is checked but not logged
         } catch (e: Exception) {
-            Log.e(TAG, "Error checking Google Play Services", e)
+            // Log Google Play Services check failures for debugging
+            Log.w("Core5App", "Google Play Services check failed: ${e.message}", e)
         }
     }
     
@@ -221,15 +221,34 @@ class Core5App : Application() {
         seedDefaultProfile()
     }
     
+    private fun applySavedTheme() {
+        try {
+            val sharedPrefs = getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
+            val isDarkTheme = sharedPrefs.getBoolean("dark_theme", false)
+            
+            if (isDarkTheme) {
+                setTheme(R.style.Theme_Core5)
+                
+            } else {
+                setTheme(R.style.Theme_Core5)
+                
+            }
+        } catch (e: Exception) {
+            // Log theme application errors and fallback to default theme
+            Log.w("Core5App", "Failed to apply saved theme: ${e.message}", e)
+            setTheme(R.style.Theme_Core5)
+        }
+    }
+    
     private fun seedDefaultProfile() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // Check if any user profiles exist
-                val userProfileRepository = (this@Core5App as Core5App).exerciseRepository
                 // Note: We'll need to inject UserProfileRepository here, but for now we'll let the ViewModel handle this
-                android.util.Log.d("Core5App", "Default profile seeding will be handled by UserProfileViewModel")
+                // TODO: Implement profile seeding when UserProfileRepository is properly injected
             } catch (e: Exception) {
-                android.util.Log.w("Core5App", "Could not seed default profile: ${e.message}")
+                // Log profile seeding errors for debugging
+                Log.w("Core5App", "Failed to seed default profile: ${e.message}", e)
             }
         }
     }

@@ -11,31 +11,28 @@
         android:layout_width="240dp"
         android:layout_height="240dp"
         android:scaleType="centerCrop"
-        android:contentDescription="Full photo" />
+        android:contentDescription="@string/content_full_photo" />
 
     <TextView
-        android:id="@+id/text_date"
+        android:id="@+id/photoDateText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Date: 2024-01-01 12:00"
-        android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-        android:layout_marginTop="16dp" />
+        android:text="@string/photo_date_label"
+        android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/text_tag"
+        android:id="@+id/photoTagText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Tag: "
-        android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-        android:layout_marginTop="8dp" />
+        android:text="@string/photo_tag_label"
+        android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/text_notes"
+        android:id="@+id/photoNotesText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Notes: "
-        android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-        android:layout_marginTop="8dp" />
+        android:text="@string/photo_notes_label"
+        android:textSize="16sp" />
 </LinearLayout>
 
 

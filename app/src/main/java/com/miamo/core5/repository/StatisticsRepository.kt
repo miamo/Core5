@@ -1,353 +1,293 @@
 package com.miamo.core5.repository
 
-import com.miamo.core5.model.Achievement
-import com.miamo.core5.model.Exercise
-import com.miamo.core5.model.ExerciseDao
-import com.miamo.core5.model.WorkoutSessionDao
+import com.miamo.core5.model.*
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.*
+import javax.inject.Inject
 
-class StatisticsRepository(
-    private val exerciseDao: ExerciseDao,
-    private val workoutSessionDao: WorkoutSessionDao
+/**
+ * Repository for handling workout statistics and analytics
+ */
+class StatisticsRepository @Inject constructor(
+    private val userProfileDao: UserProfileDao,
+    private val workoutSessionDao: WorkoutSessionDao,
+    private val exerciseDao: ExerciseDao
 ) {
-    suspend fun getStatistics(): List<ExerciseStats> = withContext(Dispatchers.IO) {
-        val exercises = exerciseDao.getAll()
-        android.util.Log.d("StatisticsRepository", "Getting statistics for ${exercises.size} exercises")
-        
-        exercises.map { exercise ->
-            android.util.Log.d("StatisticsRepository", "Processing exercise: ${exercise.name} (ID: ${exercise.id})")
+    
+    // User Profile Statistics
+    suspend fun getUserProfileStatistics(profileId: Long): UserProfileStatistics? = withContext(Dispatchers.IO) {
+        try {
+            val profile = userProfileDao.getUserProfileById(profileId) ?: return@withContext null
             
-            val totalReps = if (exercise.type == "rep") {
-                val result = workoutSessionDao.getTotalRepsForExercise(exercise.id)
-                android.util.Log.d("StatisticsRepository", "  - Total reps for ${exercise.name}: $result")
-                result ?: 0
-            } else null
-            
-            val totalTime = if (exercise.type == "timed") {
-                val result = workoutSessionDao.getTotalDurationForExercise(exercise.id)
-                android.util.Log.d("StatisticsRepository", "  - Total time for ${exercise.name}: $result")
-                result ?: 0
-            } else null
-            
-            val maxReps = if (exercise.type == "rep") {
-                val result = workoutSessionDao.getMaxRepsForExercise(exercise.id)
-                android.util.Log.d("StatisticsRepository", "  - Max reps for ${exercise.name}: $result")
-                result ?: 0
-            } else null
-            
-            val maxTime = if (exercise.type == "timed") {
-                val result = workoutSessionDao.getMaxDurationForExercise(exercise.id)
-                android.util.Log.d("StatisticsRepository", "  - Max time for ${exercise.name}: $result")
-                result ?: 0
-            } else null
-            
-            ExerciseStats(
-                exercise = exercise,
-                totalReps = totalReps,
-                totalTime = totalTime,
-                maxReps = maxReps,
-                maxTime = maxTime
+            UserProfileStatistics(
+                name = profile.name,
+                currentStreak = profile.currentStreak,
+                longestStreak = profile.longestStreak,
+                totalWorkouts = profile.totalWorkouts,
+                totalWorkoutTime = profile.totalWorkoutTime,
+                workoutLevel = profile.workoutLevel.displayName,
+
+                createdAt = profile.createdAt,
+                lastUpdated = profile.lastUpdated
             )
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get user profile statistics: ${e.message}", e)
+            null
         }
     }
-
-    suspend fun getWorkoutStreak(): Int = withContext(Dispatchers.IO) {
-        val days = workoutSessionDao.getWorkoutDays().map { it } // List of date strings
-        if (days.isEmpty()) return@withContext 0
-        var streak = 1
-        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        val calendar = java.util.Calendar.getInstance()
-        
-        for (i in 1 until days.size) {
-            try {
-                val prevDate = dateFormat.parse(days[i - 1])
-                val currDate = dateFormat.parse(days[i])
-                
-                if (prevDate != null && currDate != null) {
-                    calendar.time = prevDate
-                    calendar.add(java.util.Calendar.DAY_OF_MONTH, -1)
-                    val expectedDate = calendar.time
-                    
-                    if (dateFormat.format(expectedDate) == days[i]) {
-                        streak++
-                    } else {
-                        break
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("StatisticsRepository", "Error parsing date: ${e.message}")
-                break
+    
+    suspend fun getProfileStreakData(profileId: Long): StreakData = withContext(Dispatchers.IO) {
+        try {
+            val profile = userProfileDao.getUserProfileById(profileId)
+            
+            val currentStreak = profile?.currentStreak ?: 0
+            val longestStreak = profile?.longestStreak ?: 0
+            val totalWorkouts = profile?.totalWorkouts ?: 0
+            
+            StreakData(
+                currentStreak = currentStreak,
+                longestStreak = longestStreak,
+                totalWorkouts = totalWorkouts,
+                weeklyWorkouts = 0, // Simplified for now
+                isOnFire = currentStreak >= 7
+            )
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get streak data: ${e.message}", e)
+            StreakData()
+        }
+    }
+    
+    // Workout Session Statistics
+    suspend fun getWorkoutSessionStatistics(profileId: Long, days: Int = 30): WorkoutSessionStatistics = withContext(Dispatchers.IO) {
+        try {
+            Log.d("StatisticsRepository", "Getting workout session statistics for profile ID: $profileId")
+            
+            // Get actual workout sessions from database filtered by profileId
+            val allSessions = workoutSessionDao.getSessionsForProfile(profileId)
+            
+            Log.d("StatisticsRepository", "Found ${allSessions.size} workout sessions in database")
+            
+            // Log some session details for debugging
+            allSessions.take(5).forEach { session ->
+                Log.d("StatisticsRepository", "Session: exerciseId=${session.exerciseId}, reps=${session.reps}, duration=${session.durationSeconds}, timestamp=${session.timestamp}")
             }
-        }
-        streak
-    }
-
-    suspend fun getAchievements(): List<Achievement> = withContext(Dispatchers.IO) {
-        val stats = getStatistics()
-        val streak = getWorkoutStreak()
-        
-        // Get exercise-specific stats
-        val pushupStats = stats.find { it.exercise.name.equals("push-ups", true) }
-        val plankStats = stats.find { it.exercise.name.equals("plank", true) }
-        val pullupStats = stats.find { it.exercise.name.equals("pull-ups", true) }
-        val squatStats = stats.find { it.exercise.name.equals("squats", true) }
-        val handstandStats = stats.find { it.exercise.name.equals("handstand", true) }
-        
-        // Calculate totals and maxes
-        val totalPushups = pushupStats?.totalReps ?: 0
-        val maxPushups = pushupStats?.maxReps ?: 0
-        val totalPlanks = plankStats?.let { it.totalTime?.div(60) ?: 0 } ?: 0
-        val maxPlankTime = plankStats?.maxTime ?: 0
-        val totalPullups = pullupStats?.totalReps ?: 0
-        val maxPullups = pullupStats?.maxReps ?: 0
-        val totalSquats = squatStats?.totalReps ?: 0
-        val maxSquats = squatStats?.maxReps ?: 0
-        val totalHandstandTime = handstandStats?.totalTime ?: 0
-        val maxHandstandTime = handstandStats?.maxTime ?: 0
-        
-        // Check if user has completed all five exercises (full workout)
-        val hasCompletedAllExercises = stats.count { (it.totalReps ?: 0) > 0 || (it.totalTime ?: 0) > 0 } >= 5
-        
-        val achievements = listOf(
-            // General Achievements
-            Achievement(
-                id = "first_workout",
-                name = "First Workout",
-                description = "Log your first workout session.",
-                iconResName = "ic_achievement_first_workout",
-                isEarned = stats.any { (it.totalReps ?: 0) > 0 || (it.totalTime ?: 0) > 0 },
-                dateEarned = null
-            ),
-            Achievement(
-                id = "full_workout",
-                name = "Full Core5 Workout",
-                description = "Complete a workout including all five exercises.",
-                iconResName = "ic_achievement_full_workout",
-                isEarned = hasCompletedAllExercises,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "weekly_streak",
-                name = "Weekly Warrior",
-                description = "Maintain a weekly workout streak (7 workouts in 7 days).",
-                iconResName = "ic_achievement_weekly_streak",
-                isEarned = streak >= 7,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "streak_30",
-                name = "30-Day Streak",
-                description = "Work out 30 days in a row.",
-                iconResName = "ic_achievement_streak_30",
-                isEarned = streak >= 30,
-                dateEarned = null
-            ),
             
-            // Plank Achievements
-            Achievement(
-                id = "plank_30s",
-                name = "30-Second Plank",
-                description = "Hold a plank for 30 seconds.",
-                iconResName = "ic_achievement_plank_30s",
-                isEarned = maxPlankTime >= 30,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "plank_1min",
-                name = "1-Minute Plank",
-                description = "Hold a plank for 1 minute.",
-                iconResName = "ic_achievement_plank_1min",
-                isEarned = maxPlankTime >= 60,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "plank_3min",
-                name = "3-Minute Plank",
-                description = "Hold a plank for 3 minutes.",
-                iconResName = "ic_achievement_plank_3min",
-                isEarned = maxPlankTime >= 180,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "plank_10_sessions",
-                name = "10 Plank Sessions",
-                description = "Complete 10 plank sessions.",
-                iconResName = "ic_achievement_plank_10",
-                isEarned = totalPlanks >= 10,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "plank_50_sessions",
-                name = "50 Plank Sessions",
-                description = "Complete 50 plank sessions.",
-                iconResName = "ic_achievement_plank_10",
-                isEarned = totalPlanks >= 50,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "plank_100_sessions",
-                name = "100 Plank Sessions",
-                description = "Complete 100 plank sessions.",
-                iconResName = "ic_achievement_plank_10",
-                isEarned = totalPlanks >= 100,
-                dateEarned = null
-            ),
+            // Calculate real statistics from actual sessions
+            val totalSessions = allSessions.size
+            val totalDuration = allSessions.sumOf { session -> session.durationSeconds?.toLong() ?: 0L }
+            val averageDuration = if (totalSessions > 0) totalDuration / totalSessions else 0L
             
-            // Pushup Achievements
-            Achievement(
-                id = "pushup_first",
-                name = "First Pushup",
-                description = "Perform your first pushup.",
-                iconResName = "ic_achievement_pushup_first",
-                isEarned = totalPushups >= 1,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pushup_10_in_one",
-                name = "10 Pushups in One Session",
-                description = "Do 10 pushups in a single workout.",
-                iconResName = "ic_achievement_pushup_10",
-                isEarned = maxPushups >= 10,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pushup_25_in_one",
-                name = "25 Pushups in One Session",
-                description = "Do 25 pushups in a single workout.",
-                iconResName = "ic_achievement_pushup_10",
-                isEarned = maxPushups >= 25,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pushup_50_in_one",
-                name = "50 Pushups in One Session",
-                description = "Do 50 pushups in a single workout.",
-                iconResName = "ic_achievement_pushups_50_in_one",
-                isEarned = maxPushups >= 50,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pushup_100_in_one",
-                name = "100 Pushups in One Session",
-                description = "Do 100 pushups in a single workout.",
-                iconResName = "ic_achievement_pushups_100",
-                isEarned = maxPushups >= 100,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pushup_100_total",
-                name = "100 Pushups Total",
-                description = "Complete 100 pushups in total.",
-                iconResName = "ic_achievement_pushups_100",
-                isEarned = totalPushups >= 100,
-                dateEarned = null
-            ),
+            // Calculate sessions per day based on actual data
+            val sessionsPerDay = if (days > 0) totalSessions.toFloat() / days else 0f
             
-            // Pullup Achievements
-            Achievement(
-                id = "pullup_first",
-                name = "First Pullup",
-                description = "Complete your first pullup.",
-                iconResName = "ic_achievement_pullup_first",
-                isEarned = totalPullups >= 1,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pullup_5_in_row",
-                name = "5 Pullups in a Row",
-                description = "Reach milestone of 5 pullups in a row.",
-                iconResName = "ic_achievement_pullup_5",
-                isEarned = maxPullups >= 5,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pullup_10_in_row",
-                name = "10 Pullups in a Row",
-                description = "Reach milestone of 10 pullups in a row.",
-                iconResName = "ic_achievement_pullup_5",
-                isEarned = maxPullups >= 10,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "pullup_20_in_row",
-                name = "20 Pullups in a Row",
-                description = "Reach milestone of 20 pullups in a row.",
-                iconResName = "ic_achievement_pullup_5",
-                isEarned = maxPullups >= 20,
-                dateEarned = null
-            ),
+            // Find most active day (simplified for now)
+            val mostActiveDay = "Monday" // TODO: Implement actual calculation
             
-            // Squat Achievements
-            Achievement(
-                id = "squat_20_in_one",
-                name = "20 Squats in One Session",
-                description = "Perform 20 squats in one session.",
-                iconResName = "ic_achievement_squat_20",
-                isEarned = maxSquats >= 20,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "squat_50_in_one",
-                name = "50 Squats in One Session",
-                description = "Perform 50 squats in one session.",
-                iconResName = "ic_achievement_squat_50",
-                isEarned = maxSquats >= 50,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "squat_100_in_one",
-                name = "100 Squats in One Session",
-                description = "Perform 100 squats in one session.",
-                iconResName = "ic_achievement_squat_50",
-                isEarned = maxSquats >= 100,
-                dateEarned = null
-            ),
+            Log.d("StatisticsRepository", "Real workout stats: sessions=$totalSessions, duration=$totalDuration, avg=$averageDuration, perDay=$sessionsPerDay")
             
-            // Handstand Achievements
-            Achievement(
-                id = "handstand_10s",
-                name = "10-Second Handstand",
-                description = "Hold a handstand for 10 seconds.",
-                iconResName = "ic_achievement_handstand_10s",
-                isEarned = maxHandstandTime >= 10,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "handstand_30s",
-                name = "30-Second Handstand",
-                description = "Hold a handstand for 30 seconds.",
-                iconResName = "ic_achievement_handstand_30s",
-                isEarned = maxHandstandTime >= 30,
-                dateEarned = null
-            ),
-            Achievement(
-                id = "handstand_60s",
-                name = "60-Second Handstand",
-                description = "Hold a handstand for 60 seconds.",
-                iconResName = "ic_achievement_handstand_30s",
-                isEarned = maxHandstandTime >= 60,
-                dateEarned = null
-            ),
-            
-            // Personal Record Achievement
-            Achievement(
-                id = "personal_record",
-                name = "Personal Record",
-                description = "Set a new personal record in any exercise.",
-                iconResName = "ic_achievement_personal_record",
-                isEarned = stats.any { it.maxReps ?: 0 > 0 || it.maxTime ?: 0 > 0 },
-                dateEarned = null
+            WorkoutSessionStatistics(
+                totalSessions = totalSessions,
+                totalDuration = totalDuration,
+                averageDuration = averageDuration,
+                mostActiveDay = mostActiveDay,
+                sessionsPerDay = sessionsPerDay
             )
-        )
-        achievements
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get workout session statistics: ${e.message}", e)
+            WorkoutSessionStatistics()
+        }
     }
-}
+    
+    // Exercise Statistics
+    suspend fun getExerciseStatistics(profileId: Long): ExerciseStatistics = withContext(Dispatchers.IO) {
+        try {
+            Log.d("StatisticsRepository", "Getting exercise statistics for profile ID: $profileId")
+            
+            // Debug: Check all sessions in database regardless of profile
+            val allSessionsInDatabase = workoutSessionDao.getAll()
+            Log.d("StatisticsRepository", "Total sessions in database: ${allSessionsInDatabase.size}")
+            allSessionsInDatabase.take(5).forEach { session ->
+                Log.d("StatisticsRepository", "Debug - All sessions: profileId=${session.profileId}, exerciseId=${session.exerciseId}, reps=${session.reps}, duration=${session.durationSeconds}")
+            }
+            
+            // Get actual workout sessions to calculate real exercise statistics (filtered by profileId)
+            val allSessions = workoutSessionDao.getSessionsForProfile(profileId)
+            val exercises = exerciseDao.getAll() // Exercises are global, no need to filter by profileId
+            
+            Log.d("StatisticsRepository", "Found ${allSessions.size} workout sessions and ${exercises.size} exercises")
+            
+            // Log all sessions for debugging
+            allSessions.forEach { session ->
+                Log.d("StatisticsRepository", "Session: profileId=${session.profileId}, exerciseId=${session.exerciseId}, reps=${session.reps}, duration=${session.durationSeconds}, timestamp=${session.timestamp}")
+            }
+            
+            // Log some exercise details for debugging
+            exercises.forEach { exercise: Exercise ->
+                val sessionsForExercise = allSessions.count { it.exerciseId == exercise.id }
+                Log.d("StatisticsRepository", "Exercise ${exercise.name}: $sessionsForExercise sessions")
+            }
+            
+            // Calculate real statistics from actual sessions
+            val totalExercises = exercises.size
+            val totalSets = allSessions.size
+            val totalReps = allSessions.sumOf { it.reps?.toLong() ?: 0L }.toInt()
+            
+            // Find most and least used exercises
+            val exerciseUsage = exercises.associateWith { exercise: Exercise ->
+                allSessions.count { it.exerciseId == exercise.id }
+            }
+            
+            val mostUsedExercise = exerciseUsage.maxByOrNull { (_, value) -> value }?.key?.name ?: "None"
+            val leastUsedExercise = exerciseUsage.minByOrNull { (_, value) -> value }?.key?.name ?: "None"
+            
+            val averageSetsPerSession = if (totalSets > 0) totalSets.toFloat() / totalSets else 0f
+            
+            Log.d("StatisticsRepository", "Real exercise stats: exercises=$totalExercises, sets=$totalSets, reps=$totalReps, mostUsed=$mostUsedExercise, leastUsed=$leastUsedExercise")
+            
+            ExerciseStatistics(
+                totalExercises = totalExercises,
+                totalSets = totalSets,
+                totalReps = totalReps,
+                mostUsedExercise = mostUsedExercise,
+                leastUsedExercise = leastUsedExercise,
+                averageSetsPerSession = averageSetsPerSession
+            )
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get exercise statistics: ${e.message}", e)
+            ExerciseStatistics()
+        }
+    }
+    
+    // Individual Exercise Statistics
+    suspend fun getIndividualExerciseStatistics(profileId: Long): List<IndividualExerciseStats> = withContext(Dispatchers.IO) {
+        try {
+            Log.d("StatisticsRepository", "Getting individual exercise statistics for profile ID: $profileId")
+            
+            val allSessions = workoutSessionDao.getSessionsForProfile(profileId)
+            val exercises = exerciseDao.getAll()
+            
+            Log.d("StatisticsRepository", "Found ${allSessions.size} workout sessions for profile $profileId and ${exercises.size} exercises")
+            
+            // Log some session details for debugging
+            allSessions.take(3).forEach { session ->
+                Log.d("StatisticsRepository", "Session for profile $profileId: exerciseId=${session.exerciseId}, reps=${session.reps}, duration=${session.durationSeconds}")
+            }
+            
+            val exerciseStats = exercises.map { exercise ->
+                val sessionsForExercise = allSessions.filter { it.exerciseId == exercise.id }
+                val totalSessions = sessionsForExercise.size
+                val totalReps = sessionsForExercise.sumOf { it.reps?.toLong() ?: 0L }.toInt()
+                val totalDuration = sessionsForExercise.sumOf { it.durationSeconds?.toLong() ?: 0L }
+                val averageReps = if (totalSessions > 0) totalReps.toFloat() / totalSessions else 0f
+                val averageDuration = if (totalSessions > 0) totalDuration.toFloat() / totalSessions else 0f
+                
+                // Get last workout date
+                val lastWorkoutDate = if (sessionsForExercise.isNotEmpty()) {
+                    sessionsForExercise.maxOfOrNull { it.timestamp } ?: 0L
+                } else 0L
+                
+                IndividualExerciseStats(
+                    exerciseId = exercise.id,
+                    exerciseName = exercise.name,
+                    exerciseType = exercise.type,
+                    totalSessions = totalSessions,
+                    totalReps = totalReps,
+                    totalDuration = totalDuration,
+                    averageReps = averageReps,
+                    averageDuration = averageDuration,
+                    lastWorkoutDate = lastWorkoutDate,
+                    isActive = totalSessions > 0
+                )
+            }.sortedByDescending { it.totalSessions } // Sort by most used first
+            
+            Log.d("StatisticsRepository", "Generated ${exerciseStats.size} individual exercise statistics")
+            exerciseStats
+            
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get individual exercise statistics: ${e.message}", e)
+            emptyList()
+        }
+    }
+    
+    // Progress Tracking
+    suspend fun getProgressData(profileId: Long, metric: String, days: Int = 30): ProgressData = withContext(Dispatchers.IO) {
+        try {
+            val profile = userProfileDao.getUserProfileById(profileId)
+            
+            // Use days parameter to calculate data points
+            val dataPoints = if (days > 0) days else 30
+            
+            ProgressData(
+                metric = metric,
+                currentValue = profile?.totalWorkouts ?: 0,
+                averageValue = (profile?.totalWorkouts ?: 0).toDouble(),
+                trend = "Stable",
+                dataPoints = dataPoints
+            )
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get progress data: ${e.message}", e)
+            ProgressData(metric = metric)
+        }
+    }
+    
+    // Data Classes
+    data class UserProfileStatistics(
+        val name: String = "",
+        val currentStreak: Int = 0,
+        val longestStreak: Int = 0,
+        val totalWorkouts: Int = 0,
+        val totalWorkoutTime: Long = 0L,
+        val workoutLevel: String = "",
 
-data class ExerciseStats(
-    val exercise: Exercise,
-    val totalReps: Int? = null,
-    val totalTime: Int? = null,
-    val maxReps: Int? = null,
-    val maxTime: Int? = null
-)
+        val createdAt: Long = 0L,
+        val lastUpdated: Long = 0L
+    )
+    
+    data class StreakData(
+        val currentStreak: Int = 0,
+        val longestStreak: Int = 0,
+        val totalWorkouts: Int = 0,
+        val weeklyWorkouts: Int = 0,
+        val isOnFire: Boolean = false
+    )
+    
+    data class WorkoutSessionStatistics(
+        val totalSessions: Int = 0,
+        val totalDuration: Long = 0L,
+        val averageDuration: Long = 0L,
+        val mostActiveDay: String = "",
+        val sessionsPerDay: Float = 0f
+    )
+    
+    data class ExerciseStatistics(
+        val totalExercises: Int = 0,
+        val totalSets: Int = 0,
+        val totalReps: Int = 0,
+        val mostUsedExercise: String = "",
+        val leastUsedExercise: String = "",
+        val averageSetsPerSession: Float = 0f
+    )
+    
+    data class ProgressData(
+        val metric: String = "",
+        val currentValue: Int = 0,
+        val averageValue: Double = 0.0,
+        val trend: String = "",
+        val dataPoints: Int = 0
+    )
+    
+    data class IndividualExerciseStats(
+        val exerciseId: Int,
+        val exerciseName: String,
+        val exerciseType: String,
+        val totalSessions: Int,
+        val totalReps: Int,
+        val totalDuration: Long,
+        val averageReps: Float,
+        val averageDuration: Float,
+        val lastWorkoutDate: Long,
+        val isActive: Boolean
+    )
+}

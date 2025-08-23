@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="?attr/colorPrimary"
+    android:color="@color/workout_primary"
     android:alpha="0.4">
     <item android:id="@android:id/background">
         <shape android:shape="oval">
             <stroke
-                android:width="4dp"
-                android:color="?attr/colorPrimary"
+                android:width="6dp"
+                android:color="@color/workout_primary"
                 android:alpha="0.8" />
-            <solid android:color="?attr/colorPrimary" 
+            <solid android:color="@color/workout_primary" 
                    android:alpha="0.15" />
+            <size android:width="180dp" android:height="180dp" />
         </shape>
     </item>
     <item android:id="@android:id/mask">
         <shape android:shape="oval">
-            <solid android:color="?attr/colorPrimary" />
+            <solid android:color="@color/workout_primary" />
+            <size android:width="180dp" android:height="180dp" />
         </shape>
     </item>
 </ripple>

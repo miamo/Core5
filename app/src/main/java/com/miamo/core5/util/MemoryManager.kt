@@ -26,7 +26,7 @@ object MemoryManager {
         val totalMemory = memoryInfo.totalMem / (1024 * 1024) // MB
         val usedMemory = totalMemory - availableMemory
         
-        return "Memory: ${usedMemory}MB used, ${availableMemory}MB available, ${totalMemory}MB total"
+        return "Memory: $usedMemory MB used, $availableMemory MB available, $totalMemory MB total"
     }
     
     /**
@@ -127,6 +127,11 @@ object MemoryManager {
         Log.d(TAG, "Low memory: ${isLowMemory(context)}")
     }
 }
+
+
+
+
+
 
 
 

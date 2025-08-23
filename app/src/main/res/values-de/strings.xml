@@ -1,0 +1,350 @@
+<resources>
+    <string name="app_name">Core5</string>
+    
+    <!-- Workout Fragment -->
+    <string name="tap_circle_count_push_ups">Tippe auf den Kreis, um Liegestütze zu zählen</string>
+    <string name="tap_circle_count_squats">Tippe auf den Kreis, um Kniebeugen zu zählen</string>
+    <string name="tap_circle_count_pull_ups">Tippe auf den Kreis, um Klimmzüge zu zählen</string>
+    <string name="use_buttons_count">Verwende + und - Buttons, um %1$s zu zählen</string>
+    <string name="timer_format">00:00</string>
+    <string name="get_ready">Mach dich bereit!</string>
+    <string name="get_ready_for_exercise">Mach dich bereit für %1$s!</string>
+    <string name="exercise">Übung</string>
+    <string name="regeneration_time">Regenerationszeit!</string>
+    <string name="rest_prepare_next_round">Ruhe dich aus und bereite dich auf die nächste Runde vor</string>
+    <string name="end_workout">Workout beenden</string>
+    <string name="start_full_workout">Volles Workout starten</string>
+    <string name="round_exercise_progress">Runde %1$d - Übung %2$d von %3$d</string>
+    <string name="round_progress_format">Runde %1$d von %2$d</string>
+    <string name="workout_logged">Workout protokolliert!</string>
+    <string name="workout_completed">🎉 Workout abgeschlossen! Glückwunsch! 🎉</string>
+    
+    <!-- Settings Fragment -->
+    <string name="no_profile_found">Kein Profil gefunden</string>
+    <string name="select_profile">Profil auswählen</string>
+    <string name="settings_for_profile">Einstellungen für %1$s</string>
+    <string name="profile_info_format">%1$s (%2$s)%3$s\n%4$s</string>
+    <string name="calibration_feature_coming_soon">Kalibrierungsfunktion kommt bald</string>
+    <string name="please_create_profile_first">Bitte erstelle zuerst ein Profil</string>
+    <string name="no_profiles_available">Keine Profile verfügbar</string>
+    <string name="no_profile_selected_delete">Kein Profil zum Löschen ausgewählt</string>
+    <string name="profiles_available_select">%1$d Profil(e) verfügbar. Wähle eines aus, um fortzufahren.</string>
+    <string name="profile_dropdown_refreshed">Profil-Dropdown aktualisiert</string>
+    <string name="loading_profiles">Profile werden geladen...</string>
+    <string name="settings_test_success">Einstellungstest: ERFOLGREICH</string>
+    <string name="settings_test_failed">Einstellungstest: FEHLGESCHLAGEN</string>
+    <string name="settings_test_error">Einstellungstest-Fehler: %1$s</string>
+    <string name="switched_to_profile">Gewechselt zu Profil: %1$s</string>
+    <string name="no_profiles_found_create_first">Keine Profile gefunden. Bitte erstelle zuerst ein Profil.</string>
+    <string name="failed_apply_theme">Fehler beim Anwenden des Themes: %1$s</string>
+    <string name="profile_loaded">Profil \'%1$s\' geladen</string>
+    <string name="error_loading_profile">Fehler beim Laden des Profils: %1$s</string>
+    <string name="language_changed">Sprache geändert zu %1$s</string>
+    <string name="select_language">Sprache auswählen</string>
+    <string name="language_description">Wähle deine bevorzugte Sprache für die App</string>
+    <string name="english">English</string>
+    <string name="german">Deutsch</string>
+    <string name="spanish">Español</string>
+    <string name="french">Français</string>
+    <string name="italian">Italiano</string>
+    <string name="portuguese">Português</string>
+    <string name="russian">Русский</string>
+    <string name="chinese">中文</string>
+    <string name="japanese">日本語</string>
+    <string name="korean">한국어</string>
+    <string name="language_change_restart">Sprache geändert! Bitte starte die App neu, damit alle Änderungen wirksam werden.</string>
+    <string name="language_change_error">Fehler beim Anwenden der Sprachänderung: %1$s</string>
+    <string name="language_change_restart_info">Sprachänderungen erfordern einen Neustart der App</string>
+    <string name="restart_app">App neu starten</string>
+    <string name="restart_app_title">App neu starten</string>
+    <string name="restart_app_message">Bist du sicher, dass du die App neu starten möchtest? Dies wird alle Sprachänderungen anwenden.</string>
+    <string name="restart">Neustart</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="save">Speichern</string>
+    <string name="round_format">Runde %1$d von %2$d</string>
+    <string name="round">Runde</string>
+    <string name="of">von</string>
+    <string name="workout_level">Workout-Level</string>
+    <string name="select_workout_level">Workout-Level auswählen</string>
+    
+    <!-- Accessibility Content Descriptions -->
+    <string name="workout_screen_content_description">Workout-Bildschirm mit Übungsauswahl und Timer</string>
+    <string name="exercise_dropdown_content_description">Übungsauswahl-Dropdown-Menü</string>
+    <string name="timer_counter_content_description">Timer oder Zähler-Anzeige, tippen zum Starten oder Pausieren</string>
+    <string name="decrement_button_content_description">Zählerwert verringern</string>
+    <string name="increment_button_content_description">Zählerwert erhöhen</string>
+    
+    <!-- Settings Section Headers -->
+    <string name="system_settings">Systemeinstellungen</string>
+    <string name="profile_management">Profilverwaltung</string>
+    
+    <string name="profile_selected">Profil \'%1$s\' ausgewählt</string>
+    <string name="profile_deleted">Profil \'%1$s\' gelöscht</string>
+    <string name="error_deleting_profile">Fehler beim Löschen des Profils: %1$s</string>
+    
+    <!-- Settings Fragment - Additional -->
+    <string name="create_profile">Profil erstellen</string>
+    <string name="refresh">Aktualisieren</string>
+    <string name="debug_tools">Debug-Tools</string>
+    <string name="calibrate_sensors">Sensoren kalibrieren</string>
+    <string name="edit_profile">Profil bearbeiten</string>
+    <string name="delete_profile">Profil löschen</string>
+    <string name="workout_preferences">Workout-Einstellungen</string>
+    <string name="pocket_counting">Taschen-Zählung</string>
+    <string name="pocket_counting_description">Automatisch Wiederholungen mit den Sensoren des Telefons zählen</string>
+    <string name="voice_commands">Sprachbefehle</string>
+    <string name="voice_commands_description">Workouts mit Sprachbefehlen steuern</string>
+    <string name="progress_photos">Fortschrittsfotos</string>
+    <string name="progress_photos_description">Fotos machen und Fortschritt speichern</string>
+    <string name="achievements">Erfolge</string>
+    <string name="achievements_description">Workout-Erfolge verfolgen und anzeigen</string>
+    <string name="app_settings">App-Einstellungen</string>
+    <string name="dark_theme">Dunkles Design</string>
+    <string name="dark_theme_description">Dunkles Design für bessere Sichtbarkeit bei wenig Licht</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="notifications_description">Workout-Erinnerungen und Erfolge erhalten</string>
+    <string name="haptic_feedback">Haptisches Feedback</string>
+    <string name="haptic_feedback_description">Vibrieren bei Workout-Ereignissen und Erfolgen</string>
+    <string name="data_management">Datenverwaltung</string>
+    <string name="export_data">Daten exportieren</string>
+    <string name="export_data_description">Workout-Daten im CSV-Format exportieren</string>
+    <string name="clear_data">Daten löschen</string>
+    <string name="clear_data_description">Alle Workout-Daten löschen und App zurücksetzen</string>
+    <string name="reset_database">Datenbank zurücksetzen</string>
+    <string name="reset_database_title">Datenbank zurücksetzen</string>
+    <string name="reset_database_message">Dies wird alle Daten löschen und die App neu initialisieren. Fortfahren?</string>
+    <string name="yes">Ja</string>
+    <string name="no">Nein</string>
+    <string name="database_reset_success">Datenbank zurückgesetzt. App wird neu gestartet.</string>
+    <string name="database_reset_error">Fehler beim Zurücksetzen der Datenbank: %1$s</string>
+    
+    <!-- Calibration Fragment -->
+    <string name="sensitivity_format">Empfindlichkeit: %1$.2f</string>
+    <string name="threshold_format">Schwellenwert: %1$.2f</string>
+    <string name="calibrated_exercise">Kalibriert: %1$s\n</string>
+    <string name="update_calibration">Kalibrierung aktualisieren</string>
+    <string name="not_calibrated_exercise">Nicht kalibriert: %1$s\n</string>
+    <string name="calibrate">Kalibrieren</string>
+    
+
+    
+    <!-- Exercise Library Fragments -->
+    <string name="exercise_library_no_viewmodel">Übungsbibliothek - Kein ViewModel</string>
+    <string name="exercise_library_simple">Übungsbibliothek - Einfache Version</string>
+    
+    <!-- Photo Detail Dialog -->
+    <string name="date_format">Datum: %1$s</string>
+    
+    <!-- Statistics Fragment -->
+    <string name="latest_backup">Letztes Backup: %1$s</string>
+    <string name="no_backup_found">Kein Backup gefunden</string>
+    <string name="error_checking_backup">Fehler beim Überprüfen des Backup-Status</string>
+    <string name="total_reps_format">Gesamte Wiederholungen: %1$d</string>
+    <string name="total_time_format">Gesamtzeit: %1$d Sek</string>
+    <string name="personal_best_reps">Persönlicher Rekord: %1$d Wiederholungen</string>
+    <string name="personal_best_time">Persönlicher Rekord: %1$d Sek</string>
+    <string name="backup_created_success">Backup erfolgreich erstellt!</string>
+    <string name="backup_failed_format">Backup-Erstellung fehlgeschlagen: %1$s</string>
+    <string name="backup_error_format">Fehler beim Erstellen des Backups: %1$s</string>
+    <string name="backup_restored_success">Backup erfolgreich wiederhergestellt!</string>
+    <string name="backup_restore_failed_format">Backup-Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="no_backup_to_restore">Kein Backup zum Wiederherstellen gefunden</string>
+    <string name="backup_restore_error_format">Fehler beim Wiederherstellen des Backups: %1$s</string>
+    
+    <!-- Photos Fragment -->
+    <string name="camera_permission_required">Kamera-Berechtigung ist erforderlich, um Fotos zu machen</string>
+    <string name="storage_permission_required">Speicher-Berechtigung ist erforderlich, um Fotos auszuwählen</string>
+    <string name="failed_load_image">Fehler beim Laden des Bildes: %1$s</string>
+    <string name="camera_permission_needed">Kamera-Berechtigung wird benötigt, um Fotos zu machen</string>
+    <string name="storage_permission_needed">Speicher-Berechtigung wird benötigt, um Fotos auszuwählen</string>
+    
+    <!-- User Profile Fragment -->
+    <string name="failed_initialize_profiles">Fehler beim Initialisieren der Profile: %1$s</string>
+    
+    <!-- Bottom Navigation -->
+    <string name="nav_library">Bibliothek</string>
+    <string name="nav_workout">Workout</string>
+    <string name="nav_statistics">Statistiken</string>
+    <string name="nav_photos">Fotos</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="nav_profiles">Profile</string>
+    
+    <!-- Exercise Detail Fragment -->
+    <string name="exercise_name">Übungsname</string>
+    <string name="exercise_type">Typ</string>
+    <string name="exercise_type_rep">Wiederholung</string>
+    <string name="exercise_type_timed">Zeitgesteuert</string>
+    <string name="exercise_description">Beschreibung</string>
+    <string name="form_tips">Form-Tipps</string>
+    <string name="common_mistakes">Häufige Fehler</string>
+    <string name="start_workout">Workout starten</string>
+    <string name="back_to_library">Zurück zur Bibliothek</string>
+    <string name="exercise_pictogram">Übungs-Piktogramm</string>
+    <string name="exercise_gif">Übungs-GIF</string>
+    <string name="tip_format">• %s</string>
+    <string name="mistake_format">• %s</string>
+    
+    <!-- Calibration Fragment -->
+    <string name="exercise_calibration">Übungs-Kalibrierung</string>
+    <string name="select_exercise_to_calibrate">Wähle Übung zur Kalibrierung:</string>
+    <string name="squats">Kniebeugen</string>
+    <string name="push_ups">Liegestütze</string>
+    <string name="pull_ups">Klimmzüge</string>
+    <string name="detection_sensitivity">Erkennungs-Empfindlichkeit</string>
+    <string name="sensitivity_description">Niedriger = weniger empfindlich, Höher = empfindlicher</string>
+    <string name="confidence_threshold">Vertrauens-Schwellenwert</string>
+    <string name="threshold_description">Minimale Vertrauensstufe, um eine Wiederholung zu zählen</string>
+    <string name="select_exercise_begin_calibration">Wähle eine Übung aus, um mit der Kalibrierung zu beginnen</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="calibration_tips">Kalibrierungs-Tipps:</string>
+    <string name="calibration_tips_content">• Beginne mit Standardwerten und passe sie basierend auf deiner Form an\n• Höhere Empfindlichkeit = mehr Wiederholungen erkannt (kann falsch positive enthalten)\n• Höherer Schwellenwert = genauer, aber weniger Wiederholungen erkannt</string>
+    
+    <!-- Profile Dialogs -->
+    <string name="select_profile_apply_setting">Wähle ein Profil aus, um die Einstellung anzuwenden:</string>
+    
+    <!-- Photos Fragment -->
+    <string name="take_photo">Foto machen</string>
+    <string name="select_from_gallery">Aus Galerie auswählen</string>
+    
+    <!-- Statistics Fragment -->
+    <string name="data_backup">Daten-Backup</string>
+    <string name="create_backup">Backup erstellen</string>
+    <string name="restore_backup">Backup wiederherstellen</string>
+    <string name="backup_description">Backup deiner Workout-Daten, um sie nach App-Neuinstallation wiederherzustellen</string>
+    <string name="checking_backup_status">Backup-Status wird überprüft...</string>
+    <string name="workout_statistics">Workout-Statistiken</string>
+    <string name="total_workouts">Gesamte Workouts</string>
+    <string name="total_exercises">Gesamte Übungen</string>
+    <string name="total_time">Gesamtzeit</string>
+    <string name="recent_activity">Letzte Aktivität</string>
+    <string name="no_recent_activity">Keine letzte Aktivität</string>
+    
+    <!-- User Profile Fragment -->
+    <string name="user_profiles">Benutzerprofile</string>
+    <string name="user_profiles_description">Verwalte mehrere Benutzerprofile für verschiedene trainierende Personen</string>
+    <string name="add_new_profile">Neues Profil hinzufügen</string>
+    <string name="no_profiles_yet">Noch keine Profile</string>
+    <string name="create_first_profile">Erstelle dein erstes Profil, um zu beginnen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="delete">Löschen</string>
+    <string name="profile_info_format_detailed">Alter: %1$d • Level: %2$s • Serie: %3$d</string>
+    
+    <!-- Workout Fragment -->
+    <string name="select_exercise">Übung auswählen</string>
+    <string name="workout_controls">Workout-Steuerung</string>
+    <string name="start">Start</string>
+    <string name="resume">Fortsetzen</string>
+    <string name="workout_modes">Workout-Modi</string>
+    <string name="next_exercise">Nächste Übung</string>
+    <string name="log_workout">Workout protokollieren</string>
+    <string name="countdown_5">5</string>
+    <string name="countdown_2_min">02:00</string>
+    
+    <!-- Exercise Item -->
+    <string name="exercise_name_placeholder">Übungsname</string>
+    <string name="exercise_type_placeholder">Typ</string>
+    
+    <!-- Photo Item -->
+    <string name="photo_date_placeholder">2024-01-01</string>
+    
+    <!-- Photo Detail Dialog -->
+    <string name="photo_date_label">Datum: 2024-01-01 12:00</string>
+    <string name="photo_tag_label">Tag: </string>
+    <string name="photo_notes_label">Notizen: </string>
+    
+    <!-- Additional UI Elements -->
+    <string name="default_age">25</string>
+    <string name="default_weight">70.0</string>
+    <string name="default_height">170.0</string>
+    <string name="timer_default">00:00</string>
+    <string name="minus_sign">-</string>
+    <string name="plus_sign">+</string>
+    <string name="exercise_progress_format">Übung %1$d von %2$d</string>
+    <string name="regeneration_time_short">Regenerationszeit!</string>
+    <string name="default_count">0</string>
+    <string name="default_time">00:00</string>
+    <string name="squats_radio">Kniebeugen</string>
+    <string name="push_ups_radio">Liegestütze</string>
+    <string name="pull_ups_radio">Klimmzüge</string>
+    
+    <!-- Form Fields -->
+    <string name="field_name">Name</string>
+    <string name="field_age">Alter</string>
+    <string name="field_weight_kg">Gewicht (kg)</string>
+    <string name="field_height_cm">Größe (cm)</string>
+    
+    <!-- Content Descriptions -->
+    <string name="content_full_photo">Vollständiges Foto</string>
+    <string name="content_workout_icon">Workout-Symbol</string>
+    <string name="content_exercise_icon">Übungs-Symbol</string>
+    <string name="content_time_icon">Zeit-Symbol</string>
+    <string name="content_exercise_pictogram">Übungs-Piktogramm</string>
+    <string name="content_progress_photo">Fortschrittsfoto</string>
+    <string name="content_choose_exercise">Wähle deine Übung</string>
+    
+    <!-- Typography Fixes -->
+    <string name="photo_date_placeholder_fixed">2024–01–01</string>
+    <string name="photo_date_label_fixed">Datum: 2024–01–01 12:00</string>
+    <string name="loading_profiles_fixed">Profile werden geladen…</string>
+    <string name="checking_backup_status_fixed">Backup-Status wird überprüft…</string>
+    <string name="manage_profiles">Profile verwalten</string>
+    
+    <!-- Exercise Descriptions -->
+    <string name="exercise_handstand_description">Der Handstand ist eine fortgeschrittene Übung, die Schulterkraft und Gleichgewicht trainiert. Sie erfordert starke Rumpfmuskeln, gutes Gleichgewicht und Körperkontrolle. Bei dieser Übung stehen Sie auf Ihren Händen mit gestreckten Armen und Beinen, während Sie Ihren Körper in einer geraden Linie halten. Diese Übung sollte schrittweise erlernt werden.</string>
+    <string name="exercise_pullup_description">Klimmzüge sind eine ausgezeichnete Rücken- und Bizeps-Übung, die die Oberkörperkraft aufbaut. Sie trainieren hauptsächlich die Latissimus-Muskeln, den Trapezius und den Bizeps. Bei dieser Übung hängen Sie an einer Stange und ziehen Ihren Körper kontrolliert nach oben, bis Ihr Kinn über der Stange ist.</string>
+    <string name="exercise_pushup_description">Liegestütze sind eine klassische Oberkörper-Übung, die Brust, Schultern und Trizeps trainiert. Sie stärken den gesamten Oberkörper und verbessern die Stabilität. Bei dieser Übung stützen Sie sich auf Ihren Händen und Zehen ab und senken Ihren Körper kontrolliert, bevor Sie sich wieder nach oben drücken.</string>
+    <string name="exercise_squat_description">Kniebeugen sind eine grundlegende Unterkörper-Übung, die Quadrizeps, Gesäßmuskeln und Rumpfmuskeln trainiert. Sie verbessern Beinkraft, Stabilität und Beweglichkeit. Bei dieser Übung stehen Sie mit schulterbreit auseinander stehenden Füßen und senken Ihre Hüften kontrolliert, als würden Sie sich auf einen Stuhl setzen.</string>
+    <string name="exercise_plank_description">Das Plank ist eine isometrische Rumpf-Übung, die Stabilität und Ausdauer aufbaut. Sie trainiert die tiefen Bauchmuskeln, den unteren Rücken und die Schultern. Bei dieser Übung halten Sie Ihren Körper in einer geraden Linie, gestützt auf Ihren Unterarmen und Zehen, während Sie aktiv Ihre Rumpfmuskeln anspannen.</string>
+    
+    <!-- Exercise Tips -->
+    <string name="exercise_handstand_tip_1">Üben Sie zuerst gegen eine Wand</string>
+    <string name="exercise_handstand_tip_2">Halten Sie Ihren Körper gerade und angespannt</string>
+    <string name="exercise_handstand_tip_3">Zeigen Sie mit Ihren Zehen</string>
+    <string name="exercise_handstand_tip_4">Konzentrieren Sie sich auf einen Punkt am Boden</string>
+    
+    <string name="exercise_pullup_tip_1">Hängen Sie mit vollständig gestreckten Armen</string>
+    <string name="exercise_pullup_tip_2">Ziehen Sie Ihr Kinn über die Stange</string>
+    <string name="exercise_pullup_tip_3">Senken Sie sich kontrolliert ab</string>
+    <string name="exercise_pullup_tip_4">Spannen Sie Ihren Rumpf während der gesamten Übung an</string>
+    
+    <string name="exercise_pushup_tip_1">Halten Sie Ihren Körper in einer geraden Linie von Kopf bis Fersen</string>
+    <string name="exercise_pushup_tip_2">Senken Sie Ihre Brust zum Boden</string>
+    <string name="exercise_pushup_tip_3">Drücken Sie sich zurück zur Ausgangsposition</string>
+    <string name="exercise_pushup_tip_4">Atmen Sie gleichmäßig während der gesamten Bewegung</string>
+    
+    <string name="exercise_squat_tip_1">Stehen Sie mit schulterbreit auseinander stehenden Füßen</string>
+    <string name="exercise_squat_tip_2">Senken Sie Ihre Hüften nach hinten und unten</string>
+    <string name="exercise_squat_tip_3">Halten Sie Ihre Brust hoch und spannen Sie Ihren Rumpf an</string>
+    <string name="exercise_squat_tip_4">Drücken Sie sich durch Ihre Fersen zum Stehen</string>
+    
+    <string name="exercise_plank_tip_1">Halten Sie Ihren Körper in einer geraden Linie</string>
+    <string name="exercise_plank_tip_2">Spannen Sie Ihre Rumpfmuskeln an</string>
+    <string name="exercise_plank_tip_3">Halten Sie Ihren Nacken neutral</string>
+    <string name="exercise_plank_tip_4">Atmen Sie gleichmäßig</string>
+    
+    <!-- Exercise Mistakes -->
+    <string name="exercise_handstand_mistake_1">Gebogene Arme oder Beine</string>
+    <string name="exercise_handstand_mistake_2">Hohlkreuz</string>
+    <string name="exercise_handstand_mistake_3">Rumpfmuskeln nicht angespannt</string>
+    <string name="exercise_handstand_mistake_4">Progression überstürzen</string>
+    
+    <string name="exercise_pullup_mistake_1">Schwung zum Hochziehen verwenden</string>
+    <string name="exercise_pullup_mistake_2">Nicht durch den vollen Bewegungsbereich gehen</string>
+    <string name="exercise_pullup_mistake_3">Negativen Teil überstürzen</string>
+    <string name="exercise_pullup_mistake_4">Rückenmuskeln nicht anspannen</string>
+    
+    <string name="exercise_pushup_mistake_1">Durchhängende Hüften oder angehobene Gesäßmuskeln</string>
+    <string name="exercise_pushup_mistake_2">Nicht tief genug gehen</string>
+    <string name="exercise_pushup_mistake_3">Bewegung überstürzen</string>
+    <string name="exercise_pushup_mistake_4">Ellbogen zu weit spreizen</string>
+    
+    <string name="exercise_squat_mistake_1">Knie knicken nach innen ein</string>
+    <string name="exercise_squat_mistake_2">Nicht tief genug gehen</string>
+    <string name="exercise_squat_mistake_3">Rücken runden</string>
+    <string name="exercise_squat_mistake_4">Fersen vom Boden abheben</string>
+    
+    <string name="exercise_plank_mistake_1">Durchhängende Hüften</string>
+    <string name="exercise_plank_mistake_2">Gesäßmuskeln anheben</string>
+    <string name="exercise_plank_mistake_3">Den Atem anhalten</string>
+    <string name="exercise_plank_mistake_4">Nach oben oder unten schauen</string>
+</resources>

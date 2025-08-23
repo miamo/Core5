@@ -18,7 +18,7 @@
         <item name="android:windowLightStatusBar">true</item>
         
         <!-- Bottom Navigation specific attributes -->
-        <item name="bottomNavigationStyle">@style/Widget.MaterialComponents.BottomNavigationView</item>
+        <item name="bottomNavigationStyle">@style/Widget.Core5.BottomNavigationView</item>
         <item name="colorSurfaceVariant">@color/black</item>
     </style>
 </resources>

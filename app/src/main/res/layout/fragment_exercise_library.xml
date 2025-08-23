@@ -6,4 +6,4 @@
     android:padding="8dp"
     android:clipToPadding="false"
     android:layout_marginTop="64dp"
-    android:background="@android:color/black" />
+    android:background="@color/white" />

@@ -21,17 +21,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/white"
-        android:minHeight="64dp"
-        android:visibility="visible"
         app:menu="@menu/bottom_nav_menu"
-        app:itemIconTint="@color/bottom_nav_item_color"
-        app:itemTextColor="@color/bottom_nav_item_color"
-        app:elevation="12dp"
-        app:labelVisibilityMode="labeled"
-        android:theme="@style/Widget.Core5.BottomNavigationView"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
-        app:cardCornerRadius="24dp" />
+        app:labelVisibilityMode="labeled" />
 
 </LinearLayout>

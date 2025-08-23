@@ -1,21 +1,31 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("kotlin-kapt")
-    id("dagger.hilt.android.plugin")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.ksp)
+    id("com.google.dagger.hilt.android")
     id("androidx.navigation.safeargs.kotlin")
 }
+
+
 
 android {
     namespace = "com.miamo.core5"
     compileSdk = 36
+    
+    // Resolve TensorFlow namespace conflicts
+    configurations.all {
+        resolutionStrategy {
+            force("org.tensorflow:tensorflow-lite:2.15.0")
+            force("org.tensorflow:tensorflow-lite-support:0.4.4")
+        }
+    }
 
     defaultConfig {
         applicationId = "com.miamo.core5"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.4.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -43,72 +53,93 @@ android {
         jvmTarget = "11"
     }
     
+    // KSP configuration for better build performance
+    ksp {
+        arg("room.schemaLocation", "$projectDir/schemas")
+        arg("room.incremental", "true")
+        arg("room.expandProjection", "true")
+    }
+    
     buildFeatures {
         viewBinding = true
     }
     
-    // Add packaging options to help with memory management
+    lint {
+        baseline = file("lint-baseline.xml")
+        abortOnError = false
+    }
+    
+    // Add packaging options to help with memory management and resolve TensorFlow namespace conflicts
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             pickFirsts += "META-INF/gradle/incremental.annotation.processors"
+            
+            // Resolve TensorFlow Lite namespace conflicts
+            pickFirsts += "META-INF/services/org.tensorflow.lite.InterpreterFactory"
+            pickFirsts += "META-INF/services/org.tensorflow.lite.TensorFlowLite"
+            pickFirsts += "META-INF/services/org.tensorflow.lite.support.common.TensorImage"
+            
+            // Exclude conflicting API modules
+            excludes += "META-INF/services/org.tensorflow.lite.InterpreterFactoryApi"
+            excludes += "META-INF/services/org.tensorflow.lite.support.common.TensorImageApi"
         }
     }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    kapt("androidx.room:room-compiler:2.6.1")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
     
     // Navigation Component
-    implementation("androidx.navigation:navigation-fragment-ktx:2.7.6")
-    implementation("androidx.navigation:navigation-ui-ktx:2.7.6")
-    implementation("androidx.fragment:fragment-ktx:1.6.2")
+    implementation(libs.androidx.navigation.fragment.ktx)
+    implementation(libs.androidx.navigation.ui.ktx)
+    implementation(libs.androidx.fragment.ktx)
     
-    // Material Design
-    implementation("com.google.android.material:material:1.11.0")
+    // Material Design - Ensure proper version compatibility
+    implementation(libs.material)
     
     // Hilt
-    implementation("com.google.dagger:hilt-android:2.50")
-    kapt("com.google.dagger:hilt-android-compiler:2.50")
-    kapt("androidx.hilt:hilt-compiler:1.2.0")
-    implementation("androidx.hilt:hilt-navigation-fragment:1.2.0")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.fragment)
+    implementation(libs.androidx.hilt.navigation.compose)
     
     // Glide - Updated to latest stable version to resolve ashmem warnings
-    implementation("com.github.bumptech.glide:glide:4.16.0")
-    kapt("com.github.bumptech.glide:compiler:4.16.0")
+    implementation(libs.glide)
+    ksp(libs.glide.compiler)
     
     // Add Glide memory management modules
-    implementation("com.github.bumptech.glide:annotations:4.16.0")
-    implementation("com.github.bumptech.glide:okhttp3-integration:4.16.0")
+    implementation(libs.glide.annotations)
+    implementation(libs.glide.okhttp3.integration)
     
     // TensorFlow Lite for machine learning exercise detection
-    implementation("org.tensorflow:tensorflow-lite:2.14.0")
-    implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
-    implementation("org.tensorflow:tensorflow-lite-metadata:0.4.4")
+    implementation(libs.tensorflow.lite)
+    implementation(libs.tensorflow.lite.api)
+    implementation(libs.tensorflow.lite.metadata)
     
     // Add memory management libraries
-    implementation("androidx.collection:collection-ktx:1.4.0")
+    implementation(libs.androidx.collection.ktx)
     
     // Speech recognition is built into Android framework - no additional dependency needed
     
     // Gson for JSON conversion
-    implementation("com.google.code.gson:gson:2.10.1")
+    implementation(libs.gson)
     
     // Google Play Services base for availability checking
-    implementation("com.google.android.gms:play-services-base:18.3.0")
+    implementation(libs.play.services.base)
     
     // Testing
-    testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }

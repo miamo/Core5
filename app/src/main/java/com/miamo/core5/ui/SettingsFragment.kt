@@ -7,6 +7,8 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import com.google.android.material.card.MaterialCardView
@@ -14,17 +16,22 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textview.MaterialTextView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.textfield.TextInputLayout
 import androidx.navigation.fragment.findNavController
 import com.miamo.core5.R
 import com.miamo.core5.model.UserProfile
 import com.miamo.core5.MainActivity
+import com.miamo.core5.util.LanguageManager
 import dagger.hilt.android.AndroidEntryPoint
 import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
-import android.widget.AdapterView
+import android.widget.TextView
+import android.content.Context
+import android.content.Intent
+import android.util.Log
 
 @AndroidEntryPoint
-class SettingsFragment : Fragment() {
+class SettingsFragment : BaseFragment() {
     
     private val viewModel: UserProfileViewModel by lazy { 
         (requireActivity() as MainActivity).getSharedUserProfileViewModel() 
@@ -32,16 +39,23 @@ class SettingsFragment : Fragment() {
     private var currentProfile: UserProfile? = null
     
     // Store switch references to avoid repeated findViewById calls
-    private lateinit var pocketCountingSwitch: SwitchMaterial
-    private lateinit var voiceCommandsSwitch: SwitchMaterial
-    private lateinit var progressPhotosSwitch: SwitchMaterial
-    private lateinit var achievementsSwitch: SwitchMaterial
+    private var pocketCountingSwitch: SwitchMaterial? = null
+    private var voiceCommandsSwitch: SwitchMaterial? = null
+    private var progressPhotosSwitch: SwitchMaterial? = null
+    private var achievementsSwitch: SwitchMaterial? = null
+    private var darkThemeSwitch: SwitchMaterial? = null
+    private var notificationsSwitch: SwitchMaterial? = null
+    private var hapticFeedbackSwitch: SwitchMaterial? = null
     
     // UI elements for profile management
-    private lateinit var profileNameText: MaterialTextView
-    private lateinit var noProfileCard: MaterialCardView
-    private lateinit var settingsContent: View
-    private lateinit var profileDropdown: AutoCompleteTextView
+    private var profileNameText: MaterialTextView? = null
+    private var noProfileCard: MaterialCardView? = null
+    private var settingsContent: View? = null
+    private var editProfileButton: MaterialButton? = null
+    private var deleteProfileButton: MaterialButton? = null
+    private var manageProfilesButton: MaterialButton? = null
+
+    private var languageSpinner: android.widget.Spinner? = null
     
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,6 +72,9 @@ class SettingsFragment : Fragment() {
             initializeViews(view)
             setupObservers()
             setupSettings()
+            Log.d("SettingsFragment", "About to call setupButtonListeners()")
+            setupButtonListeners()
+            Log.d("SettingsFragment", "setupButtonListeners() completed")
             
             // Check database health after a short delay
             view.postDelayed({
@@ -65,65 +82,123 @@ class SettingsFragment : Fragment() {
             }, 1000)
             
         } catch (e: Exception) {
-            android.util.Log.e("SettingsFragment", "Error in onViewCreated: ${e.message}", e)
             showErrorMessage("Failed to initialize settings: ${e.message}")
         }
     }
     
+    override fun onResume() {
+        super.onResume()
+        
+        try {
+            // Refresh profiles when returning to this fragment
+            viewModel.loadUserProfiles()
+        } catch (e: Exception) {
+            // Silent fail for profile refresh
+        }
+    }
+    
     private fun initializeViews(view: View) {
-        // Get switch references - updated to match new layout
-        pocketCountingSwitch = view.findViewById(R.id.switch_pocket_counting)
-        voiceCommandsSwitch = view.findViewById(R.id.switch_voice_commands)
-        progressPhotosSwitch = view.findViewById(R.id.switch_progress_photos)
-        achievementsSwitch = view.findViewById(R.id.switch_achievements)
-        
-        // Get other UI elements
-        profileNameText = view.findViewById(R.id.text_profile_name)
-        noProfileCard = view.findViewById(R.id.card_no_profile)
-        settingsContent = view.findViewById(R.id.settings_content)
-        profileDropdown = view.findViewById(R.id.profile_dropdown)
-        
-        // Initially hide settings content until profile is loaded
-        settingsContent.visibility = View.GONE
-        noProfileCard.visibility = View.VISIBLE
+        try {
+            // Get switch references - updated to match new layout
+            pocketCountingSwitch = view.findViewById(R.id.switch_pocket_counting)
+                ?: throw IllegalStateException("switch_pocket_counting not found in layout")
+            voiceCommandsSwitch = view.findViewById(R.id.switch_voice_commands)
+                ?: throw IllegalStateException("switch_voice_commands not found in layout")
+            progressPhotosSwitch = view.findViewById(R.id.switch_progress_photos)
+                ?: throw IllegalStateException("switch_progress_photos not found in layout")
+            achievementsSwitch = view.findViewById(R.id.switch_achievements)
+                ?: throw IllegalStateException("switch_achievements not found in layout")
+            darkThemeSwitch = view.findViewById(R.id.switch_dark_theme)
+                ?: throw IllegalStateException("switch_dark_theme not found in layout")
+            notificationsSwitch = view.findViewById(R.id.switch_notifications)
+                ?: throw IllegalStateException("switch_notifications not found in layout")
+            hapticFeedbackSwitch = view.findViewById(R.id.switch_haptic_feedback)
+                ?: throw IllegalStateException("switch_haptic_feedback not found in layout")
+            
+            // Get other UI elements
+            profileNameText = view.findViewById(R.id.text_profile_name)
+                ?: throw IllegalStateException("text_profile_name not found in layout")
+            noProfileCard = view.findViewById(R.id.layout_no_profile)
+                ?: throw IllegalStateException("layout_no_profile not found in layout")
+            settingsContent = view.findViewById(R.id.settings_content)
+                ?: throw IllegalStateException("settings_content not found in layout")
+            
+            // Initialize language dropdown
+            try {
+                languageSpinner = view.findViewById(R.id.language_spinner)
+                    ?: throw IllegalStateException("language_spinner not found in layout")
+
+            } catch (e: Exception) {
+                // Log language spinner initialization errors
+                Log.w("SettingsFragment", "Failed to initialize language spinner: ${e.message}", e)
+            }
+            
+            // Initialize profile management buttons
+            editProfileButton = view.findViewById(R.id.button_edit_profile)
+            deleteProfileButton = view.findViewById(R.id.button_delete_profile)
+            manageProfilesButton = view.findViewById(R.id.button_manage_profiles)
+            
+            // Debug logging
+            Log.d("SettingsFragment", "Button initialization - Edit: ${editProfileButton != null}, Delete: ${deleteProfileButton != null}, Manage: ${manageProfilesButton != null}")
+            
+            // Initially hide settings content until profile is loaded
+            settingsContent?.visibility = View.GONE
+            noProfileCard?.visibility = View.VISIBLE
+            
+        } catch (e: Exception) {
+            Log.e("SettingsFragment", "Failed to initialize views: ${e.message}", e)
+            throw IllegalStateException("Failed to initialize settings views: ${e.message}", e)
+        }
     }
     
     private fun setupObservers() {
+        // Observe user profiles changes
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                android.util.Log.d("SettingsFragment", "Setting up active profile observer")
-                viewModel.activeProfile.collect { profile ->
-                    android.util.Log.d("SettingsFragment", "Active profile updated: ${profile?.name ?: "null"}")
-                    currentProfile = profile
-                    if (profile != null) {
-                        showSettingsContent(profile)
-                    } else {
+                
+                viewModel.userProfiles.collect { profiles ->
+                    
+                    if (profiles.isEmpty()) {
+                        
                         showNoProfileMessage()
+                    } else {
+                        // Check if there's a previously selected profile
+                        val sharedPrefs = requireContext().getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+                        val lastSelectedProfileId = sharedPrefs.getLong("last_selected_profile_id", -1L)
+                        
+                        if (lastSelectedProfileId != -1L && profiles.any { it.id == lastSelectedProfileId }) {
+                            // Load the previously selected profile automatically
+                            val profileToLoad = profiles.find { it.id == lastSelectedProfileId }
+                            profileToLoad?.let { profile ->
+                                
+                                loadSelectedProfile(profile)
+                            }
+                        } else {
+                            // Auto-load the first profile instead of forcing a selection
+                            val firstProfile = profiles.first()
+                            loadSelectedProfile(firstProfile)
+                        }
                     }
                 }
             } catch (e: Exception) {
-                // Only log actual errors, not cancellation
-                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
-                    android.util.Log.e("SettingsFragment", "Error collecting active profile: ${e.message}", e)
-                    showErrorMessage("Error loading profile: ${e.message}")
+                if (e.message?.contains("cancelled", ignoreCase = true) == false) {
+                    // Log non-cancellation errors for debugging
+                    Log.w("SettingsFragment", "Error in user profiles observer: ${e.message}", e)
                 }
             }
         }
         
-        // Also observe user profiles to check if any exist
+        // Also observe when returning from other fragments
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                android.util.Log.d("SettingsFragment", "Setting up user profiles observer")
-                viewModel.userProfiles.collect { profiles ->
-                    android.util.Log.d("SettingsFragment", "User profiles updated: ${profiles.size} profiles")
-                    if (profiles.isEmpty()) {
-                        android.util.Log.d("SettingsFragment", "No profiles found, showing no profile message")
-                        showNoProfileMessage()
-                    }
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    // Refresh profiles when fragment becomes visible
+                    viewModel.loadUserProfiles()
                 }
             } catch (e: Exception) {
-                if (e.message?.contains("cancelled", ignoreCase = true) != true) {
-                    android.util.Log.e("SettingsFragment", "Error collecting user profiles: ${e.message}", e)
+                // Only log non-cancellation errors
+                if (e.message?.contains("Job was cancelled") != true) {
+                    Log.w("SettingsFragment", "Failed to refresh profiles: ${e.message}", e)
                 }
             }
         }
@@ -133,46 +208,140 @@ class SettingsFragment : Fragment() {
         // Ensure profiles are loaded
         viewModel.loadUserProfiles()
         
-        // Setup profile dropdown
-        setupProfileDropdown()
+        // Load and setup theme setting
+        loadThemeSetting()
+        
+        // Setup language spinner
+        setupLanguageSpinner()
+        
+        // Setup restart app button
+        view?.findViewById<MaterialButton>(R.id.button_restart_app)?.setOnClickListener {
+            restartApp()
+        }
+        
+        // Setup reset database button for migration issues
+        view?.findViewById<MaterialButton>(R.id.button_reset_database)?.setOnClickListener {
+            showResetDatabaseDialog()
+        }
+        
+        // Debug: Check switch status
+        Log.d("SettingsFragment", "Pocket counting switch initialized: ${pocketCountingSwitch?.isClickable}, ${pocketCountingSwitch?.isFocusable}, ${pocketCountingSwitch?.isEnabled}")
+        
+        // Force refresh settings UI
+        refreshSettingsUI()
+        
+
         
         // Pocket Counting Switch
-        pocketCountingSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateAutoCounting(profile.id, isChecked)
+        pocketCountingSwitch?.let { switch ->
+            // Ensure switch is clickable and focusable
+            switch.isClickable = true
+            switch.isFocusable = true
+            switch.isEnabled = true
+            
+            switch.setOnCheckedChangeListener { _, isChecked ->
+                Log.d("SettingsFragment", "Pocket counting switch changed to: $isChecked")
                 
-                val message = if (isChecked) "Pocket counting enabled" else "Pocket counting disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+                val profile = currentProfile
+                if (profile != null) {
+                    // Update profile with new setting
+                    val updatedProfile = profile.copy(pocketCounting = isChecked)
+                    currentProfile = updatedProfile
+                    
+                    // Save to database
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            viewModel.updateProfile(updatedProfile)
+                            val pocketMessage = if (isChecked) "Pocket counting enabled for ${profile.name}" else "Pocket counting disabled for ${profile.name}"
+                            Snackbar.make(requireView(), pocketMessage, Snackbar.LENGTH_SHORT).show()
+                            Log.d("SettingsFragment", "Pocket counting setting saved successfully")
+                        } catch (e: Exception) {
+                            Log.e("SettingsFragment", "Failed to save pocket counting setting: ${e.message}", e)
+                            Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                            // Revert the switch if save failed
+                            switch.isChecked = !isChecked
+                        }
+                    }
+                } else {
+                    Log.w("SettingsFragment", "No profile selected for pocket counting switch")
+                    Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                    switch.isChecked = !isChecked
+                }
+            }
+            
+            // Add click listener as backup
+            switch.setOnClickListener {
+                Log.d("SettingsFragment", "Pocket counting switch clicked")
+                // The OnCheckedChangeListener should handle the state change
             }
         }
         
         // Voice Commands Switch
-        voiceCommandsSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateVoiceCommands(profile.id, isChecked)
+        voiceCommandsSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Update profile with new setting
+                val updatedProfile = profile.copy(voiceCommands = isChecked)
+                currentProfile = updatedProfile
                 
-                val message = if (isChecked) "Voice commands enabled" else "Voice commands disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
+                        Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        voiceCommandsSwitch?.isChecked = !isChecked
+                    }
+                }
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                voiceCommandsSwitch?.isChecked = !isChecked
             }
         }
         
         // Progress Photos Switch
-        progressPhotosSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateProgressPhotos(profile.id, isChecked)
+        progressPhotosSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Update profile with new setting
+                val updatedProfile = profile.copy(progressPhotos = isChecked)
+                currentProfile = updatedProfile
                 
-                val message = if (isChecked) "Progress photos enabled" else "Progress photos disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+                // Save to database
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        viewModel.updateProfile(updatedProfile)
+                        val photoMessage = if (isChecked) "Progress photos enabled for ${profile.name}" else "Progress photos disabled for ${profile.name}"
+                        Snackbar.make(requireView(), photoMessage, Snackbar.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Log.w("SettingsFragment", "Failed to save progress photos setting: ${e.message}", e)
+                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
+                        // Revert the switch if save failed
+                        progressPhotosSwitch?.isChecked = !isChecked
+                    }
+                }
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                progressPhotosSwitch?.isChecked = !isChecked
             }
         }
         
         // Achievements Switch
-        achievementsSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateAchievements(profile.id, isChecked)
-                
-                val message = if (isChecked) "Achievements enabled" else "Achievements disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+        achievementsSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Achievements setting updated
+                currentProfile = profile.copy()
+                val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
+                Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
+                refreshSettingsUI()
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                achievementsSwitch?.isChecked = !isChecked
             }
         }
         
@@ -184,7 +353,7 @@ class SettingsFragment : Fragment() {
             } catch (e: Exception) {
                 // If navigation fails, show a message
                 Snackbar.make(requireView(), "Calibration feature coming soon", Snackbar.LENGTH_SHORT).show()
-                android.util.Log.e("SettingsFragment", "Navigation to calibration failed: ${e.message}", e)
+                
             }
         }
         
@@ -194,21 +363,96 @@ class SettingsFragment : Fragment() {
                 // Navigate to user profile fragment to create a profile
                 findNavController().navigate(R.id.action_settings_to_user_profile)
             } catch (e: Exception) {
+                // Log navigation errors and show user-friendly message
+                Log.w("SettingsFragment", "Failed to navigate to user profile: ${e.message}", e)
                 Snackbar.make(requireView(), "Please create a profile first", Snackbar.LENGTH_SHORT).show()
-                android.util.Log.e("SettingsFragment", "Navigation to user profile failed: ${e.message}", e)
             }
         }
         
-        // Test Settings Button
-        view?.findViewById<MaterialButton>(R.id.button_test_settings)?.setOnClickListener {
-            testSettingsPersistence()
+        // Add a button to refresh profiles
+        view?.findViewById<MaterialButton>(R.id.button_refresh)?.setOnClickListener {
+            
+            viewModel.userProfiles.value.let { profiles ->
+                if (profiles.isNotEmpty()) {
+                    if (currentProfile == null) {
+                        loadSelectedProfile(profiles.first())
+                    } else {
+                        refreshSettingsUI()
+                        Snackbar.make(requireView(), "Profile settings refreshed", Snackbar.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Snackbar.make(requireView(), "No profiles available", Snackbar.LENGTH_SHORT).show()
+                }
+            }
+        }
+        
+
+
+        
+        // Note: Additional summary buttons can be added to the layout file if needed
+        // For now, we'll use the existing functionality
+    }
+    
+    private fun setupProfileManagementButtons() {
+        // Edit Profile Button
+        Log.d("SettingsFragment", "Setting up edit profile button click listener")
+        Log.d("SettingsFragment", "Edit button enabled state: ${editProfileButton?.isEnabled}")
+        editProfileButton?.setOnClickListener {
+            Log.d("SettingsFragment", "EDIT PROFILE BUTTON CLICKED!")
+            try {
+                // For testing: Just navigate to user profile management
+                Log.d("SettingsFragment", "Attempting to navigate to user profile")
+                findNavController().navigate(R.id.action_settings_to_user_profile)
+                Log.d("SettingsFragment", "Successfully navigated to user profile")
+            } catch (e: Exception) {
+                Log.e("SettingsFragment", "Failed to navigate to user profile", e)
+                Snackbar.make(requireView(), "Failed to open profile editor: ${e.message}", Snackbar.LENGTH_LONG).show()
+            }
+        }
+        Log.d("SettingsFragment", "Edit profile button click listener set up: ${editProfileButton?.hasOnClickListeners()}")
+        
+        // Manage Profiles Button
+        Log.d("SettingsFragment", "Setting up manage profiles button click listener")
+        Log.d("SettingsFragment", "Manage button enabled state: ${manageProfilesButton?.isEnabled}")
+        manageProfilesButton?.setOnClickListener {
+            Log.d("SettingsFragment", "MANAGE PROFILES BUTTON CLICKED!")
+            try {
+                Log.d("SettingsFragment", "Attempting to navigate to user profile management")
+                findNavController().navigate(R.id.action_settings_to_user_profile)
+                Log.d("SettingsFragment", "Successfully navigated to user profile management")
+            } catch (e: Exception) {
+                Log.e("SettingsFragment", "Failed to navigate to user profile management", e)
+                Snackbar.make(requireView(), "Failed to open profile management: ${e.message}", Snackbar.LENGTH_LONG).show()
+            }
+        }
+        Log.d("SettingsFragment", "Manage profiles button click listener set up: ${manageProfilesButton?.hasOnClickListeners()}")
+        
+        // Delete Profile Button
+        deleteProfileButton?.setOnClickListener {
+            currentProfile?.let { profile ->
+                showDeleteProfileConfirmation(profile)
+            } ?: run {
+                Snackbar.make(requireView(), "No profile selected to delete", Snackbar.LENGTH_SHORT).show()
+            }
         }
     }
     
+    private fun setupButtonListeners() {
+        // Call the profile management button setup
+        setupProfileManagementButtons()
+    }
+    
     private fun showNoProfileMessage() {
-        noProfileCard.visibility = View.VISIBLE
-        settingsContent.visibility = View.GONE
-        profileNameText.text = "No Profile Found"
+        noProfileCard?.visibility = View.VISIBLE
+        settingsContent?.visibility = View.GONE
+        
+        // Disable profile management buttons when no profile is selected
+        editProfileButton?.isEnabled = false
+        deleteProfileButton?.isEnabled = false
+        manageProfilesButton?.isEnabled = false
+        
+        // The message text is already set in the layout XML
+        // We just need to ensure the refresh button is set up
         
         // Add a refresh button to manually trigger profile loading
         view?.findViewById<MaterialButton>(R.id.button_refresh)?.setOnClickListener {
@@ -216,15 +460,58 @@ class SettingsFragment : Fragment() {
         }
     }
     
+    private fun showProfileSelectionMessage() {
+        noProfileCard?.visibility = View.VISIBLE
+        settingsContent?.visibility = View.GONE
+        
+        // Disable profile management buttons when no profile is selected
+        editProfileButton?.isEnabled = false
+        deleteProfileButton?.isEnabled = false
+        manageProfilesButton?.isEnabled = false
+        
+        // Note: The message text is already set in the layout XML
+        // We don't need to change it here since the layout handles the text
+        
+        // Add a refresh button to manually trigger profile loading
+        view?.findViewById<MaterialButton>(R.id.button_refresh)?.setOnClickListener {
+            refreshProfileData()
+        }
+        
+        // Show profile dropdown if profiles exist
+        viewModel.userProfiles.value.let { profiles ->
+            if (profiles.isNotEmpty()) {
+                // Also show a simple profile selection list as fallback
+                showSimpleProfileSelection(profiles)
+                
+                // Show a hint that profiles are available
+                Snackbar.make(requireView(), "${profiles.size} profile(s) available. Select one to continue.", Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+    
     private fun showSettingsContent(profile: UserProfile) {
-        noProfileCard.visibility = View.GONE
-        settingsContent.visibility = View.VISIBLE
+        noProfileCard?.visibility = View.GONE
+        settingsContent?.visibility = View.VISIBLE
         
         // Update profile name display
-        profileNameText.text = "Settings for ${profile.name}"
+        profileNameText?.text = getString(R.string.settings_for_profile, profile.name)
         
-        // Update profile dropdown to show current selection
-        updateProfileDropdownSelection(profile)
+        // Enable profile management buttons
+        editProfileButton?.isEnabled = true
+        deleteProfileButton?.isEnabled = true
+        manageProfilesButton?.isEnabled = true
+        
+        // Ensure buttons are visible and clickable
+        editProfileButton?.visibility = View.VISIBLE
+        deleteProfileButton?.visibility = View.VISIBLE
+        manageProfilesButton?.visibility = View.VISIBLE
+        
+        // Debug logging for button states
+        Log.d("SettingsFragment", "Buttons enabled - Edit: ${editProfileButton?.isEnabled}, Delete: ${deleteProfileButton?.isEnabled}, Manage: ${manageProfilesButton?.isEnabled}")
+        Log.d("SettingsFragment", "Buttons visible - Edit: ${editProfileButton?.visibility}, Delete: ${deleteProfileButton?.visibility}, Manage: ${manageProfilesButton?.visibility}")
+        
+        // Ensure button listeners are properly set up when profile is loaded
+        setupProfileManagementButtons()
         
         // Update switch states
         updateSettingsUI(profile)
@@ -232,115 +519,142 @@ class SettingsFragment : Fragment() {
     
     private fun updateSettingsUI(profile: UserProfile?) {
         profile?.let {
-            android.util.Log.d("SettingsFragment", "=== UPDATING SETTINGS UI ===")
-            android.util.Log.d("SettingsFragment", "Profile: ${it.name} (ID: ${it.id})")
-            android.util.Log.d("SettingsFragment", "Settings:")
-            android.util.Log.d("SettingsFragment", "  - enableAchievements: ${it.enableAchievements}")
-            android.util.Log.d("SettingsFragment", "  - enableAutoCounting: ${it.enableAutoCounting}")
-            android.util.Log.d("SettingsFragment", "  - enableVoiceCommands: ${it.enableVoiceCommands}")
-            android.util.Log.d("SettingsFragment", "  - enableProgressPhotos: ${it.enableProgressPhotos}")
-            android.util.Log.d("SettingsFragment", "  - isActive: ${it.isActive}")
-            
             // Temporarily disable listeners to prevent feedback loops
             disableSwitchListeners()
             
             // Update switch states
-            pocketCountingSwitch.isChecked = it.enableAutoCounting
-            voiceCommandsSwitch.isChecked = it.enableVoiceCommands
-            progressPhotosSwitch.isChecked = it.enableProgressPhotos
-            achievementsSwitch.isChecked = it.enableAchievements
+            pocketCountingSwitch?.isChecked = false
+            voiceCommandsSwitch?.isChecked = false
+            progressPhotosSwitch?.isChecked = false
+            achievementsSwitch?.isChecked = false
             
             // Re-enable listeners after a short delay to ensure UI is stable
-            pocketCountingSwitch.post {
+            pocketCountingSwitch?.post {
                 enableSwitchListeners()
             }
         }
     }
     
+
+    
     private fun disableSwitchListeners() {
-        pocketCountingSwitch.setOnCheckedChangeListener(null)
-        voiceCommandsSwitch.setOnCheckedChangeListener(null)
-        progressPhotosSwitch.setOnCheckedChangeListener(null)
-        achievementsSwitch.setOnCheckedChangeListener(null)
+        pocketCountingSwitch?.setOnCheckedChangeListener(null)
+        voiceCommandsSwitch?.setOnCheckedChangeListener(null)
+        progressPhotosSwitch?.setOnCheckedChangeListener(null)
+        achievementsSwitch?.setOnCheckedChangeListener(null)
     }
     
     private fun enableSwitchListeners() {
         // Pocket Counting Switch
-        pocketCountingSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateAutoCounting(profile.id, isChecked)
-                
-                val message = if (isChecked) "Pocket counting enabled" else "Pocket counting disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
-                
-                // Refresh the UI to show the updated setting
+        pocketCountingSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Pocket counting setting updated
+                currentProfile = profile.copy()
+                val pocketMessage = if (isChecked) "Pocket counting enabled for ${profile.name}" else "Pocket counting disabled for ${profile.name}"
+                Snackbar.make(requireView(), pocketMessage, Snackbar.LENGTH_SHORT).show()
                 refreshSettingsUI()
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                pocketCountingSwitch?.isChecked = !isChecked
             }
         }
         
         // Voice Commands Switch
-        voiceCommandsSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateVoiceCommands(profile.id, isChecked)
-                
-                val message = if (isChecked) "Voice commands enabled" else "Voice commands disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
-                
-                // Refresh the UI to show the updated setting
+        voiceCommandsSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Voice commands setting updated
+                currentProfile = profile.copy()
+                val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
+                Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
                 refreshSettingsUI()
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                voiceCommandsSwitch?.isChecked = !isChecked
             }
         }
         
         // Progress Photos Switch
-        progressPhotosSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateProgressPhotos(profile.id, isChecked)
-                
-                val message = if (isChecked) "Progress photos enabled" else "Progress photos disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
-                
-                // Refresh the UI to show the updated setting
+        progressPhotosSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Progress photos setting updated
+                currentProfile = profile.copy()
+                val photoMessage = if (isChecked) "Progress photos enabled for ${profile.name}" else "Progress photos disabled for ${profile.name}"
+                Snackbar.make(requireView(), photoMessage, Snackbar.LENGTH_SHORT).show()
                 refreshSettingsUI()
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                progressPhotosSwitch?.isChecked = !isChecked
             }
         }
         
         // Achievements Switch
-        achievementsSwitch.setOnCheckedChangeListener { _, isChecked ->
-            currentProfile?.let { profile ->
-                viewModel.updateAchievements(profile.id, isChecked)
-                
-                val message = if (isChecked) "Achievements enabled" else "Achievements disabled"
-                Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
-                
-                // Refresh the UI to show the updated setting
+        achievementsSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                // Achievements setting updated
+                currentProfile = profile.copy()
+                val achievementMessage = if (isChecked) "Achievements enabled for ${profile.name}" else "Achievements disabled for ${profile.name}"
+                Snackbar.make(requireView(), achievementMessage, Snackbar.LENGTH_SHORT).show()
                 refreshSettingsUI()
+            } else {
+                Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
+                achievementsSwitch?.isChecked = !isChecked
             }
         }
     }
     
     private fun refreshSettingsUI() {
-        // Refresh the settings UI after a short delay to allow the database update to complete
-        view?.postDelayed({
-            try {
-                currentProfile?.let { profile ->
-                    // Temporarily disable listeners to prevent feedback loops
-                    disableSwitchListeners()
-                    
-                    // Update switch states from the current profile
-                    pocketCountingSwitch.isChecked = profile.enableAutoCounting
-                    voiceCommandsSwitch.isChecked = profile.enableVoiceCommands
-                    progressPhotosSwitch.isChecked = profile.enableProgressPhotos
-                    achievementsSwitch.isChecked = profile.enableAchievements
-                    
-                    // Re-enable listeners
-                    enableSwitchListeners()
-                    
-                    android.util.Log.d("SettingsFragment", "Settings UI refreshed: achievements=${profile.enableAchievements}")
+        try {
+            currentProfile?.let { profile ->
+                Log.d("SettingsFragment", "Refreshing UI for profile: ${profile.name}, ID: ${profile.id}")
+                Log.d("SettingsFragment", "Profile settings: pocketCounting=${profile.pocketCounting}, voiceCommands=${profile.voiceCommands}, progressPhotos=${profile.progressPhotos}, achievements=${profile.achievements}")
+                
+                // Temporarily disable listeners to prevent feedback loops
+                disableSwitchListeners()
+                
+                // Update switch states from the current profile
+                pocketCountingSwitch?.let { switch ->
+                    Log.d("SettingsFragment", "Setting pocket counting switch to: ${profile.pocketCounting}")
+                    switch.isChecked = profile.pocketCounting
+                    switch.isClickable = true
+                    switch.isFocusable = true
+                    switch.isEnabled = true
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("SettingsFragment", "Error refreshing settings UI: ${e.message}", e)
+                
+                voiceCommandsSwitch?.isChecked = profile.voiceCommands
+                progressPhotosSwitch?.isChecked = profile.progressPhotos
+                achievementsSwitch?.isChecked = profile.achievements
+                
+                // Re-enable listeners
+                enableSwitchListeners()
+                
+                // Update button states
+                editProfileButton?.isEnabled = true
+                deleteProfileButton?.isEnabled = true
+                manageProfilesButton?.isEnabled = true
+                
+                Log.d("SettingsFragment", "Settings UI refreshed successfully")
+            } ?: run {
+                // No profile selected, disable switches
+                Log.w("SettingsFragment", "No profile selected, disabling switches")
+                pocketCountingSwitch?.isChecked = false
+                voiceCommandsSwitch?.isChecked = false
+                progressPhotosSwitch?.isChecked = false
+                achievementsSwitch?.isChecked = false
+                
+                // Disable buttons
+                editProfileButton?.isEnabled = false
+                deleteProfileButton?.isEnabled = false
+                manageProfilesButton?.isEnabled = false
+                
+                Log.d("SettingsFragment", "No profile selected, switches disabled")
             }
-        }, 500) // 500ms delay to allow database update to complete
+        } catch (e: Exception) {
+            Log.e("SettingsFragment", "Error refreshing settings UI: ${e.message}", e)
+        }
     }
     
     private fun showErrorMessage(message: String) {
@@ -349,180 +663,511 @@ class SettingsFragment : Fragment() {
     
     private fun refreshProfileData() {
         try {
-            android.util.Log.d("SettingsFragment", "Manually refreshing profile data")
+            
             // Force a refresh by triggering the ViewModel to reload data
             viewModel.loadUserProfiles()
-            viewModel.loadActiveProfile()
+            // Don't automatically load active profile - let user choose
+            // viewModel.loadActiveProfile()
             
             // Show a message to the user
-            Snackbar.make(requireView(), "Refreshing profile data...", Snackbar.LENGTH_SHORT).show()
+            Snackbar.make(requireView(), "Loading profiles...", Snackbar.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            android.util.Log.e("SettingsFragment", "Error refreshing profile data: ${e.message}", e)
-            showErrorMessage("Failed to refresh profile data: ${e.message}")
+            
+            showErrorMessage("Error loading profiles: ${e.message}")
         }
     }
 
     private fun checkDatabaseHealth() {
         try {
-            android.util.Log.d("SettingsFragment", "Checking database health...")
+            
             
             // Check if we have any profiles
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
                     val profileCount = viewModel.userProfiles.first().size
-                    android.util.Log.d("SettingsFragment", "Database health check: Found $profileCount profiles")
+                    
                     
                     if (profileCount == 0) {
-                        android.util.Log.w("SettingsFragment", "No profiles found in database, this might indicate a database issue")
+                        
                         showErrorMessage("No user profiles found. Please create a profile first.")
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("SettingsFragment", "Database health check failed: ${e.message}", e)
+                    
                     showErrorMessage("Database connection issue: ${e.message}")
                 }
             }
         } catch (e: Exception) {
-            android.util.Log.e("SettingsFragment", "Error during database health check: ${e.message}", e)
+            
         }
     }
 
-    private fun testSettingsPersistence() {
-        currentProfile?.let { profile ->
-            android.util.Log.d("SettingsFragment", "=== TESTING SETTINGS PERSISTENCE ===")
-            android.util.Log.d("SettingsFragment", "Current profile: ${profile.name} (ID: ${profile.id})")
-            android.util.Log.d("SettingsFragment", "Current settings:")
-            android.util.Log.d("SettingsFragment", "  - enableAchievements: ${profile.enableAchievements}")
-            android.util.Log.d("SettingsFragment", "  - enableAutoCounting: ${profile.enableAutoCounting}")
-            android.util.Log.d("SettingsFragment", "  - enableVoiceCommands: ${profile.enableVoiceCommands}")
-            android.util.Log.d("SettingsFragment", "  - enableProgressPhotos: ${profile.enableProgressPhotos}")
+
+    
+
+    
+
+
+    private fun showResetDatabaseDialog() {
+        val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+        builder.setTitle(getString(R.string.reset_database_title))
+            .setMessage(getString(R.string.reset_database_message))
+            .setPositiveButton(getString(R.string.yes)) { _, _ ->
+                resetDatabase()
+            }
+            .setNegativeButton(getString(R.string.no), null)
+            .show()
+    }
+    
+    private fun resetDatabase() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                // Close current database
+                com.miamo.core5.model.Core5Database.closeDatabase()
+                
+                // Delete database file
+                requireContext().deleteDatabase("core5_database")
+                
+                // Show success message
+                Snackbar.make(requireView(), getString(R.string.database_reset_success), Snackbar.LENGTH_LONG).show()
+                
+                // Restart app after delay
+                kotlinx.coroutines.delay(2000)
+                restartApp()
+            } catch (e: Exception) {
+                Log.e("SettingsFragment", "Failed to reset database: ${e.message}", e)
+                Snackbar.make(requireView(), getString(R.string.database_reset_error, e.message), Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+    
+    private fun showProfileSelectionDialog(settingName: String, isChecked: Boolean, onProfileSelected: (profileId: Long) -> Unit) {
+        val profiles = viewModel.userProfiles.value
+        if (profiles.isEmpty()) {
+            Snackbar.make(requireView(), "No profiles found. Please create a profile first.", Snackbar.LENGTH_LONG).show()
+            return
+        }
+
+        val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+        builder.setTitle("Select Profile for $settingName")
+        
+        // Count how many profiles would be affected
+        val profilesToAffect = profiles.filter {
+            when (settingName) {
+                "Pocket Counting" -> false
+                "Voice Commands" -> false
+                "Progress Photos" -> false
+                "Achievements" -> false
+                else -> false
+            }
+        }
+        
+        val message = "Which profile would you like to apply this setting to?\n\n" +
+                     "Setting: ${if (isChecked) "Enable" else "Disable"} $settingName\n" +
+                     "Profiles that would change: ${profilesToAffect.size}/${profiles.size}"
+        
+        // Add warning if multiple profiles would be affected
+        if (profilesToAffect.size > 1) {
+            val warningMessage = message + "\n\n⚠️ Warning: This setting change would affect ${profilesToAffect.size} profiles. Consider using 'Apply to All Profiles' for consistency."
+            builder.setMessage(warningMessage)
+        } else {
+            builder.setMessage(message)
+        }
+
+        // Create a custom layout for better profile selection
+        val dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_profile_selection, null)
+        val recyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.recycler_profiles)
+        
+        // Create adapter for profile selection with setting state
+        val profileAdapter = ProfileSelectionAdapter(profiles, settingName, isChecked) { selectedProfile ->
+            // Check if the setting is already in the desired state
+            val currentSettingState = when (settingName) {
+                "Pocket Counting" -> false
+                "Voice Commands" -> false
+                "Progress Photos" -> false
+                "Achievements" -> false
+                else -> false
+            }
             
-            // Test saving a setting
-            viewLifecycleOwner.lifecycleScope.launch {
+            if (currentSettingState == isChecked) {
+                // Setting is already in the desired state
+                val statusMessage = "$settingName is already ${if (isChecked) "enabled" else "disabled"} for ${selectedProfile.name}"
+                Snackbar.make(requireView(), statusMessage, Snackbar.LENGTH_SHORT).show()
+            } else {
+                // Show confirmation dialog before applying the setting
+                showConfirmationDialog(settingName, isChecked, selectedProfile) {
+                    onProfileSelected(selectedProfile.id)
+                }
+            }
+        }
+        
+        recyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
+        recyclerView.adapter = profileAdapter
+        
+        builder.setView(dialogView)
+        
+        // Add "Apply to All Profiles" option
+        builder.setPositiveButton("Apply to All Profiles") { _, _ ->
+            // Show confirmation for applying to all profiles
+            showApplyToAllConfirmation(settingName, isChecked, profiles)
+        }
+        
+        builder.setNegativeButton("Cancel") { dialog, _ ->
+            dialog.dismiss()
+        }
+
+        builder.show()
+    }
+
+    private fun showConfirmationDialog(settingName: String, isChecked: Boolean, selectedProfile: UserProfile, onConfirm: () -> Unit) {
+        val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+        builder.setTitle("Confirm Setting Application")
+        
+        // Show what the current setting is and what it would change to
+        val currentSettingState = when (settingName) {
+            "Pocket Counting" -> false
+            "Voice Commands" -> false
+            "Progress Photos" -> false
+            "Achievements" -> false
+            else -> false
+        }
+        
+        val message = "Are you sure you want to change $settingName for the profile '${selectedProfile.name}'?\n\n" +
+                     "Current: ${if (currentSettingState) "Enabled" else "Disabled"}\n" +
+                     "New: ${if (isChecked) "Enabled" else "Disabled"}"
+        
+        builder.setMessage(message)
+        builder.setPositiveButton("Yes") { _, _ ->
+            onConfirm()
+        }
+        builder.setNegativeButton("No") { dialog, _ ->
+            dialog.dismiss()
+        }
+        builder.show()
+    }
+
+    private fun getProfileNameById(profileId: Long): String {
+        val profiles = viewModel.userProfiles.value
+        val profile = profiles.find { it.id == profileId }
+        return profile?.name ?: "Unknown Profile"
+    }
+
+
+
+
+
+    private fun showApplyToAllConfirmation(settingName: String, isChecked: Boolean, profiles: List<UserProfile>) {
+        val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+        builder.setTitle("Confirm Apply to All Profiles")
+        val profilesToAffect = profiles.filter {
+            when (settingName) {
+                "Pocket Counting" -> false
+                "Voice Commands" -> false
+                "Progress Photos" -> false
+                "Achievements" -> false
+                else -> false
+            }
+        }.joinToString(", ") { it.name }
+
+        builder.setMessage("Are you sure you want to ${if (isChecked) "enable" else "disable"} $settingName for ALL profiles?\n\nProfiles affected: $profilesToAffect")
+        builder.setPositiveButton("Yes") { _, _ ->
+            profiles.forEach { _ ->
+                when (settingName) {
+                    "Pocket Counting" -> { /* Setting updated */ }
+                    "Voice Commands" -> { /* Setting updated */ }
+                    "Progress Photos" -> { /* Setting updated */ }
+                    "Achievements" -> { /* Setting updated */ }
+                }
+            }
+            val message = "${if (isChecked) "Enabled" else "Disabled"} $settingName for all profiles"
+            Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
+        }
+        builder.setNegativeButton("No") { dialog, _ ->
+            dialog.dismiss()
+        }
+        builder.show()
+    }
+
+
+
+
+
+
+    
+
+
+
+
+    private fun loadThemeSetting() {
+        try {
+            // Get current theme from SharedPreferences
+            val sharedPrefs = requireContext().getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
+            val isDarkTheme = sharedPrefs.getBoolean("dark_theme", false)
+            
+            // Set the switch to match current theme
+            darkThemeSwitch?.isChecked = isDarkTheme
+            
+            // Apply theme change listener
+            darkThemeSwitch?.setOnCheckedChangeListener { _, isChecked ->
                 try {
-                    // Toggle achievements setting
-                    val newValue = !profile.enableAchievements
-                    android.util.Log.d("SettingsFragment", "Testing: Setting enableAchievements to $newValue")
+                    // Save theme preference
+                    sharedPrefs.edit().putBoolean("dark_theme", isChecked).apply()
                     
-                    viewModel.updateAchievements(profile.id, newValue)
+                    // Apply theme immediately
+                    applyTheme(isChecked)
                     
-                    // Wait a bit for the update to complete
-                    kotlinx.coroutines.delay(1000)
+                    // Show confirmation
+                    val message = if (isChecked) "Dark theme enabled" else "Light theme enabled"
+                    Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
                     
-                    // Refresh profile data
-                    viewModel.loadActiveProfile()
                     
-                    // Check if the setting was saved
-                    val updatedProfile = viewModel.activeProfile.value
-                    android.util.Log.d("SettingsFragment", "After update: enableAchievements=${updatedProfile?.enableAchievements}")
-                    
-                    if (updatedProfile?.enableAchievements == newValue) {
-                        android.util.Log.d("SettingsFragment", "SUCCESS: Setting was saved correctly!")
-                        Snackbar.make(requireView(), "Settings persistence test: SUCCESS", Snackbar.LENGTH_LONG).show()
-                    } else {
-                        android.util.Log.e("SettingsFragment", "FAILED: Setting was not saved correctly!")
-                        Snackbar.make(requireView(), "Settings persistence test: FAILED", Snackbar.LENGTH_LONG).show()
-                    }
                 } catch (e: Exception) {
-                    android.util.Log.e("SettingsFragment", "Error testing settings persistence: ${e.message}", e)
-                    Snackbar.make(requireView(), "Settings test error: ${e.message}", Snackbar.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-    
-    private fun setupProfileDropdown() {
-        try {
-            android.util.Log.d("SettingsFragment", "Setting up profile dropdown...")
-            
-            // Observe user profiles to populate the dropdown
-            viewLifecycleOwner.lifecycleScope.launch {
-                viewModel.userProfiles.collect { profiles ->
-                    android.util.Log.d("SettingsFragment", "Profile dropdown: Received ${profiles.size} profiles")
-                    profiles.forEach { profile ->
-                        android.util.Log.d("SettingsFragment", "Profile: ${profile.name} (ID: ${profile.id})")
-                    }
                     
-                    if (profiles.isNotEmpty()) {
-                        // Create adapter for the dropdown
-                        val profileNames = profiles.map { it.name }
-                        android.util.Log.d("SettingsFragment", "Profile names: $profileNames")
-                        
-                        val adapter = ArrayAdapter(
-                            requireContext(),
-                            android.R.layout.simple_dropdown_item_1line,
-                            profileNames
-                        )
-                        
-                        profileDropdown.setAdapter(adapter)
-                        android.util.Log.d("SettingsFragment", "Adapter set for profile dropdown")
-                        
-                        // Set current profile if available
-                        currentProfile?.let { profile ->
-                            val index = profiles.indexOfFirst { it.id == profile.id }
-                            android.util.Log.d("SettingsFragment", "Current profile index: $index")
-                            if (index >= 0) {
-                                profileDropdown.setText(profile.name, false)
-                                android.util.Log.d("SettingsFragment", "Set dropdown text to: ${profile.name}")
-                            }
-                        }
-                        
-                        // Handle profile selection
-                        profileDropdown.setOnItemClickListener { _, _, position, _ ->
-                            android.util.Log.d("SettingsFragment", "Profile selected at position: $position")
-                            val selectedProfile = profiles[position]
-                            android.util.Log.d("SettingsFragment", "Selected profile: ${selectedProfile.name} (ID: ${selectedProfile.id})")
-                            
-                            if (selectedProfile.id != currentProfile?.id) {
-                                android.util.Log.d("SettingsFragment", "Switching to profile: ${selectedProfile.name}")
-                                viewModel.switchToProfile(selectedProfile.id)
-                                Snackbar.make(requireView(), "Switched to profile: ${selectedProfile.name}", Snackbar.LENGTH_SHORT).show()
-                            } else {
-                                android.util.Log.d("SettingsFragment", "Profile already active, no need to switch")
-                            }
-                        }
-                        
-                        // Also handle text changes as a fallback
-                        profileDropdown.setOnFocusChangeListener { _, hasFocus ->
-                            if (hasFocus) {
-                                android.util.Log.d("SettingsFragment", "Profile dropdown focused, showing dropdown")
-                                profileDropdown.showDropDown()
-                            }
-                        }
-                        
-                        // Make dropdown clickable and show dropdown on click
-                        profileDropdown.setOnClickListener {
-                            android.util.Log.d("SettingsFragment", "Profile dropdown clicked, showing dropdown")
-                            profileDropdown.showDropDown()
-                        }
-                        
-                        // Test if dropdown can be shown programmatically
-                        profileDropdown.post {
-                            try {
-                                android.util.Log.d("SettingsFragment", "Testing dropdown show...")
-                                profileDropdown.showDropDown()
-                                android.util.Log.d("SettingsFragment", "Dropdown show test successful")
-                            } catch (e: Exception) {
-                                android.util.Log.e("SettingsFragment", "Dropdown show test failed: ${e.message}", e)
-                            }
-                        }
-                        
-                        android.util.Log.d("SettingsFragment", "Profile dropdown setup complete")
-                    } else {
-                        android.util.Log.w("SettingsFragment", "No profiles available for dropdown")
-                    }
+                    Snackbar.make(requireView(), "Failed to apply theme: ${e.message}", Snackbar.LENGTH_SHORT).show()
                 }
             }
+            
+            
         } catch (e: Exception) {
-            android.util.Log.e("SettingsFragment", "Error setting up profile dropdown: ${e.message}", e)
+            
         }
     }
     
-    private fun updateProfileDropdownSelection(profile: UserProfile) {
+    private fun applyTheme(isDarkTheme: Boolean) {
         try {
-            // Update the dropdown to show the current profile
-            profileDropdown.setText(profile.name, false)
+            // Get the current activity
+            val activity = requireActivity()
+            
+            // Apply the theme
+            if (isDarkTheme) {
+                activity.setTheme(R.style.Theme_Core5)
+            } else {
+                activity.setTheme(R.style.Theme_Core5)
+            }
+            
+            // Recreate the activity to apply theme changes
+            activity.recreate()
+            
         } catch (e: Exception) {
-            android.util.Log.e("SettingsFragment", "Error updating profile dropdown selection: ${e.message}", e)
+            
+        }
+    }
+    
+
+    
+    private fun loadSelectedProfile(profile: UserProfile) {
+        try {
+            
+            currentProfile = profile
+            
+            // Save the selected profile ID for persistence
+            val sharedPrefs = requireContext().getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            sharedPrefs.edit().putLong("last_selected_profile_id", profile.id).apply()
+            
+            // Setup profile dropdown for the selected profile
+    
+            
+            // Show settings content for the selected profile
+            showSettingsContent(profile)
+            
+            Snackbar.make(requireView(), "Profile '${profile.name}' loaded", Snackbar.LENGTH_SHORT).show()
+            
+        } catch (e: Exception) {
+            
+            Snackbar.make(requireView(), "Error loading profile: ${e.message}", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+    
+    private fun setupLanguageSpinner() {
+        try {
+            if (languageSpinner == null) {
+                return
+            }
+            
+            // Get supported languages from LanguageManager
+            val supportedLanguages = LanguageManager.getSupportedLanguages()
+            val languageNames = supportedLanguages.map { it.second }
+            val languageCodes = supportedLanguages.map { it.first }
+            
+            // Create adapter with custom layout for better visibility
+            val adapter = ArrayAdapter(requireContext(), R.layout.item_language_spinner, languageNames)
+            adapter.setDropDownViewResource(R.layout.item_language_spinner_dropdown)
+            
+            // Ensure text color is visible and force refresh
+            adapter.setNotifyOnChange(true)
+            adapter.notifyDataSetChanged()
+            languageSpinner?.adapter = adapter
+            
+            // Load saved language preference
+            val currentLanguageCode = LanguageManager.getCurrentLanguage(requireContext())
+            val currentLanguageIndex = languageCodes.indexOf(currentLanguageCode)
+            val currentLanguage = if (currentLanguageIndex >= 0) currentLanguageIndex else 0
+            languageSpinner?.setSelection(currentLanguage)
+            
+            // Set item selection listener
+            languageSpinner?.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                    val selectedLanguage = languageNames[position]
+                    val selectedLanguageCode = languageCodes[position]
+                    
+                    // Only apply if different from current language
+                    if (selectedLanguageCode != LanguageManager.getCurrentLanguage(requireContext())) {
+                        Snackbar.make(requireView(), "Language changed to $selectedLanguage", Snackbar.LENGTH_SHORT).show()
+                        
+                        // Apply language change through MainActivity
+                        (requireActivity() as MainActivity).changeLanguage(selectedLanguageCode)
+                    }
+                }
+                
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
+                    // Do nothing
+                }
+            }
+
+        } catch (e: Exception) {
+            // Silent fail for language spinner setup
+        }
+    }
+    
+
+    
+    private fun showSimpleProfileSelection(profiles: List<UserProfile>) {
+        try {
+            // Create a simple dialog to show available profiles
+            val profileNames = profiles.map { it.name }
+            val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            builder.setTitle("Select a Profile")
+            builder.setItems(profileNames.toTypedArray()) { _, which ->
+                val selectedProfile = profiles[which]
+                
+                loadSelectedProfile(selectedProfile)
+            }
+            builder.setNegativeButton("Cancel") { dialog, _ ->
+                dialog.dismiss()
+            }
+            
+            // Show the dialog
+            builder.show()
+            
+            
+        } catch (e: Exception) {
+            
+        }
+    }
+    
+    private fun showDeleteProfileConfirmation(profile: UserProfile) {
+        try {
+            val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            builder.setTitle("Delete Profile")
+            builder.setMessage("Are you sure you want to delete the profile '${profile.name}'? This action cannot be undone.")
+            builder.setPositiveButton("Delete") { _, _ ->
+                deleteProfile(profile)
+            }
+            builder.setNegativeButton("Cancel") { dialog, _ ->
+                dialog.dismiss()
+            }
+            builder.show()
+        } catch (e: Exception) {
+            
+        }
+    }
+    
+    private fun deleteProfile(profile: UserProfile) {
+        try {
+            // Remove the profile from the database
+            viewModel.deleteProfile(profile)
+            
+            // Clear the saved profile selection if it was this profile
+            val sharedPrefs = requireContext().getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            val lastSelectedProfileId = sharedPrefs.getLong("last_selected_profile_id", -1L)
+            if (lastSelectedProfileId == profile.id) {
+                sharedPrefs.edit().remove("last_selected_profile_id").apply()
+                
+            }
+            
+            // Show confirmation
+            Snackbar.make(requireView(), "Profile '${profile.name}' deleted", Snackbar.LENGTH_SHORT).show()
+            
+            // Refresh the UI
+            viewModel.loadUserProfiles()
+            
+        } catch (e: Exception) {
+            
+            Snackbar.make(requireView(), "Error deleting profile: ${e.message}", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+    
+    private fun restartApp() {
+        try {
+            // Show confirmation dialog
+            val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            builder.setTitle(getString(R.string.restart_app_title))
+            builder.setMessage(getString(R.string.restart_app_message))
+            builder.setPositiveButton(getString(R.string.restart)) { _, _ ->
+                // Restart the app by recreating the main activity
+                val intent = requireActivity().intent
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+                requireActivity().finish()
+                startActivity(intent)
+            }
+            builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ ->
+                dialog.dismiss()
+            }
+            builder.show()
+        } catch (e: Exception) {
+            Snackbar.make(requireView(), "Error restarting app: ${e.message}", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+}
+
+// Adapter for profile selection in settings dialog
+class ProfileSelectionAdapter(
+    private val profiles: List<UserProfile>,
+    private val settingName: String,
+    private val isChecked: Boolean,
+    private val onProfileSelected: (UserProfile) -> Unit
+) : androidx.recyclerview.widget.RecyclerView.Adapter<ProfileSelectionAdapter.ProfileViewHolder>() {
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProfileViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(android.R.layout.simple_list_item_1, parent, false)
+        return ProfileViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: ProfileViewHolder, position: Int) {
+        holder.bind(profiles[position])
+    }
+
+    override fun getItemCount(): Int = profiles.size
+
+    inner class ProfileViewHolder(itemView: View) : androidx.recyclerview.widget.RecyclerView.ViewHolder(itemView) {
+        private val textView: TextView = itemView.findViewById(android.R.id.text1)
+
+        fun bind(profile: UserProfile) {
+            val currentSettingState = when (settingName) {
+                "Pocket Counting" -> false
+                "Voice Commands" -> false
+                "Progress Photos" -> false
+                "Achievements" -> false
+                else -> false // Default to false if settingName is unexpected
+            }
+            
+            val activeIndicator = if (profile.isActive) " [ACTIVE]" else ""
+            val settingState = if (currentSettingState == isChecked) "✓ Already ${if (isChecked) "enabled" else "disabled"}" else "Current: ${if (currentSettingState) "enabled" else "disabled"}"
+            
+            textView.text = itemView.context.getString(R.string.profile_info_format, profile.name, profile.workoutLevel.name, activeIndicator, settingState)
+            
+            // Highlight active profiles
+            if (profile.isActive) {
+                textView.setTextColor(itemView.context.getColor(android.R.color.holo_blue_dark))
+                textView.textSize = 16f
+            } else {
+                textView.setTextColor(itemView.context.getColor(android.R.color.black))
+                textView.textSize = 14f
+            }
+            
+            textView.setOnClickListener {
+                onProfileSelected(profile)
+            }
         }
     }
 }

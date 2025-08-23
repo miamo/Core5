@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Core5" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Core5.Base" parent="Theme.MaterialComponents.Light.NoActionBar">
         <!-- Primary Colors -->
         <item name="colorPrimary">@color/purple_500</item>
         <item name="colorPrimaryVariant">@color/purple_700</item>
@@ -27,7 +27,6 @@
         <item name="android:statusBarColor">@color/purple_700</item>
         <item name="android:navigationBarColor">@color/surface_light</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">true</item>
         
         <!-- Material 3 Specific -->
         <item name="colorPrimaryContainer">@color/purple_200</item>
@@ -39,20 +38,25 @@
         <item name="colorTertiaryContainer">@color/accent_orange</item>
         <item name="colorOnTertiaryContainer">@color/white</item>
         
-            <!-- Component Styles -->
-    <item name="bottomNavigationStyle">@style/Widget.Core5.BottomNavigationView</item>
-    <item name="materialButtonStyle">@style/Widget.Core5.Button.Primary</item>
-    <item name="textInputStyle">@style/Widget.Core5.TextInputLayout</item>
-    <item name="cardViewStyle">@style/Widget.Core5.CardView.Elevated</item>
+        <!-- Component Styles -->
+        <item name="bottomNavigationStyle">@style/Widget.Core5.BottomNavigationView</item>
+        <item name="materialButtonStyle">@style/Widget.Core5.Button.Primary</item>
+        <item name="textInputStyle">@style/Widget.Core5.TextInputLayout</item>
+        <item name="cardViewStyle">@style/Widget.Core5.CardView.Elevated</item>
+        
+        <!-- Typography -->
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Core5.Headline1</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Core5.Headline2</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Core5.Body1</item>
+    </style>
     
-    <!-- Typography -->
-    <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Core5.Headline1</item>
-    <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Core5.Headline2</item>
-    <item name="textAppearanceBodyLarge">@style/TextAppearance.Core5.Body1</item>
+    <!-- Main theme that extends the base theme -->
+    <style name="Theme.Core5" parent="Theme.Core5.Base">
+        <!-- Inherits all attributes from base theme -->
     </style>
     
     <!-- Enhanced Bottom Navigation Style -->
-    <style name="Widget.Core5.BottomNavigationView" parent="Widget.Material3.BottomNavigationView">
+    <style name="Widget.Core5.BottomNavigationView" parent="Widget.MaterialComponents.BottomNavigationView">
         <item name="android:background">@color/white</item>
         <item name="itemIconTint">@color/bottom_nav_item_color</item>
         <item name="itemTextColor">@color/bottom_nav_item_color</item>
@@ -61,7 +65,7 @@
     </style>
     
     <!-- Enhanced Button Styles -->
-    <style name="Widget.Core5.Button.Primary" parent="Widget.Material3.Button">
+    <style name="Widget.Core5.Button.Primary" parent="Widget.MaterialComponents.Button">
         <item name="backgroundTint">@color/workout_primary</item>
         <item name="android:textColor">@color/white</item>
         <item name="cornerRadius">28dp</item>
@@ -75,7 +79,7 @@
         <item name="rippleColor">@color/white</item>
     </style>
     
-    <style name="Widget.Core5.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
+    <style name="Widget.Core5.Button.Secondary" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="strokeColor">@color/workout_primary</item>
         <item name="android:textColor">@color/workout_primary</item>
         <item name="cornerRadius">28dp</item>
@@ -88,7 +92,7 @@
         <item name="strokeWidth">2dp</item>
     </style>
     
-    <style name="Widget.Core5.Button.Small" parent="Widget.Material3.Button">
+    <style name="Widget.Core5.Button.Small" parent="Widget.MaterialComponents.Button">
         <item name="backgroundTint">@color/workout_primary</item>
         <item name="android:textColor">@color/white</item>
         <item name="cornerRadius">20dp</item>
@@ -101,7 +105,7 @@
     </style>
     
     <!-- Enhanced Card Styles -->
-    <style name="Widget.Core5.CardView.Elevated" parent="Widget.Material3.CardView.Elevated">
+    <style name="Widget.Core5.CardView.Elevated" parent="Widget.MaterialComponents.CardView">
         <item name="cardElevation">8dp</item>
         <item name="cardCornerRadius">20dp</item>
         <item name="cardBackgroundColor">@color/white</item>
@@ -110,7 +114,7 @@
         <item name="strokeWidth">1dp</item>
     </style>
     
-    <style name="Widget.Core5.CardView.Compact" parent="Widget.Material3.CardView.Elevated">
+    <style name="Widget.Core5.CardView.Compact" parent="Widget.MaterialComponents.CardView">
         <item name="cardElevation">4dp</item>
         <item name="cardCornerRadius">16dp</item>
         <item name="cardBackgroundColor">@color/white</item>
@@ -120,7 +124,7 @@
     </style>
     
     <!-- Enhanced Text Input Layout -->
-    <style name="Widget.Core5.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+    <style name="Widget.Core5.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
         <item name="boxCornerRadiusTopStart">16dp</item>
         <item name="boxCornerRadiusTopEnd">16dp</item>
         <item name="boxCornerRadiusBottomStart">16dp</item>
@@ -131,15 +135,15 @@
     </style>
     
     <!-- Enhanced Typography Styles -->
-    <style name="TextAppearance.Core5.Headline1" parent="TextAppearance.Material3.HeadlineLarge">
+    <style name="TextAppearance.Core5.Headline1" parent="TextAppearance.MaterialComponents.Headline1">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">32sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">0</item>
         <item name="android:lineSpacingMultiplier">1.2</item>
     </style>
     
-    <style name="TextAppearance.Core5.Headline2" parent="TextAppearance.Material3.HeadlineMedium">
+    <style name="TextAppearance.Core5.Headline2" parent="TextAppearance.MaterialComponents.Headline2">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
@@ -147,35 +151,45 @@
         <item name="android:lineSpacingMultiplier">1.3</item>
     </style>
     
-    <style name="TextAppearance.Core5.Headline3" parent="TextAppearance.Material3.HeadlineSmall">
+    <style name="TextAppearance.Core5.Headline3" parent="TextAppearance.MaterialComponents.Headline3">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">20sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0</item>
     </style>
     
-    <style name="TextAppearance.Core5.Body1" parent="TextAppearance.Material3.BodyLarge">
+    <style name="TextAppearance.Core5.Body1" parent="TextAppearance.MaterialComponents.Body1">
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">16sp</item>
         <item name="android:lineSpacingMultiplier">1.4</item>
     </style>
     
-    <style name="TextAppearance.Core5.Body2" parent="TextAppearance.Material3.BodyMedium">
+    <style name="TextAppearance.Core5.Body2" parent="TextAppearance.MaterialComponents.Body2">
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">14sp</item>
         <item name="android:lineSpacingMultiplier">1.4</item>
     </style>
     
-    <style name="TextAppearance.Core5.Caption" parent="TextAppearance.Material3.BodySmall">
+    <style name="TextAppearance.Core5.Caption" parent="TextAppearance.MaterialComponents.Caption">
         <item name="android:textColor">@color/text_tertiary</item>
         <item name="android:textSize">12sp</item>
         <item name="android:lineSpacingMultiplier">1.3</item>
     </style>
     
     <!-- Custom Progress Indicator Style -->
-    <style name="Widget.Core5.ProgressIndicator" parent="Widget.Material3.LinearProgressIndicator">
+    <style name="Widget.Core5.ProgressIndicator" parent="Widget.MaterialComponents.LinearProgressIndicator">
         <item name="trackColor">@color/surface_medium</item>
         <item name="indicatorColor">@color/workout_primary</item>
         <item name="trackThickness">8dp</item>
+    </style>
+    
+    <!-- Fix for vertical text layout issues -->
+    <style name="TextAppearance.Core5.Fixed" parent="TextAppearance.MaterialComponents.Body1">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textDirection">ltr</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:lineSpacingMultiplier">1.0</item>
     </style>
 </resources>

@@ -7,6 +7,9 @@ interface WorkoutSessionDao {
     @Query("SELECT * FROM workout_sessions ORDER BY timestamp DESC")
     suspend fun getAll(): List<WorkoutSession>
 
+    @Query("SELECT * FROM workout_sessions WHERE profileId = :profileId ORDER BY timestamp DESC")
+    suspend fun getSessionsForProfile(profileId: Long): List<WorkoutSession>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(session: WorkoutSession): Long
 

@@ -3,8 +3,6 @@ package com.miamo.core5.ml
 import android.content.Context
 import android.util.Log
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.support.common.FileUtil
-import org.tensorflow.lite.support.tensorbuffer.TensorBuffer
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -78,11 +76,17 @@ class MLExerciseDetector(
             val inputData = prepareInputData(accelerometerData, gyroscopeData)
             
             // Run inference
-            val outputBuffer = TensorBuffer.createFixedSize(intArrayOf(1, OUTPUT_SIZE), org.tensorflow.lite.DataType.FLOAT32)
+            val outputBuffer = ByteBuffer.allocateDirect(OUTPUT_SIZE * 4) // 4 bytes per float
+            outputBuffer.order(ByteOrder.nativeOrder())
             interpreter?.run(inputData, outputBuffer)
             
             // Process output
-            val probabilities = outputBuffer.floatArray
+            outputBuffer.rewind()
+            val probabilities = FloatArray(OUTPUT_SIZE)
+            for (i in 0 until OUTPUT_SIZE) {
+                probabilities[i] = outputBuffer.float
+            }
+            
             val exerciseType = getExerciseType(probabilities)
             val confidence = getConfidence(probabilities)
             
@@ -104,11 +108,9 @@ class MLExerciseDetector(
     private fun prepareInputData(
         accelerometerData: List<Float>,
         gyroscopeData: List<Float>
-    ): TensorBuffer {
-        val inputBuffer = TensorBuffer.createFixedSize(intArrayOf(1, INPUT_SIZE, FEATURE_COUNT), org.tensorflow.lite.DataType.FLOAT32)
-        
-        val data = FloatArray(INPUT_SIZE * FEATURE_COUNT)
-        var index = 0
+    ): ByteBuffer {
+        val inputBuffer = ByteBuffer.allocateDirect(INPUT_SIZE * FEATURE_COUNT * 4) // 4 bytes per float
+        inputBuffer.order(ByteOrder.nativeOrder())
         
         // Pad or truncate data to INPUT_SIZE
         val paddedAccel = padOrTruncate(accelerometerData, INPUT_SIZE)
@@ -116,17 +118,17 @@ class MLExerciseDetector(
         
         for (i in 0 until INPUT_SIZE) {
             // Normalize and add accelerometer data
-            data[index++] = normalizeAcceleration(paddedAccel[i])
-            data[index++] = normalizeAcceleration(paddedAccel[i])
-            data[index++] = normalizeAcceleration(paddedAccel[i])
+            inputBuffer.putFloat(normalizeAcceleration(paddedAccel[i]))
+            inputBuffer.putFloat(normalizeAcceleration(paddedAccel[i]))
+            inputBuffer.putFloat(normalizeAcceleration(paddedAccel[i]))
             
             // Normalize and add gyroscope data
-            data[index++] = normalizeGyroscope(paddedGyro[i])
-            data[index++] = normalizeGyroscope(paddedGyro[i])
-            data[index++] = normalizeGyroscope(paddedGyro[i])
+            inputBuffer.putFloat(normalizeGyroscope(paddedGyro[i]))
+            inputBuffer.putFloat(normalizeGyroscope(paddedGyro[i]))
+            inputBuffer.putFloat(normalizeGyroscope(paddedGyro[i]))
         }
         
-        inputBuffer.loadArray(data)
+        inputBuffer.rewind()
         return inputBuffer
     }
     

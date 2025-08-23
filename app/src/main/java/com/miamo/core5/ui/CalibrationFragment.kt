@@ -8,6 +8,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import com.miamo.core5.ui.BaseFragment
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
 import com.google.android.material.snackbar.Snackbar
@@ -16,7 +17,7 @@ import com.miamo.core5.ml.MLExerciseDetector
 import com.miamo.core5.ui.WorkoutViewModel
 import java.util.Locale
 
-class CalibrationFragment : Fragment() {
+class CalibrationFragment : BaseFragment() {
     
     private val workoutViewModel: WorkoutViewModel by activityViewModels()
     private var mlDetector: MLExerciseDetector? = null
@@ -67,17 +68,18 @@ class CalibrationFragment : Fragment() {
                 thresholdSlider.value = 0.7f    // Default threshold
                 updateSliderValues()
             } catch (e: Exception) {
-                android.util.Log.e("CalibrationFragment", "Error setting initial slider values: ${e.message}")
+                // Log slider initialization errors for debugging
+                android.util.Log.w("CalibrationFragment", "Failed to initialize sliders: ${e.message}", e)
             }
         }
     }
     
     private fun setupListeners() {
-        sensitivitySlider.addOnChangeListener { _, value, _ ->
+        sensitivitySlider.addOnChangeListener { _, _, _ ->
             updateSliderValues()
         }
         
-        thresholdSlider.addOnChangeListener { _, value, _ ->
+        thresholdSlider.addOnChangeListener { _, _, _ ->
             updateSliderValues()
         }
         
@@ -94,11 +96,11 @@ class CalibrationFragment : Fragment() {
             selectExercise(MLExerciseDetector.ExerciseType.SQUAT)
         }
         
-        view?.findViewById<MaterialButton>(R.id.button_pushup)?.setOnClickListener {
+        view?.findViewById<MaterialButton>(R.id.button_push_up)?.setOnClickListener {
             selectExercise(MLExerciseDetector.ExerciseType.PUSHUP)
         }
         
-        view?.findViewById<MaterialButton>(R.id.button_pullup)?.setOnClickListener {
+        view?.findViewById<MaterialButton>(R.id.button_pull_up)?.setOnClickListener {
             selectExercise(MLExerciseDetector.ExerciseType.PULLUP)
         }
     }
@@ -132,8 +134,8 @@ class CalibrationFragment : Fragment() {
     
     private fun updateExerciseButtonStates() {
         val squatButton = view?.findViewById<MaterialButton>(R.id.button_squat)
-        val pushupButton = view?.findViewById<MaterialButton>(R.id.button_pushup)
-        val pullupButton = view?.findViewById<MaterialButton>(R.id.button_pullup)
+        val pushupButton = view?.findViewById<MaterialButton>(R.id.button_push_up)
+        val pullupButton = view?.findViewById<MaterialButton>(R.id.button_pull_up)
         
         // Reset all buttons
         squatButton?.setBackgroundColor(resources.getColor(android.R.color.darker_gray, null))
@@ -162,10 +164,10 @@ class CalibrationFragment : Fragment() {
             val thresholdValue = thresholdSlider.value.coerceIn(0.0f, 1.0f)
             
             // Display the values directly (they're already in the correct range)
-            this.sensitivityValue.text = "Sensitivity: ${String.format(Locale.US, "%.2f", sensitivityValue)}"
-            this.thresholdValue.text = "Threshold: ${String.format(Locale.US, "%.2f", thresholdValue)}"
+            this.sensitivityValue.text = getString(R.string.sensitivity_format, sensitivityValue)
+            this.thresholdValue.text = getString(R.string.threshold_format, thresholdValue)
         } catch (e: Exception) {
-            android.util.Log.e("CalibrationFragment", "Error updating slider values: ${e.message}")
+            
         }
     }
     
@@ -185,25 +187,25 @@ class CalibrationFragment : Fragment() {
                     thresholdSlider.value = thresholdValue
                     updateSliderValues()
                 } catch (e: Exception) {
-                    android.util.Log.e("CalibrationFragment", "Error setting calibration slider values: ${e.message}")
+                    
                     // Fallback to default values
                     sensitivitySlider.value = 0.5f
                     thresholdSlider.value = 0.7f
                     updateSliderValues()
                 }
                 
-                statusText.text = "Calibrated: ${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }}\n" +
+                statusText.text = getString(R.string.calibrated_exercise, currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }) +
                     "Sensitivity: ${String.format(Locale.US, "%.2f", calibrationData.sensitivity)}\n" +
                     "Threshold: ${String.format(Locale.US, "%.2f", calibrationData.threshold)}"
                 statusText.setTextColor(resources.getColor(android.R.color.holo_green_light, null))
                 
-                calibrateButton.text = "Update Calibration"
+                calibrateButton.text = getString(R.string.update_calibration)
             } else {
-                statusText.text = "Not calibrated: ${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }}\n" +
+                statusText.text = getString(R.string.not_calibrated_exercise, currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }) +
                     "Use the sliders to adjust sensitivity and threshold"
                 statusText.setTextColor(resources.getColor(android.R.color.holo_orange_light, null))
                 
-                calibrateButton.text = "Calibrate"
+                calibrateButton.text = getString(R.string.calibrate)
             }
         }
         
@@ -222,7 +224,7 @@ class CalibrationFragment : Fragment() {
             showSnackbar("${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }} calibrated successfully!")
             updateUI()
         } catch (e: Exception) {
-            android.util.Log.e("CalibrationFragment", "Error during calibration: ${e.message}")
+            
             showSnackbar("Calibration failed: ${e.message}")
         }
     }

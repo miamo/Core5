@@ -2,11 +2,17 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.android) apply false
-    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.hilt.android) apply false
 }
+
 buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    
     dependencies {
-        classpath("com.google.dagger:hilt-android-gradle-plugin:2.50")
-        classpath("androidx.navigation:navigation-safe-args-gradle-plugin:2.7.6")
+        classpath("androidx.navigation:navigation-safe-args-gradle-plugin:2.9.3")
     }
 }

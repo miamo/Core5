@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import com.miamo.core5.ui.BaseFragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -36,7 +37,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @AndroidEntryPoint
-class PhotosFragment : Fragment() {
+class PhotosFragment : BaseFragment() {
     private val viewModel: PhotosViewModel by viewModels()
     private lateinit var adapter: PhotoAdapter
     private var photoFile: File? = null
@@ -114,8 +115,8 @@ class PhotosFragment : Fragment() {
     ): View? {
         val view = inflater.inflate(R.layout.fragment_photos, container, false)
         val recyclerView = view.findViewById<RecyclerView>(R.id.recycler_photos)
-        val buttonTakePhoto = view.findViewById<MaterialButton>(R.id.button_take_photo)
-        val buttonSelectPhoto = view.findViewById<MaterialButton>(R.id.button_select_photo)
+        val buttonTakePhoto = view.findViewById<MaterialButton>(R.id.takePhotoButton)
+        val buttonSelectPhoto = view.findViewById<MaterialButton>(R.id.selectFromGalleryButton)
 
         adapter = PhotoAdapter(emptyList()) { photo ->
             PhotoDetailDialogFragment.newInstance(photo).show(parentFragmentManager, "photo_detail")
@@ -199,6 +200,5 @@ class PhotosFragment : Fragment() {
             storageDir
         )
     }
-
 
 }
