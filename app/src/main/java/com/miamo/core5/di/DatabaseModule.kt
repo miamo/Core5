@@ -89,5 +89,16 @@ object DatabaseModule {
         userProfileRepository: UserProfileRepository
     ): BackupService = BackupService(exerciseRepository, workoutSessionRepository, userProfileRepository)
 
+    @Provides
+    @Singleton
+    @Suppress("unused")
+    fun provideAchievementDao(db: Core5Database): AchievementDao {
+        return db.achievementDao()
+    }
+
+    @Provides
+    @Singleton
+    @Suppress("unused")
+    fun provideAchievementRepository(dao: AchievementDao): AchievementRepository = AchievementRepository(dao)
 
 }

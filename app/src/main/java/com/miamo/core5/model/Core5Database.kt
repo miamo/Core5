@@ -17,9 +17,12 @@ import android.util.Log
         UserProfile::class,
         Exercise::class,
         WorkoutSession::class,
-        ProgressPhoto::class
+        ProgressPhoto::class,
+        Achievement::class,
+        AchievementProgress::class,
+        AchievementUnlock::class
     ],
-    version = 5,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -30,6 +33,7 @@ abstract class Core5Database : RoomDatabase() {
     abstract fun exerciseDao(): ExerciseDao
     abstract fun workoutSessionDao(): WorkoutSessionDao
     abstract fun progressPhotoDao(): ProgressPhotoDao
+    abstract fun achievementDao(): AchievementDao
     
     companion object {
         @Volatile
@@ -281,7 +285,106 @@ abstract class Core5Database : RoomDatabase() {
             }
         }
         
-
+        // Migration from version 5 to 6: Add achievement tables
+        private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Create achievements table
+                    db.execSQL("""
+                        CREATE TABLE achievements (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            userId INTEGER NOT NULL,
+                            name TEXT NOT NULL,
+                            description TEXT NOT NULL,
+                            category TEXT NOT NULL,
+                            type TEXT NOT NULL,
+                            targetValue INTEGER NOT NULL,
+                            unit TEXT NOT NULL,
+                            level TEXT NOT NULL,
+                            points INTEGER NOT NULL,
+                            exerciseName TEXT,
+                            isCompleted INTEGER NOT NULL DEFAULT 0,
+                            completedAt INTEGER,
+                            progress INTEGER NOT NULL DEFAULT 0,
+                            createdAt INTEGER NOT NULL,
+                            iconResId TEXT,
+                            isPublic INTEGER NOT NULL DEFAULT 1,
+                            sharedAt INTEGER
+                        )
+                    """)
+                    
+                    // Create achievement_progress table
+                    db.execSQL("""
+                        CREATE TABLE achievement_progress (
+                            achievementId INTEGER NOT NULL,
+                            userId INTEGER NOT NULL,
+                            currentValue INTEGER NOT NULL,
+                            targetValue INTEGER NOT NULL,
+                            lastUpdated INTEGER NOT NULL,
+                            isCompleted INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY(achievementId, userId)
+                        )
+                    """)
+                    
+                    // Create achievement_unlocks table
+                    db.execSQL("""
+                        CREATE TABLE achievement_unlocks (
+                            achievementId INTEGER NOT NULL,
+                            userId INTEGER NOT NULL,
+                            unlockedAt INTEGER NOT NULL,
+                            unlockedValue INTEGER NOT NULL,
+                            sessionId INTEGER,
+                            PRIMARY KEY(achievementId, userId, unlockedAt)
+                            )
+                        """)
+                    
+                    Log.d("Core5Database", "Migration 5->6 completed successfully - achievement tables created")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 5->6 failed: ${e.message}", e)
+                }
+            }
+        }
+        
+        // Migration from version 6 to 7: Add totalPoints column to user_profiles table
+        private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the user_profiles table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_profiles'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "user_profiles table does not exist, skipping migration 6->7")
+                        tableExists.close()
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check if totalPoints column already exists
+                    val cursor = db.query("PRAGMA table_info(user_profiles)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Add totalPoints column to user_profiles table if it doesn't exist
+                    if (!columns.contains("totalPoints")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN totalPoints INTEGER")
+                        
+                        // Set default value for existing profiles
+                        db.execSQL("UPDATE user_profiles SET totalPoints = 0 WHERE totalPoints IS NULL")
+                        
+                        Log.d("Core5Database", "Migration 6->7: totalPoints column added successfully")
+                    } else {
+                        Log.d("Core5Database", "Migration 6->7: totalPoints column already exists")
+                    }
+                    
+                    Log.d("Core5Database", "Migration 6->7 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 6->7 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
         
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
@@ -291,7 +394,7 @@ abstract class Core5Database : RoomDatabase() {
                     DATABASE_NAME
                 )
                 .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

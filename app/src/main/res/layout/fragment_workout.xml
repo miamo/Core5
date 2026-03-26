@@ -18,7 +18,7 @@
             android:orientation="vertical"
             android:padding="24dp">
 
-            <!-- Exercise Selection Card -->
+            <!-- Combined Exercise Selection and Info Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -36,6 +36,7 @@
                     android:orientation="vertical"
                     android:padding="20dp">
 
+                    <!-- Exercise Selection Section -->
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -49,6 +50,7 @@
                         android:id="@+id/exercise_dropdown_layout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginBottom="20dp"
                         app:boxCornerRadiusTopStart="16dp"
                         app:boxCornerRadiusTopEnd="16dp"
                         app:boxCornerRadiusBottomStart="16dp"
@@ -72,45 +74,35 @@
                             android:contentDescription="@string/exercise_dropdown_content_description"
                             android:importantForAccessibility="yes" />
                     </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Exercise Info Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                app:cardElevation="8dp"
-                app:cardCornerRadius="20dp"
-                app:cardBackgroundColor="@color/white"
-                app:contentPadding="24dp"
-                app:strokeColor="@color/surface_medium"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:gravity="center_horizontal"
-                    android:padding="24dp">
-
-                    <ImageView
-                        android:id="@+id/image_pictogram"
-                        android:layout_width="80dp"
-                        android:layout_height="80dp"
-                        android:src="@drawable/ic_exercise_placeholder"
-                        android:contentDescription="@string/content_exercise_pictogram"
-                        android:layout_marginBottom="16dp" />
-
-                    <TextView
-                        android:id="@+id/text_exercise_name"
-                        android:layout_width="wrap_content"
+                    <!-- Exercise Info Section -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/exercise_name"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/text_primary"
-                        android:gravity="center" />
+                        android:orientation="vertical"
+                        android:gravity="center_horizontal"
+                        android:padding="16dp"
+                        android:background="@drawable/exercise_info_background"
+                        app:cornerRadius="12dp">
+
+                        <ImageView
+                            android:id="@+id/image_pictogram"
+                            android:layout_width="60dp"
+                            android:layout_height="60dp"
+                            android:src="@drawable/ic_exercise_placeholder"
+                            android:contentDescription="@string/content_exercise_pictogram"
+                            android:layout_marginBottom="12dp" />
+
+                        <TextView
+                            android:id="@+id/text_exercise_name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/exercise_name"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/text_primary"
+                            android:gravity="center" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -401,6 +393,36 @@
                             app:strokeWidth="2dp"
                             android:elevation="4dp" />
                     </LinearLayout>
+
+                    <!-- Voice Command Button for Handstand Exercise -->
+                    <LinearLayout
+                        android:id="@+id/layout_voice_command_button"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:layout_marginTop="16dp"
+                        android:visibility="gone">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/button_voice_command"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/activate_voice_commands"
+                            android:backgroundTint="@color/workout_secondary"
+                            android:textColor="@color/white"
+                            app:cornerRadius="28dp"
+                            android:paddingStart="32dp"
+                            android:paddingEnd="32dp"
+                            android:paddingTop="16dp"
+                            android:paddingBottom="16dp"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:elevation="4dp"
+                            android:contentDescription="@string/activate_voice_commands" />
+                    </LinearLayout>
+
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

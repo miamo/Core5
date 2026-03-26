@@ -68,4 +68,28 @@
     <color name="overlay_background">#A0000000</color>
     <color name="overlay_background_light">#80FFFFFF</color>
     <color name="overlay_background_medium">#CC000000</color>
+    
+    <!-- Achievement Colors -->
+    <color name="achievement_milestone">#FF2196F3</color>
+    <color name="achievement_streak">#FF4CAF50</color>
+    <color name="achievement_challenge">#FFFF9800</color>
+    <color name="achievement_level">#FF9C27B0</color>
+    <color name="achievement_social">#FF607D8B</color>
+    
+    <!-- Achievement Level Colors -->
+    <color name="achievement_bronze">#FFCD7F32</color>
+    <color name="achievement_silver">#FFC0C0C0</color>
+    <color name="achievement_gold">#FFFFD700</color>
+    <color name="achievement_platinum">#FFE5E4E2</color>
+    <color name="achievement_diamond">#FFB9F2FF</color>
+    
+    <!-- Progress Colors -->
+    <color name="progress_track">#FFE0E0E0</color>
+    <color name="progress_indicator">#FF2196F3</color>
+    
+    <!-- Text Colors for Achievements -->
+    <color name="primary_text">@color/text_primary</color>
+    <color name="secondary_text">@color/text_secondary</color>
+    <color name="accent">@color/accent_orange</color>
+    <color name="surface">@color/colorSurface</color>
 </resources>

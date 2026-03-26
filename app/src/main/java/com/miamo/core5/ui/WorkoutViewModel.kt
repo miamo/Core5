@@ -138,8 +138,23 @@ class WorkoutViewModel @Inject constructor(
             }
             
             if (shouldLog) {
-                
-                logWorkoutInternal(resetTimer = false)
+                // For timed exercises, capture the timer value before resetting
+                if (previousExercise.type == "timed") {
+                    val timerValue = _timerSeconds.value
+                    Log.d("WorkoutViewModel", "Logging timed exercise ${previousExercise.name} with ${timerValue}s duration")
+                    
+                    // Temporarily set the timer to the captured value for logging
+                    val originalTimer = _timerSeconds.value
+                    _timerSeconds.value = timerValue
+                    
+                    // Log the workout with the correct timer value
+                    logWorkoutInternal(resetTimer = false)
+                    
+                    // Restore the original timer value (which will be reset below anyway)
+                    _timerSeconds.value = originalTimer
+                } else {
+                    logWorkoutInternal(resetTimer = false)
+                }
             } else {
                 
             }
@@ -215,7 +230,11 @@ class WorkoutViewModel @Inject constructor(
         
         if (currentIndex < exercises.size - 1) {
             // Log current exercise before moving to next
-            
+            val currentExercise = _selectedExercise.value
+            if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
+                // For timed exercises, ensure we log with the current timer value
+                Log.d("WorkoutViewModel", "Logging timed exercise ${currentExercise.name} with ${_timerSeconds.value}s duration before next exercise")
+            }
             logWorkoutInternal(resetTimer = false)
             
             // Move to next exercise
@@ -231,6 +250,11 @@ class WorkoutViewModel @Inject constructor(
             // startCountdown()
         } else {
             // Round complete
+            val currentExercise = _selectedExercise.value
+            if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
+                // For timed exercises, ensure we log with the current timer value
+                Log.d("WorkoutViewModel", "Logging timed exercise ${currentExercise.name} with ${_timerSeconds.value}s duration before round complete")
+            }
             logWorkoutInternal(resetTimer = false)
             
             // Check if this is the last round
@@ -415,7 +439,12 @@ class WorkoutViewModel @Inject constructor(
         val reps = if (exercise.type == "rep") _exerciseRepCounts.value[exercise.id] else null
         val duration = if (exercise.type == "timed") _timerSeconds.value else null
         
-        Log.d("WorkoutViewModel", "Logging workout: exercise=${exercise.name}, reps=$reps, duration=$duration, notes=$notes, profileId=$profileId")
+        Log.d("WorkoutViewModel", "Logging workout: exercise=${exercise.name} (type=${exercise.type}), reps=$reps, duration=$duration seconds, notes=$notes, profileId=$profileId")
+        
+        // Additional debug logging for plank exercises
+        if (exercise.name.lowercase() == "plank") {
+            Log.d("WorkoutViewModel", "PLANK LOGGING: timerSeconds=${_timerSeconds.value}, exerciseId=${exercise.id}, type=${exercise.type}")
+        }
         
         viewModelScope.launch {
             try {
@@ -490,7 +519,13 @@ class WorkoutViewModel @Inject constructor(
                 // Log current timed exercise if it has duration
                 val currentExercise = _selectedExercise.value
                 if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
-                    Log.d("WorkoutViewModel", "Adding timed exercise: ${currentExercise.name} with ${_timerSeconds.value}s duration")
+                    Log.d("WorkoutViewModel", "Adding timed exercise: ${currentExercise.name} (ID: ${currentExercise.id}) with ${_timerSeconds.value}s duration")
+                    
+                    // Additional debug for plank exercises
+                    if (currentExercise.name.lowercase() == "plank") {
+                        Log.d("WorkoutViewModel", "BATCH PLANK LOGGING: timerSeconds=${_timerSeconds.value}, exerciseId=${currentExercise.id}")
+                    }
+                    
                     exercisesToLog.add(
                         WorkoutSession(
                             profileId = profileId,
@@ -501,6 +536,13 @@ class WorkoutViewModel @Inject constructor(
                             notes = notes
                         )
                     )
+                } else if (currentExercise?.type == "timed") {
+                    Log.d("WorkoutViewModel", "Skipping timed exercise: ${currentExercise.name} - no duration (${_timerSeconds.value}s)")
+                    
+                    // Additional debug for plank exercises
+                    if (currentExercise.name.lowercase() == "plank") {
+                        Log.d("WorkoutViewModel", "BATCH PLANK SKIPPED: timerSeconds=${_timerSeconds.value}, exerciseId=${currentExercise.id}")
+                    }
                 }
                 
                 Log.d("WorkoutViewModel", "Logging ${exercisesToLog.size} exercises total")

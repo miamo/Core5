@@ -3,6 +3,7 @@ package com.miamo.core5.model
 import androidx.room.TypeConverter
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.util.Date
 
 /**
  * Type converters for Room database to handle custom data types
@@ -10,6 +11,17 @@ import com.google.gson.reflect.TypeToken
 class Converters {
     
     private val gson = Gson()
+    
+    // Date converters
+    @TypeConverter
+    fun fromDate(date: Date?): Long? {
+        return date?.time
+    }
+    
+    @TypeConverter
+    fun toDate(timestamp: Long?): Date? {
+        return timestamp?.let { Date(it) }
+    }
     
     // WorkoutLevel converters
     @TypeConverter
@@ -23,6 +35,51 @@ class Converters {
             WorkoutLevel.valueOf(value)
         } catch (e: IllegalArgumentException) {
             WorkoutLevel.BEGINNER // Default fallback
+        }
+    }
+    
+    // AchievementCategory converters
+    @TypeConverter
+    fun fromAchievementCategory(category: AchievementCategory): String {
+        return category.name
+    }
+    
+    @TypeConverter
+    fun toAchievementCategory(value: String): AchievementCategory {
+        return try {
+            AchievementCategory.valueOf(value)
+        } catch (e: IllegalArgumentException) {
+            AchievementCategory.MILESTONE // Default fallback
+        }
+    }
+    
+    // AchievementType converters
+    @TypeConverter
+    fun fromAchievementType(type: AchievementType): String {
+        return type.name
+    }
+    
+    @TypeConverter
+    fun toAchievementType(value: String): AchievementType {
+        return try {
+            AchievementType.valueOf(value)
+        } catch (e: IllegalArgumentException) {
+            AchievementType.REP_BASED // Default fallback
+        }
+    }
+    
+    // AchievementLevel converters
+    @TypeConverter
+    fun fromAchievementLevel(level: AchievementLevel): String {
+        return level.name
+    }
+    
+    @TypeConverter
+    fun toAchievementLevel(value: String): AchievementLevel {
+        return try {
+            AchievementLevel.valueOf(value)
+        } catch (e: IllegalArgumentException) {
+            AchievementLevel.BRONZE // Default fallback
         }
     }
     

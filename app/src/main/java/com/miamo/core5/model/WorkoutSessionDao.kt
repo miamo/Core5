@@ -34,4 +34,12 @@ interface WorkoutSessionDao {
 
     @Query("SELECT DISTINCT date(datetime(timestamp / 1000, 'unixepoch')) as day FROM workout_sessions ORDER BY day DESC")
     suspend fun getWorkoutDays(): List<String>
+
+    // Get total reps for a specific exercise and profile since a timestamp
+    @Query("SELECT COALESCE(SUM(reps), 0) FROM workout_sessions WHERE profileId = :profileId AND exerciseId = :exerciseId AND timestamp >= :sinceTimestamp AND reps IS NOT NULL")
+    suspend fun getTotalRepsForExerciseSince(profileId: Long, exerciseId: Int, sinceTimestamp: Long): Int
+
+    // Get Pull-up reps for a profile since a timestamp (uses subquery to find Pull-ups exercise)
+    @Query("SELECT COALESCE(SUM(reps), 0) FROM workout_sessions WHERE profileId = :profileId AND exerciseId = (SELECT id FROM exercises WHERE name = 'Pull-ups' LIMIT 1) AND timestamp >= :sinceTimestamp AND reps IS NOT NULL")
+    suspend fun getPullUpRepsForProfileSince(profileId: Long, sinceTimestamp: Long): Int
 }

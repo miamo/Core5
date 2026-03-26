@@ -30,6 +30,7 @@ import android.widget.TextView
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.Manifest
 
 @AndroidEntryPoint
 class SettingsFragment : BaseFragment() {
@@ -44,9 +45,6 @@ class SettingsFragment : BaseFragment() {
     private var voiceCommandsSwitch: SwitchMaterial? = null
     private var progressPhotosSwitch: SwitchMaterial? = null
     private var achievementsSwitch: SwitchMaterial? = null
-    private var darkThemeSwitch: SwitchMaterial? = null
-    private var notificationsSwitch: SwitchMaterial? = null
-    private var hapticFeedbackSwitch: SwitchMaterial? = null
     
     // UI elements for profile management
     private var profileNameText: MaterialTextView? = null
@@ -56,10 +54,37 @@ class SettingsFragment : BaseFragment() {
     private var deleteProfileButton: MaterialButton? = null
     private var manageProfilesButton: MaterialButton? = null
 
+
     private var languageSpinner: android.widget.Spinner? = null
     
     // Voice Command Manager
     private var voiceCommandManager: VoiceCommandManager? = null
+    
+    // Permission launcher for microphone
+    private val audioPermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            Log.d("SettingsFragment", "Microphone permission granted via launcher.")
+            // Permission granted, now proceed to enable voice commands fully
+            currentProfile?.let { profile ->
+                enableVoiceCommands(profile) // This will update profile & VCM
+            }
+            view?.let { Snackbar.make(it, "Microphone permission granted. Voice commands enabled!", Snackbar.LENGTH_SHORT).show() }
+        } else {
+            Log.w("SettingsFragment", "Microphone permission denied via launcher.")
+            view?.let { Snackbar.make(it, "Microphone permission required for voice commands.", Snackbar.LENGTH_LONG).show() }
+            
+            // Explicitly disable the feature in the profile and VCM if permission is denied
+            currentProfile?.let { profile ->
+                if (profile.voiceCommands) { // If it was previously true
+                    disableVoiceCommands(profile) // This updates profile & VCM
+                }
+            }
+            // Ensure the switch reflects the denied state
+            voiceCommandsSwitch?.isChecked = false
+        }
+    }
     
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -101,6 +126,17 @@ class SettingsFragment : BaseFragment() {
         }
     }
     
+    override fun onPause() {
+        super.onPause()
+        // Clean up any pending operations when fragment is paused
+        try {
+            // Stop any ongoing operations
+            cleanupVoiceCommandManager()
+        } catch (e: Exception) {
+            Log.w("SettingsFragment", "Error during pause cleanup: ${e.message}")
+        }
+    }
+    
     private fun initializeViews(view: View) {
         try {
             // Get switch references - updated to match new layout
@@ -112,12 +148,6 @@ class SettingsFragment : BaseFragment() {
                 ?: throw IllegalStateException("switch_progress_photos not found in layout")
             achievementsSwitch = view.findViewById(R.id.switch_achievements)
                 ?: throw IllegalStateException("switch_achievements not found in layout")
-            darkThemeSwitch = view.findViewById(R.id.switch_dark_theme)
-                ?: throw IllegalStateException("switch_dark_theme not found in layout")
-            notificationsSwitch = view.findViewById(R.id.switch_notifications)
-                ?: throw IllegalStateException("switch_notifications not found in layout")
-            hapticFeedbackSwitch = view.findViewById(R.id.switch_haptic_feedback)
-                ?: throw IllegalStateException("switch_haptic_feedback not found in layout")
             
             // Get other UI elements
             profileNameText = view.findViewById(R.id.text_profile_name)
@@ -126,6 +156,7 @@ class SettingsFragment : BaseFragment() {
                 ?: throw IllegalStateException("layout_no_profile not found in layout")
             settingsContent = view.findViewById(R.id.settings_content)
                 ?: throw IllegalStateException("settings_content not found in layout")
+
             
             // Initialize language dropdown
             try {
@@ -284,29 +315,18 @@ class SettingsFragment : BaseFragment() {
         voiceCommandsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Update profile with new setting
-                val updatedProfile = profile.copy(voiceCommands = isChecked)
-                currentProfile = updatedProfile
-                
-                // Save to database
-                viewLifecycleOwner.lifecycleScope.launch {
-                    try {
-                        viewModel.updateProfile(updatedProfile)
-                        val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
-                        Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
-                        
-                        // Initialize or update Voice Command Manager
-                        if (isChecked) {
-                            initializeVoiceCommandManager()
-                        } else {
-                            cleanupVoiceCommandManager()
-                        }
-                    } catch (e: Exception) {
-                        Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
-                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
-                        // Revert the switch if save failed
-                        voiceCommandsSwitch?.isChecked = !isChecked
+                if (isChecked) {
+                    // Check microphone permission before enabling
+                    if (voiceCommandManager?.checkMicrophonePermission() == true) {
+                        enableVoiceCommands(profile)
+                    } else {
+                        // Request permission
+                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        // Don't update the switch yet, wait for permission result
+                        return@setOnCheckedChangeListener
                     }
+                } else {
+                    disableVoiceCommands(profile)
                 }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
@@ -318,8 +338,13 @@ class SettingsFragment : BaseFragment() {
         progressPhotosSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Update profile with new setting
-                val updatedProfile = profile.copy(progressPhotos = isChecked)
+                // Update profile with new setting while preserving all other settings
+                val updatedProfile = profile.copy(
+                    pocketCounting = profile.pocketCounting,
+                    voiceCommands = profile.voiceCommands,
+                    progressPhotos = isChecked,
+                    achievements = profile.achievements
+                )
                 currentProfile = updatedProfile
                 
                 // Save to database
@@ -345,8 +370,13 @@ class SettingsFragment : BaseFragment() {
         achievementsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Update profile with new setting
-                val updatedProfile = profile.copy(achievements = isChecked)
+                // Update profile with new setting while preserving all other settings
+                val updatedProfile = profile.copy(
+                    pocketCounting = profile.pocketCounting,
+                    voiceCommands = profile.voiceCommands,
+                    progressPhotos = profile.progressPhotos,
+                    achievements = isChecked
+                )
                 currentProfile = updatedProfile
                 
                 // Save to database
@@ -463,6 +493,8 @@ class SettingsFragment : BaseFragment() {
     private fun setupButtonListeners() {
         // Call the profile management button setup
         setupProfileManagementButtons()
+        
+
     }
     
     private fun showNoProfileMessage() {
@@ -577,8 +609,13 @@ class SettingsFragment : BaseFragment() {
         pocketCountingSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Update profile with new setting
-                val updatedProfile = profile.copy(pocketCounting = isChecked)
+                // Update profile with new setting while preserving all other settings
+                val updatedProfile = profile.copy(
+                    pocketCounting = isChecked,
+                    voiceCommands = profile.voiceCommands,
+                    progressPhotos = profile.progressPhotos,
+                    achievements = profile.achievements
+                )
                 currentProfile = updatedProfile
                 
                 // Save to database
@@ -604,30 +641,18 @@ class SettingsFragment : BaseFragment() {
         voiceCommandsSwitch?.setOnCheckedChangeListener { _, isChecked ->
             val profile = currentProfile
             if (profile != null) {
-                // Update profile with new setting
-                val updatedProfile = profile.copy(voiceCommands = isChecked)
-                currentProfile = updatedProfile
-                
-                // Save to database
-                viewLifecycleOwner.lifecycleScope.launch {
-                    try {
-                        viewModel.updateProfile(updatedProfile)
-                        val voiceMessage = if (isChecked) "Voice commands enabled for ${profile.name}" else "Voice commands disabled for ${profile.name}"
-                        Snackbar.make(requireView(), voiceMessage, Snackbar.LENGTH_SHORT).show()
-                        
-                        // Initialize or update Voice Command Manager
-                        if (isChecked) {
-                            initializeVoiceCommandManager()
-                        } else {
-                            cleanupVoiceCommandManager()
-                        }
-                        
-                    } catch (e: Exception) {
-                        Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
-                        Snackbar.make(requireView(), "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show()
-                        // Revert the switch if save failed
-                        voiceCommandsSwitch?.isChecked = !isChecked
+                if (isChecked) {
+                    // Check microphone permission before enabling
+                    if (voiceCommandManager?.checkMicrophonePermission() == true) {
+                        enableVoiceCommands(profile)
+                    } else {
+                        // Request permission
+                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        // Don't update the switch yet, wait for permission result
+                        return@setOnCheckedChangeListener
                     }
+                } else {
+                    disableVoiceCommands(profile)
                 }
             } else {
                 Snackbar.make(requireView(), "No profile selected. Please create or select a profile first.", Snackbar.LENGTH_SHORT).show()
@@ -983,34 +1008,7 @@ class SettingsFragment : BaseFragment() {
 
     private fun loadThemeSetting() {
         try {
-            // Get current theme from SharedPreferences
-            val sharedPrefs = requireContext().getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE)
-            val isDarkTheme = sharedPrefs.getBoolean("dark_theme", false)
-            
-            // Set the switch to match current theme
-            darkThemeSwitch?.isChecked = isDarkTheme
-            
-            // Apply theme change listener
-            darkThemeSwitch?.setOnCheckedChangeListener { _, isChecked ->
-                try {
-                    // Save theme preference
-                    sharedPrefs.edit().putBoolean("dark_theme", isChecked).apply()
-                    
-                    // Apply theme immediately
-                    applyTheme(isChecked)
-                    
-                    // Show confirmation
-                    val message = if (isChecked) "Dark theme enabled" else "Light theme enabled"
-                    Snackbar.make(requireView(), message, Snackbar.LENGTH_SHORT).show()
-                    
-                    
-                } catch (e: Exception) {
-                    
-                    Snackbar.make(requireView(), "Failed to apply theme: ${e.message}", Snackbar.LENGTH_SHORT).show()
-                }
-            }
-            
-            
+            // Theme setting functionality removed - no longer needed
         } catch (e: Exception) {
             
         }
@@ -1040,24 +1038,34 @@ class SettingsFragment : BaseFragment() {
     
     private fun loadSelectedProfile(profile: UserProfile) {
         try {
-            
             currentProfile = profile
+            Log.d("SettingsFragment", "Profile geladen: ${profile.name}")
             
-            // Save the selected profile ID for persistence
+            // Update UI with profile data
+            profileNameText?.text = profile.name
+            
+            // Update switch states based on profile settings
+            pocketCountingSwitch?.isChecked = profile.pocketCounting
+            voiceCommandsSwitch?.isChecked = profile.voiceCommands
+            progressPhotosSwitch?.isChecked = profile.progressPhotos
+            achievementsSwitch?.isChecked = profile.achievements
+            
+            // Show settings content
+            settingsContent?.visibility = View.VISIBLE
+            noProfileCard?.visibility = View.GONE
+            
+            // Initialize voice command manager if voice commands are enabled
+            if (profile.voiceCommands) {
+                initializeVoiceCommandManager()
+            }
+            
+            // Save selected profile ID
             val sharedPrefs = requireContext().getSharedPreferences("app_settings", Context.MODE_PRIVATE)
             sharedPrefs.edit().putLong("last_selected_profile_id", profile.id).apply()
             
-            // Setup profile dropdown for the selected profile
-    
-            
-            // Show settings content for the selected profile
-            showSettingsContent(profile)
-            
-            Snackbar.make(requireView(), "Profile '${profile.name}' loaded", Snackbar.LENGTH_SHORT).show()
-            
         } catch (e: Exception) {
-            
-            Snackbar.make(requireView(), "Error loading profile: ${e.message}", Snackbar.LENGTH_SHORT).show()
+            Log.e("SettingsFragment", "Fehler beim Laden des Profils: ${e.message}", e)
+            Snackbar.make(requireView(), "Failed to load profile settings", Snackbar.LENGTH_SHORT).show()
         }
     }
     
@@ -1208,11 +1216,26 @@ class SettingsFragment : BaseFragment() {
             if (voiceCommandManager == null) {
                 voiceCommandManager = VoiceCommandManager(requireContext())
                 voiceCommandManager?.initialize()
+                
+                // Set up voice command callback
+                voiceCommandManager?.onVoiceCommand = { command, action ->
+                    Log.d("SettingsFragment", "Voice command received: $command -> $action")
+                    Snackbar.make(requireView(), "Voice command: $command", Snackbar.LENGTH_SHORT).show()
+                }
+                
                 Log.d("SettingsFragment", "Voice Command Manager initialisiert")
             }
             
-            // Setze den Status basierend auf dem aktuellen Profil
-            voiceCommandManager?.setVoiceCommandsEnabled(true)
+            // Check microphone permission first
+            if (voiceCommandManager?.checkMicrophonePermission() == true) {
+                // Setze den Status basierend auf dem aktuellen Profil
+                voiceCommandManager?.setVoiceCommandsEnabled(true)
+                Log.d("SettingsFragment", "Voice Commands aktiviert - Mikrofon-Berechtigung vorhanden")
+            } else {
+                // Request permission if not granted using the fragment's permission launcher
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                Log.d("SettingsFragment", "Mikrofon-Berechtigung angefordert")
+            }
             
         } catch (e: Exception) {
             Log.e("SettingsFragment", "Fehler beim Initialisieren des Voice Command Managers: ${e.message}", e)
@@ -1235,6 +1258,50 @@ class SettingsFragment : BaseFragment() {
         super.onDestroy()
         cleanupVoiceCommandManager()
     }
+
+    private fun enableVoiceCommands(profile: UserProfile) {
+        val updatedProfile = profile.copy(voiceCommands = true)
+        currentProfile = updatedProfile // Update local copy
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                viewModel.updateProfile(updatedProfile) // Save to DB
+                view?.let { Snackbar.make(it, "Voice commands enabled for ${profile.name}", Snackbar.LENGTH_SHORT).show() }
+                
+                // Now that profile is updated and permission is granted, initialize/enable VCM
+                initializeVoiceCommandManager() // This will now correctly set VCM state
+
+            } catch (e: Exception) {
+                Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
+                view?.let { Snackbar.make(it, "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show() }
+                voiceCommandsSwitch?.isChecked = false // Revert switch
+                currentProfile = profile.copy(voiceCommands = false) // Revert local profile state
+            }
+        }
+    }
+    
+    private fun disableVoiceCommands(profile: UserProfile) {
+        val updatedProfile = profile.copy(voiceCommands = false)
+        currentProfile = updatedProfile // Update local copy
+        
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                viewModel.updateProfile(updatedProfile) // Save to DB
+                view?.let { Snackbar.make(it, "Voice commands disabled for ${profile.name}", Snackbar.LENGTH_SHORT).show() }
+                
+                // Cleanup Voice Command Manager
+                cleanupVoiceCommandManager()
+
+            } catch (e: Exception) {
+                Log.w("SettingsFragment", "Failed to save voice commands setting: ${e.message}", e)
+                view?.let { Snackbar.make(it, "Failed to save setting. Please try again.", Snackbar.LENGTH_SHORT).show() }
+                voiceCommandsSwitch?.isChecked = true // Revert switch
+                currentProfile = profile.copy(voiceCommands = true) // Revert local profile state
+            }
+        }
+    }
+
+
 }
 
 // Adapter for profile selection in settings dialog
@@ -1262,20 +1329,20 @@ class ProfileSelectionAdapter(
 
         fun bind(profile: UserProfile) {
             val currentSettingState = when (settingName) {
-                "Pocket Counting" -> false
-                "Voice Commands" -> false
-                "Progress Photos" -> false
-                "Achievements" -> false
+                "Pocket Counting" -> profile.pocketCounting
+                "Voice Commands" -> profile.voiceCommands
+                "Progress Photos" -> profile.progressPhotos
+                "Achievements" -> profile.achievements
                 else -> false // Default to false if settingName is unexpected
             }
             
-            val activeIndicator = if (profile.isActive) " [ACTIVE]" else ""
+            val activeIndicator = if (profile.isActive == true) " [ACTIVE]" else ""
             val settingState = if (currentSettingState == isChecked) "✓ Already ${if (isChecked) "enabled" else "disabled"}" else "Current: ${if (currentSettingState) "enabled" else "disabled"}"
             
             textView.text = itemView.context.getString(R.string.profile_info_format, profile.name, profile.workoutLevel.name, activeIndicator, settingState)
             
             // Highlight active profiles
-            if (profile.isActive) {
+            if (profile.isActive == true) {
                 textView.setTextColor(itemView.context.getColor(android.R.color.holo_blue_dark))
                 textView.textSize = 16f
             } else {

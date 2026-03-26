@@ -2,6 +2,7 @@ package com.miamo.core5.adapters
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -48,7 +49,7 @@ class PhotoAdapterExample(
         
         // Bild laden mit Glide (filePath zu Uri konvertieren)
         val photoUri = if (photo.filePath.isNotEmpty()) {
-            Uri.parse(photo.filePath)
+            photo.filePath.toUri()
         } else null
         loadImageWithGlide(holder.imageView, photoUri)
         

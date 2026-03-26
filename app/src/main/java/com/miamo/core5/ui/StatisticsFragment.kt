@@ -30,6 +30,7 @@ import javax.inject.Inject
 class StatisticsFragment : BaseFragment() {
     private val viewModel: StatisticsViewModel by viewModels()
     private val userProfileViewModel: UserProfileViewModel by viewModels()
+    private var backupHelpShown = false
 
     @Inject
     lateinit var backupService: BackupService
@@ -62,10 +63,14 @@ class StatisticsFragment : BaseFragment() {
         // Setup backup/restore buttons
         val buttonBackup = view.findViewById<MaterialButton>(R.id.button_backup)
         val buttonRestore = view.findViewById<MaterialButton>(R.id.button_restore)
+        val buttonForceRestore = view.findViewById<MaterialButton>(R.id.button_force_restore)
         val textBackupStatus = view.findViewById<TextView>(R.id.text_backup_status)
 
         // Check and display backup status
         updateBackupStatus(textBackupStatus)
+        
+        // Check if force restore button should be visible
+        checkForceRestoreVisibility(buttonForceRestore)
 
         buttonBackup.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
@@ -86,6 +91,8 @@ class StatisticsFragment : BaseFragment() {
                              ).show()
                             // Update backup status
                             updateBackupStatus(textBackupStatus)
+                            // Also check force restore visibility
+                            checkForceRestoreVisibility(buttonForceRestore)
                         },
                         onFailure = { exception ->
                             
@@ -101,6 +108,65 @@ class StatisticsFragment : BaseFragment() {
                     Snackbar.make(
                         view,
                         "Error creating backup: ${e.message}",
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        // Add sample backup button for testing
+        val buttonSampleBackup = view.findViewById<MaterialButton>(R.id.button_sample_backup)
+        buttonSampleBackup?.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    Log.d("StatisticsFragment", "Creating sample backup...")
+                    val result = backupService.createSampleBackup(requireContext())
+                    result.fold(
+                        onSuccess = { backupPath ->
+                            Snackbar.make(
+                                view,
+                                "Sample backup created successfully! Path: $backupPath",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                            // Update backup status
+                            updateBackupStatus(textBackupStatus)
+                            // Also check force restore visibility
+                            checkForceRestoreVisibility(buttonForceRestore)
+                        },
+                        onFailure = { exception ->
+                            Snackbar.make(
+                                view,
+                                "Failed to create sample backup: ${exception.message}",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                        }
+                    )
+                } catch (e: Exception) {
+                    Snackbar.make(
+                        view,
+                        "Error creating sample backup: ${e.message}",
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        // Add test plank data button (temporary for debugging)
+        buttonSampleBackup?.text = "Test Plank Data"
+        buttonSampleBackup?.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    Log.d("StatisticsFragment", "Creating test plank data...")
+                    createTestPlankData()
+                    Snackbar.make(
+                        view,
+                        "Test plank data created! Check statistics.",
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    Snackbar.make(
+                        view,
+                        "Error creating test plank data: ${e.message}",
                         Snackbar.LENGTH_LONG
                     ).show()
                 }
@@ -162,6 +228,8 @@ class StatisticsFragment : BaseFragment() {
                                 
                                 // Update backup status
                                 updateBackupStatus(textBackupStatus)
+                                // Also check force restore visibility
+                                checkForceRestoreVisibility(buttonForceRestore)
                             },
                             onFailure = { exception ->
                                 
@@ -185,6 +253,54 @@ class StatisticsFragment : BaseFragment() {
                     Snackbar.make(
                         view,
                         "Error restoring backup: ${e.message}",
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        // Force restore button for reinstallation scenarios
+        buttonForceRestore.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    Snackbar.make(
+                        view,
+                        "Attempting to force restore from backup...",
+                        Snackbar.LENGTH_SHORT
+                    ).show()
+                    
+                    val result = backupService.forceRestoreFromLatestBackup(requireContext())
+                    result.fold(
+                        onSuccess = {
+                            Snackbar.make(
+                                view,
+                                "Backup force restored successfully!",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                            
+                            // Force reload statistics after restore
+                            kotlinx.coroutines.delay(500)
+                            val activeProfile = userProfileViewModel.activeProfile.value
+                            val profileId = activeProfile?.id ?: 0L
+                            viewModel.loadStatistics(profileId)
+                            
+                            // Update backup status
+                            updateBackupStatus(textBackupStatus)
+                            // Also check force restore visibility
+                            checkForceRestoreVisibility(buttonForceRestore)
+                        },
+                        onFailure = { exception ->
+                            Snackbar.make(
+                                view,
+                                "Force restore failed: ${exception.message}",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                        }
+                    )
+                } catch (e: Exception) {
+                    Snackbar.make(
+                        view,
+                        "Error in force restore: ${e.message}",
                         Snackbar.LENGTH_LONG
                     ).show()
                 }
@@ -389,10 +505,94 @@ class StatisticsFragment : BaseFragment() {
                     textView.text = getString(R.string.latest_backup, backupDate)
                 } else {
                     textView.text = getString(R.string.no_backup_found)
+                    
+                    // Show helpful message for users who might have lost data
+                    val hasCurrentData = backupService.hasCurrentData()
+                    if (!hasCurrentData) {
+                        // Show a more helpful message for users with no data
+                        textView.text = "No backup found. Create a backup now to protect your data."
+                        
+                        // Show a one-time dialog with helpful information
+                        showBackupHelpDialog()
+                    }
                 }
             } catch (e: Exception) {
                 textView.text = getString(R.string.error_checking_backup)
                 
+            }
+        }
+    }
+    
+    private fun showBackupHelpDialog() {
+        // Show this dialog only once per session
+        if (!backupHelpShown) {
+            backupHelpShown = true
+            
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle("Backup Your Data")
+                .setMessage("No backup data found. To protect your workout history:\n\n" +
+                    "• Create regular backups using the 'Create Backup' button\n" +
+                    "• Backups are saved to multiple locations for safety\n" +
+                    "• Before reinstalling the app, always create a backup first\n\n" +
+                    "Would you like to create a backup now?")
+                .setPositiveButton("Create Backup") { _, _ ->
+                    // Trigger backup creation
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            val result = backupService.createBackup(requireContext())
+                            result.fold(
+                                onSuccess = { _ ->
+                                    Snackbar.make(
+                                        requireView(),
+                                        "Backup created successfully!",
+                                        Snackbar.LENGTH_LONG
+                                    ).show()
+                                    
+                                    // Update backup status
+                                    val textBackupStatus = requireView().findViewById<TextView>(R.id.text_backup_status)
+                                    updateBackupStatus(textBackupStatus)
+                                },
+                                onFailure = { exception ->
+                                    Snackbar.make(
+                                        requireView(),
+                                        "Failed to create backup: ${exception.message}",
+                                        Snackbar.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
+                        } catch (e: Exception) {
+                            Snackbar.make(
+                                requireView(),
+                                "Error creating backup: ${e.message}",
+                                Snackbar.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+                .setNegativeButton("Later") { _, _ -> }
+                .create()
+            dialog.show()
+        }
+    }
+    
+    private fun checkForceRestoreVisibility(buttonForceRestore: MaterialButton) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val hasBackup = backupService.hasBackupData(requireContext())
+                val hasCurrentData = backupService.hasCurrentData()
+                
+                // Show force restore button when there's backup data but no current data
+                // This is typically the case after app reinstallation
+                if (hasBackup && !hasCurrentData) {
+                    buttonForceRestore.visibility = View.VISIBLE
+                    Log.d("StatisticsFragment", "Force restore button made visible - backup available but no current data")
+                } else {
+                    buttonForceRestore.visibility = View.GONE
+                    Log.d("StatisticsFragment", "Force restore button hidden - hasBackup: $hasBackup, hasCurrentData: $hasCurrentData")
+                }
+            } catch (e: Exception) {
+                Log.e("StatisticsFragment", "Error checking force restore visibility", e)
+                buttonForceRestore.visibility = View.GONE
             }
         }
     }
@@ -501,7 +701,7 @@ class StatisticsFragment : BaseFragment() {
                     "Total Workouts: ${stats.totalWorkouts}",
                     "Current Streak: ${stats.currentStreak}",
                     "Longest Streak: ${stats.longestStreak}",
-                    "Total Workout Time: ${formatDuration(stats.totalWorkoutTime)}"
+                    "Total Workout Time: ${formatDuration(stats.totalWorkoutTime, isMilliseconds = true)}"
                 )
             )
             layout.addView(profileCard)
@@ -520,8 +720,8 @@ class StatisticsFragment : BaseFragment() {
                 "Workout Sessions",
                 listOf(
                     "Total Sessions: ${stats.totalSessions}",
-                    "Total Duration: ${formatDuration(stats.totalDuration)}",
-                    "Average Duration: ${formatDuration(stats.averageDuration)}",
+                    "Total Duration: ${formatDuration(stats.totalDuration, isMilliseconds = false)}",
+                    "Average Duration: ${formatDuration(stats.averageDuration, isMilliseconds = false)}",
                     "Sessions per Day: ${String.format("%.1f", stats.sessionsPerDay)}",
                     "Most Active Day: ${stats.mostActiveDay}"
                 )
@@ -624,7 +824,11 @@ class StatisticsFragment : BaseFragment() {
         titleView.setPadding(0, 0, 0, 4)
         
         val typeView = TextView(requireContext())
-        typeView.text = exerciseStat.exerciseType.replaceFirstChar { it.uppercase() }
+        typeView.text = if (exerciseStat.exerciseType.lowercase() == "timed") {
+            "Timed Exercise"
+        } else {
+            exerciseStat.exerciseType.replaceFirstChar { it.uppercase() }
+        }
         typeView.textSize = 12f
         typeView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Caption)
         typeView.setTextColor(ContextCompat.getColor(requireContext(), R.color.workout_accent))
@@ -642,26 +846,50 @@ class StatisticsFragment : BaseFragment() {
         statsGrid.weightSum = 2f
         statsGrid.setPadding(0, 8, 0, 16)
         
-        // Left column - Sessions and Reps
+        // Left column - Sessions and Primary metric (Reps for rep exercises, Duration for timed exercises)
         val leftColumn = LinearLayout(requireContext())
         leftColumn.orientation = LinearLayout.VERTICAL
         leftColumn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         leftColumn.setPadding(0, 0, 16, 0)
         
         val sessionsView = createStatRow("Sessions", "${exerciseStat.totalSessions}", R.color.workout_primary)
-        val repsView = createStatRow("Total Reps", "${exerciseStat.totalReps}", R.color.workout_accent)
-        leftColumn.addView(sessionsView)
-        leftColumn.addView(repsView)
         
-        // Right column - Duration and Average
+        // Show appropriate primary metric based on exercise type
+        if (exerciseStat.exerciseType.lowercase() == "timed") {
+            // For timed exercises (like planks), show total duration prominently
+            val totalDurationView = createStatRow("Total Duration", formatDuration(exerciseStat.totalDuration, isMilliseconds = false), R.color.workout_accent)
+            leftColumn.addView(sessionsView)
+            leftColumn.addView(totalDurationView)
+        } else {
+            // For rep exercises, show total reps
+            val repsView = createStatRow("Total Reps", "${exerciseStat.totalReps}", R.color.workout_accent)
+            leftColumn.addView(sessionsView)
+            leftColumn.addView(repsView)
+        }
+        
+        // Right column - Duration (for rep exercises) and Average metric
         val rightColumn = LinearLayout(requireContext())
         rightColumn.orientation = LinearLayout.VERTICAL
         rightColumn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         
-        val durationView = createStatRow("Duration", formatDuration(exerciseStat.totalDuration), R.color.text_secondary)
-        val avgRepsView = createStatRow("Avg Reps", String.format("%.1f", exerciseStat.averageReps), R.color.text_secondary)
-        rightColumn.addView(durationView)
-        rightColumn.addView(avgRepsView)
+        if (exerciseStat.exerciseType.lowercase() == "timed") {
+            // For timed exercises, show average duration instead of average reps
+            val avgDurationView = createStatRow("Avg Duration", formatDuration(exerciseStat.averageDuration.toLong(), isMilliseconds = false), R.color.text_secondary)
+            rightColumn.addView(avgDurationView)
+            
+            // Add a spacer for consistent layout
+            val spacerView = TextView(requireContext())
+            spacerView.text = ""
+            spacerView.textSize = 14f
+            spacerView.setPadding(0, 0, 0, 12)
+            rightColumn.addView(spacerView)
+        } else {
+            // For rep exercises, show duration and average reps as before
+            val durationView = createStatRow("Duration", formatDuration(exerciseStat.totalDuration, isMilliseconds = false), R.color.text_secondary)
+            val avgRepsView = createStatRow("Avg Reps", String.format("%.1f", exerciseStat.averageReps), R.color.text_secondary)
+            rightColumn.addView(durationView)
+            rightColumn.addView(avgRepsView)
+        }
         
         statsGrid.addView(leftColumn)
         statsGrid.addView(rightColumn)
@@ -781,8 +1009,8 @@ class StatisticsFragment : BaseFragment() {
         return card
     }
     
-    private fun formatDuration(milliseconds: Long): String {
-        val seconds = milliseconds / 1000
+    private fun formatDuration(timeValue: Long, isMilliseconds: Boolean = false): String {
+        val seconds = if (isMilliseconds) timeValue / 1000 else timeValue
         val minutes = seconds / 60
         val hours = minutes / 60
         
@@ -790,6 +1018,71 @@ class StatisticsFragment : BaseFragment() {
             hours > 0 -> "${hours}h ${minutes % 60}m"
             minutes > 0 -> "${minutes}m ${seconds % 60}s"
             else -> "${seconds}s"
+        }
+    }
+    
+    private suspend fun createTestPlankData() {
+        try {
+            Log.d("StatisticsFragment", "Creating test plank data...")
+            
+            // Get the current active profile
+            val activeProfile = userProfileViewModel.activeProfile.value
+            if (activeProfile == null) {
+                Log.e("StatisticsFragment", "No active profile found")
+                return
+            }
+            
+            // Get plank exercise
+            val plankExercise = viewModel.getPlankExercise()
+            if (plankExercise == null) {
+                Log.e("StatisticsFragment", "Plank exercise not found")
+                return
+            }
+            
+            Log.d("StatisticsFragment", "Found plank exercise: ID=${plankExercise.id}, name=${plankExercise.name}, type=${plankExercise.type}")
+            
+            // Create test plank sessions
+            val currentTime = System.currentTimeMillis()
+            val testSessions = listOf(
+                com.miamo.core5.model.WorkoutSession(
+                    profileId = activeProfile.id,
+                    exerciseId = plankExercise.id,
+                    reps = null,
+                    durationSeconds = 60, // 1 minute plank
+                    timestamp = currentTime - 86400000, // 1 day ago
+                    notes = "Test plank session 1"
+                ),
+                com.miamo.core5.model.WorkoutSession(
+                    profileId = activeProfile.id,
+                    exerciseId = plankExercise.id,
+                    reps = null,
+                    durationSeconds = 90, // 1.5 minute plank
+                    timestamp = currentTime - 172800000, // 2 days ago
+                    notes = "Test plank session 2"
+                ),
+                com.miamo.core5.model.WorkoutSession(
+                    profileId = activeProfile.id,
+                    exerciseId = plankExercise.id,
+                    reps = null,
+                    durationSeconds = 45, // 45 second plank
+                    timestamp = currentTime - 259200000, // 3 days ago
+                    notes = "Test plank session 3"
+                )
+            )
+            
+            // Insert test sessions
+            testSessions.forEach { session ->
+                viewModel.insertTestSession(session)
+                Log.d("StatisticsFragment", "Inserted test plank session: duration=${session.durationSeconds}s")
+            }
+            
+            Log.d("StatisticsFragment", "Created ${testSessions.size} test plank sessions")
+            
+            // Refresh statistics
+            viewModel.loadStatistics(activeProfile.id)
+            
+        } catch (e: Exception) {
+            Log.e("StatisticsFragment", "Error creating test plank data: ${e.message}", e)
         }
     }
 }

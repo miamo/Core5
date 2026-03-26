@@ -1,5 +1,7 @@
 package com.miamo.core5.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Bundle
@@ -14,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.miamo.core5.ui.BaseFragment
@@ -26,7 +29,11 @@ import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.service.BackupService
 import com.miamo.core5.service.VoiceCommandManager
+import com.miamo.core5.service.TextToSpeechManager
 import com.miamo.core5.MainActivity
+import com.miamo.core5.model.Exercise
+import com.miamo.core5.model.UserProfile
+import androidx.appcompat.widget.AppCompatTextView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -35,6 +42,15 @@ import javax.inject.Inject
 import java.util.Locale
 import android.content.Context
 import android.util.AttributeSet
+import android.os.Build
+import android.media.AudioAttributes
+import android.provider.Settings
+import android.view.WindowManager
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.graphics.Color
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.card.MaterialCardView
 
 /**
  * Custom TextView that properly handles performClick() for accessibility
@@ -44,7 +60,7 @@ class ClickableTextView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : androidx.appcompat.widget.AppCompatTextView(context, attrs, defStyleAttr) {
+) : AppCompatTextView(context, attrs, defStyleAttr) {
     
     override fun performClick(): Boolean {
         // Call the parent implementation first
@@ -60,8 +76,8 @@ class ClickableTextView @JvmOverloads constructor(
 class WorkoutFragment : BaseFragment() {
     private val viewModel: WorkoutViewModel by viewModels()
     private var userProfileViewModel: UserProfileViewModel? = null
-    private var exerciseList: List<com.miamo.core5.model.Exercise> = emptyList()
-    private var selectedExercise: com.miamo.core5.model.Exercise? = null
+    private var exerciseList: List<Exercise> = emptyList()
+    private var selectedExercise: Exercise? = null
     private var lastTimerValue: Int = 60
     private var targetExerciseId: Int = -1
 
@@ -89,11 +105,20 @@ class WorkoutFragment : BaseFragment() {
     private var isVoiceCommandsEnabled = false
     private var currentExerciseName: String? = null
     
-    // Exercise names that support voice commands
-    private val VOICE_COMMAND_EXERCISES = setOf("handstand", "plank", "planks", "handstands")
+    // Text-to-Speech manager for voice announcements
+    private var textToSpeechManager: TextToSpeechManager? = null
+    private var isTextToSpeechEnabled = false
+    
+    // Exercise names that support voice commands (only handstand)
+    private val VOICE_COMMAND_EXERCISES = setOf("handstand", "handstands")
     
     // UI elements - declared as class properties to avoid duplicate findViewById calls
     private lateinit var timerCounter: ClickableTextView
+    private lateinit var voiceCommandButton: MaterialButton
+    private lateinit var voiceCommandButtonLayout: LinearLayout
+    
+    // Flag to track if view is ready for voice command button updates
+    private var isViewReady = false
 
     @Inject
     lateinit var backupService: BackupService
@@ -108,13 +133,13 @@ class WorkoutFragment : BaseFragment() {
     private fun initializeSoundPool() {
         try {
             // Only initialize SoundPool on Android Q+ to avoid ashmem pinning warnings
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 soundPool = SoundPool.Builder()
                     .setMaxStreams(4)
                     .setAudioAttributes(
-                        android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_GAME)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )
                     .build()
@@ -142,7 +167,7 @@ class WorkoutFragment : BaseFragment() {
             }
         } catch (e: Exception) {
             // Log sound pool initialization errors for debugging
-            android.util.Log.w("WorkoutFragment", "Failed to initialize sound pool: ${e.message}", e)
+            Log.w("WorkoutFragment", "Failed to initialize sound pool: ${e.message}", e)
             soundPool = null
         }
     }
@@ -169,26 +194,166 @@ class WorkoutFragment : BaseFragment() {
             
         } catch (e: Exception) {
             // Log automatic counter initialization errors for debugging
-            android.util.Log.w("WorkoutFragment", "Failed to initialize automatic counter: ${e.message}", e)
+            Log.w("WorkoutFragment", "Failed to initialize automatic counter: ${e.message}", e)
             isAutomaticCountingEnabled = false
         }
     }
     
     private fun initializeVoiceCommandManager() {
         try {
-            voiceCommandManager = VoiceCommandManager(requireContext())
-            voiceCommandManager?.initialize()
-            
-            // Setze den Voice Command Callback
-            voiceCommandManager?.onVoiceCommand = { command, action ->
-                handleVoiceCommand(command, action)
+            val hasPermission = voiceCommandManager?.checkMicrophonePermission() == true || 
+                                ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+            if (voiceCommandManager == null) {
+                voiceCommandManager = VoiceCommandManager(requireContext())
+                voiceCommandManager?.initialize() // Initialize the speech recognizer etc.
+                
+                // Set up voice command callback
+                voiceCommandManager?.onVoiceCommand = { command, action ->
+                    handleVoiceCommand(command, action)
+                }
+                Log.d("WorkoutFragment", "Voice Command Manager instantiated and initialized.")
             }
-            
+
+            // Only enable voice commands if permission is granted
+            if (hasPermission) {
+                // Permission exists, but we don't enable voice commands here
+                // The loadSelectedProfile method will handle enabling based on profile settings
+                Log.d("WorkoutFragment", "Voice Command Manager initialized - microphone permission exists.")
+            } else {
+                Log.w("WorkoutFragment", "Voice Command Manager initialized, but microphone permission NOT granted. VCM commands disabled.")
+                voiceCommandManager?.setVoiceCommandsEnabled(false) // Ensure it's off in VCM
+                isVoiceCommandsEnabled = false
+            }
+
         } catch (e: Exception) {
-            // Log voice command manager initialization errors for debugging
-            android.util.Log.w("WorkoutFragment", "Failed to initialize voice command manager: ${e.message}", e)
+            Log.e("WorkoutFragment", "Error initializing/setting up Voice Command Manager: ${e.message}", e)
             isVoiceCommandsEnabled = false
         }
+    }
+    
+    private fun initializeTextToSpeechManager() {
+        try {
+            textToSpeechManager = TextToSpeechManager(requireContext())
+            textToSpeechManager?.initialize()
+            
+            // Setze den Initialisierungs-Callback
+            textToSpeechManager?.onInitialized = { success ->
+                if (success) {
+                    Log.d("WorkoutFragment", "Text-to-Speech Manager erfolgreich initialisiert")
+                    // Aktiviere Text-to-Speech standardmäßig
+                    textToSpeechManager?.setEnabled(true)
+                    isTextToSpeechEnabled = true
+                } else {
+                    Log.e("WorkoutFragment", "Text-to-Speech Manager Initialisierung fehlgeschlagen")
+                    isTextToSpeechEnabled = false
+                }
+            }
+            
+            Log.d("WorkoutFragment", "Text-to-Speech Manager initialisiert")
+        } catch (e: Exception) {
+            Log.e("WorkoutFragment", "Fehler bei Text-to-Speech Manager Initialisierung: ${e.message}", e)
+            textToSpeechManager = null
+            isTextToSpeechEnabled = false
+        }
+    }
+    
+    private fun cleanupVoiceCommandManager() {
+        try {
+            voiceCommandManager?.setContextuallyActive(null, false)
+            voiceCommandManager?.stopListening()
+            voiceCommandManager?.cleanup()
+            voiceCommandManager = null
+            isVoiceCommandsEnabled = false
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to cleanup voice command manager: ${e.message}", e)
+        }
+    }
+    
+    private fun cleanupTextToSpeechManager() {
+        try {
+            textToSpeechManager?.stop()
+            textToSpeechManager?.cleanup()
+            textToSpeechManager = null
+            isTextToSpeechEnabled = false
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to cleanup text-to-speech manager: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Loads the selected profile and manages voice command state based on profile settings and permissions.
+     * Note: This fragment doesn't have a testVoiceButton, but manages the VoiceCommandManager state.
+     * 
+     * @param profile The user profile to load
+     */
+    private fun loadSelectedProfile(profile: UserProfile) {
+        Log.d("WorkoutFragment", "loadSelectedProfile: profile.voiceCommands=${profile.voiceCommands}")
+        
+        if (profile.voiceCommands) {
+            // Check permission before enabling voice commands
+            val hasPermission = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            Log.d("WorkoutFragment", "loadSelectedProfile: hasPermission=$hasPermission")
+            
+            if (hasPermission) {
+                // Ensure VCM is initialized and ready
+                if (voiceCommandManager == null) {
+                    Log.d("WorkoutFragment", "loadSelectedProfile: Initializing VoiceCommandManager")
+                    initializeVoiceCommandManager()
+                }
+                
+                // Initialize Text-to-Speech Manager
+                if (textToSpeechManager == null) {
+                    Log.d("WorkoutFragment", "loadSelectedProfile: Initializing TextToSpeechManager")
+                    initializeTextToSpeechManager()
+                }
+                
+                // Only enable if VCM is properly initialized and has permission
+                if (voiceCommandManager != null) {
+                    voiceCommandManager?.setVoiceCommandsEnabled(true)
+                    isVoiceCommandsEnabled = true
+                    
+                    Log.d("WorkoutFragment", "loadSelectedProfile: VoiceCommandManager initialized, voiceCommandsEnabled=$isVoiceCommandsEnabled")
+                    
+                    // Start voice commands if we have a supported exercise selected
+                    selectedExercise?.let { exercise ->
+                        if (isExerciseVoiceEnabled(exercise.name)) {
+                            Log.d("WorkoutFragment", "loadSelectedProfile: Starting voice commands for exercise: ${exercise.name}")
+                            startVoiceCommands()
+                        }
+                    }
+                    Log.d("WorkoutFragment", "Voice Commands enabled - microphone permission exists and profile setting is on.")
+                } else {
+                    Log.w("WorkoutFragment", "loadSelectedProfile: VoiceCommandManager failed to initialize")
+                }
+            } else {
+                // Permission not granted, even if setting is on.
+                // Initialize VCM but keep commands disabled
+                if (voiceCommandManager == null) {
+                    Log.d("WorkoutFragment", "loadSelectedProfile: Initializing VoiceCommandManager (no permission)")
+                    initializeVoiceCommandManager()
+                }
+                
+                // Initialize Text-to-Speech Manager (doesn't need microphone permission)
+                if (textToSpeechManager == null) {
+                    Log.d("WorkoutFragment", "loadSelectedProfile: Initializing TextToSpeechManager (no permission)")
+                    initializeTextToSpeechManager()
+                }
+                isVoiceCommandsEnabled = false
+                Log.w("WorkoutFragment", "Voice Commands disabled - microphone permission not granted despite profile setting being on.")
+            }
+        } else {
+            // Profile setting is off - cleanup and disable
+            cleanupVoiceCommandManager()
+            cleanupTextToSpeechManager()
+            isVoiceCommandsEnabled = false
+            Log.d("WorkoutFragment", "Voice Commands disabled - profile setting is off.")
+        }
+        
+        Log.d("WorkoutFragment", "loadSelectedProfile: Final state - isVoiceCommandsEnabled=$isVoiceCommandsEnabled, voiceCommandManager=${voiceCommandManager != null}")
+        
+        // Update voice command button state after profile changes
+        updateVoiceCommandButtonState()
     }
     
     private fun startAutomaticCounting() {
@@ -199,7 +364,7 @@ class WorkoutFragment : BaseFragment() {
                 showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
             } catch (e: Exception) {
                 // Log automatic counting start errors for debugging
-                android.util.Log.w("WorkoutFragment", "Failed to start automatic counting: ${e.message}", e)
+                Log.w("WorkoutFragment", "Failed to start automatic counting: ${e.message}", e)
                 isAutomaticCountingEnabled = false
             }
         }
@@ -211,7 +376,7 @@ class WorkoutFragment : BaseFragment() {
             
         } catch (e: Exception) {
             // Log automatic counting stop errors for debugging
-            android.util.Log.w("WorkoutFragment", "Failed to stop automatic counting: ${e.message}", e)
+            Log.w("WorkoutFragment", "Failed to stop automatic counting: ${e.message}", e)
         }
     }
     
@@ -219,30 +384,67 @@ class WorkoutFragment : BaseFragment() {
         currentExerciseName = exerciseName
         val shouldActivate = exerciseName != null && isExerciseVoiceEnabled(exerciseName)
         
+        Log.d("WorkoutFragment", "updateVoiceCommandContext: exerciseName=$exerciseName, shouldActivate=$shouldActivate, isVoiceCommandsEnabled=$isVoiceCommandsEnabled")
+        
         voiceCommandManager?.setContextuallyActive(exerciseName, shouldActivate)
         
         if (shouldActivate && isVoiceCommandsEnabled) {
-            showSnackbar("Voice commands aktiviert für $exerciseName - Sag 'count rep' oder 'stop timer'!")
+            // Voice commands are now only prepared, not automatically activated
+            // The user must manually activate them via the button
+            Log.d("WorkoutFragment", "Voice commands prepared for $exerciseName - waiting for user activation")
         }
+        
+        // Update the voice command button state
+        updateVoiceCommandButtonState()
     }
     
     private fun isExerciseVoiceEnabled(exerciseName: String): Boolean {
         val exerciseLower = exerciseName.lowercase()
-        return VOICE_COMMAND_EXERCISES.any { supportedExercise ->
+        val result = VOICE_COMMAND_EXERCISES.any { supportedExercise ->
             exerciseLower.contains(supportedExercise)
+        }
+        Log.d("WorkoutFragment", "isExerciseVoiceEnabled: exerciseName='$exerciseName', exerciseLower='$exerciseLower', result=$result")
+        // Only handstand exercises support voice commands
+        return result
+    }
+    
+    private fun prepareVoiceCommands() {
+        if (isVoiceCommandsEnabled && voiceCommandManager != null) {
+            try {
+                // Voice Commands werden jetzt kontextuell durch updateVoiceCommandContext() gesteuert
+                updateVoiceCommandContext(currentExerciseName)
+                
+                // Update button state after preparing
+                updateVoiceCommandButtonState()
+            } catch (e: Exception) {
+                // Log voice command preparation errors for debugging
+                Log.w("WorkoutFragment", "Failed to prepare voice commands: ${e.message}", e)
+                isVoiceCommandsEnabled = false
+            }
+        } else {
+            
+            if (!isVoiceCommandsEnabled) {
+                showSnackbar("Voice commands not enabled in profile")
+            }
+            if (voiceCommandManager == null) {
+                showSnackbar("Voice command manager not initialized")
+            }
         }
     }
     
     private fun startVoiceCommands() {
         if (isVoiceCommandsEnabled && voiceCommandManager != null) {
             try {
-                // Voice Commands werden jetzt kontextuell durch updateVoiceCommandContext() gesteuert
-                updateVoiceCommandContext(currentExerciseName)
+                // Start listening for voice commands
+                voiceCommandManager?.startListening()
                 
-                showSnackbar("Voice commands bereit für unterstützte Übungen (Handstand, Plank)")
+                showSnackbar("Voice commands aktiviert - Höre auf Befehle")
+                
+                // Update button state after starting
+                updateVoiceCommandButtonState()
             } catch (e: Exception) {
                 // Log voice command start errors for debugging
-                android.util.Log.w("WorkoutFragment", "Failed to start voice commands: ${e.message}", e)
+                Log.w("WorkoutFragment", "Failed to start voice commands: ${e.message}", e)
                 isVoiceCommandsEnabled = false
             }
         } else {
@@ -262,8 +464,11 @@ class WorkoutFragment : BaseFragment() {
             voiceCommandManager?.setContextuallyActive(null, false)
             voiceCommandManager?.stopListening()
             
+            // Update button state after stopping
+            updateVoiceCommandButtonState()
+            
         } catch (e: Exception) {
-            android.util.Log.w("WorkoutFragment", "Failed to stop voice commands: ${e.message}", e)
+            Log.w("WorkoutFragment", "Failed to stop voice commands: ${e.message}", e)
         }
     }
     
@@ -306,53 +511,69 @@ class WorkoutFragment : BaseFragment() {
     
     private fun handleVoiceCommand(command: String, action: String) {
         try {
+            // Safety check: ensure we have a selected exercise
+            if (selectedExercise == null) {
+                showSnackbar("No exercise selected. Please select an exercise first.")
+                return
+            }
+            
             when (action) {
                 "start_workout" -> {
-                    if (!viewModel.isWorkoutMode.value) {
+                    // For timed exercises (like plank), start the timer
+                    if (selectedExercise?.type == "timed") {
+                        viewModel.startCountdown()
+                        showSnackbar("Voice command: Workout started!")
+                    } else if (viewModel.isWorkoutMode.value != true) {
+                        // For rep exercises, start workout mode
                         viewModel.startWorkoutMode()
                         acquireWakeLock()
                         showSnackbar("Voice command: Workout started!")
                     }
                 }
                 "stop_workout" -> {
-                    if (viewModel.isWorkoutMode.value) {
+                    if (viewModel.isWorkoutMode.value == true) {
                         viewModel.endWorkoutMode()
                         releaseWakeLock()
                         showSnackbar("Voice command: Workout stopped!")
                     }
                 }
                 "start_timer" -> {
-                    if (!viewModel.isWorkoutMode.value) {
+                    // For timed exercises, start the timer directly without countdown
+                    if (selectedExercise?.type == "timed") {
+                        viewModel.startTimer()
+                        showSnackbar("Voice command: Timer started!")
+                    } else if (viewModel.isWorkoutMode.value != true) {
+                        // For rep exercises, start workout mode instead
                         viewModel.startWorkoutMode()
                         acquireWakeLock()
-                        showSnackbar("Voice command: Timer started!")
+                        showSnackbar("Voice command: Workout started!")
                     }
                 }
                 "stop_timer" -> {
-                    if (viewModel.isWorkoutMode.value) {
+                    // For timed exercises (like plank), pause the timer
+                    if (selectedExercise?.type == "timed" && viewModel.isTimerRunning.value == true) {
+                        viewModel.pauseTimer()
+                        showSnackbar("Voice command: Timer stopped!")
+                    } else if (viewModel.isWorkoutMode.value == true) {
+                        // For workout mode, end the workout
                         viewModel.endWorkoutMode()
                         releaseWakeLock()
-                        showSnackbar("Voice command: Timer stopped!")
+                        showSnackbar("Voice command: Workout stopped!")
                     }
                 }
-                "pause_workout" -> {
-                    // Pause the workout timer
-                    showSnackbar("Voice command: Workout paused!")
-                }
+
                 "pause_timer" -> {
-                    // Pause the workout timer
-                    showSnackbar("Voice command: Timer paused!")
+                    // For timed exercises, pause the timer
+                    if (selectedExercise?.type == "timed" && viewModel.isTimerRunning.value == true) {
+                        viewModel.pauseTimer()
+                        showSnackbar("Voice command: Timer paused!")
+                    } else {
+                        showSnackbar("Voice command: Timer paused!")
+                    }
                 }
-                "next_exercise" -> {
-                    // Move to next exercise
-                    showSnackbar("Voice command: Next exercise!")
-                }
-                "previous_exercise" -> {
-                    // Move to previous exercise
-                    showSnackbar("Voice command: Previous exercise!")
-                }
+
                 "finish_workout" -> {
-                    if (viewModel.isWorkoutMode.value) {
+                    if (viewModel.isWorkoutMode.value == true) {
                         viewModel.endWorkoutMode()
                         releaseWakeLock()
                         showSnackbar("Voice command: Workout finished!")
@@ -396,7 +617,7 @@ class WorkoutFragment : BaseFragment() {
     private fun createSimpleBeepSound(): MediaPlayer? {
         return try {
             // Create a simple beep using system notification sound
-            val notification = android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
+            val notification = Settings.System.DEFAULT_NOTIFICATION_URI
             val mediaPlayer = MediaPlayer.create(requireContext(), notification)
             
             // Set error listener to prevent crashes
@@ -420,7 +641,7 @@ class WorkoutFragment : BaseFragment() {
 
     private fun acquireWakeLock() {
         try {
-            val powerManager = requireContext().getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
+            val powerManager = requireContext().getSystemService(Context.POWER_SERVICE) as PowerManager
             
             // Acquire CPU wake lock for workout processing
             wakeLock = powerManager.newWakeLock(
@@ -430,7 +651,7 @@ class WorkoutFragment : BaseFragment() {
             wakeLock?.acquire(10*60*1000L) // 10 minutes timeout
             
             // Use modern FLAG_KEEP_SCREEN_ON to keep screen on
-            requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            requireActivity().window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             
             // Start screen timeout job to remove flag after 5 minutes
             startScreenTimeoutJob()
@@ -455,7 +676,7 @@ class WorkoutFragment : BaseFragment() {
             
             // Remove FLAG_KEEP_SCREEN_ON
             try {
-                requireActivity().window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 
             } catch (e: Exception) {
                 // Log window flag clearing errors for debugging
@@ -485,7 +706,7 @@ class WorkoutFragment : BaseFragment() {
                     
                     // Remove FLAG_KEEP_SCREEN_ON after timeout
                     try {
-                        requireActivity().window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         
                     } catch (e: Exception) {
                         // Log window flag clearing errors for debugging
@@ -517,7 +738,7 @@ class WorkoutFragment : BaseFragment() {
             
             // Re-add FLAG_KEEP_SCREEN_ON to extend screen timeout
             try {
-                requireActivity().window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                requireActivity().window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 
             } catch (e: Exception) {
                 // Log window flag adding errors for debugging
@@ -616,10 +837,22 @@ class WorkoutFragment : BaseFragment() {
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
 
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
-        val progressBar = view.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.progress_workout)
+        val progressBar = view.findViewById<LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
         val textRoundProgress = view.findViewById<TextView>(R.id.text_round_progress)
-        val layoutWorkoutProgress = view.findViewById<com.google.android.material.card.MaterialCardView>(R.id.layout_workout_progress)
+        val layoutWorkoutProgress = view.findViewById<MaterialCardView>(R.id.layout_workout_progress)
+        
+        // Voice command button
+        voiceCommandButton = view.findViewById<MaterialButton>(R.id.button_voice_command)
+        voiceCommandButtonLayout = view.findViewById<LinearLayout>(R.id.layout_voice_command_button)
+        
+        // Mark view as ready for voice command button updates
+        isViewReady = true
+        
+        // Trigger any pending voice command button updates now that view is ready
+        if (selectedExercise != null && voiceCommandManager != null) {
+            updateVoiceCommandButtonState()
+        }
 
         // Countdown overlay elements
         val countdownOverlay = view.findViewById<LinearLayout>(R.id.countdown_overlay)
@@ -638,30 +871,14 @@ class WorkoutFragment : BaseFragment() {
         // Initialize automatic counter for pocket detection
         initializeAutomaticCounter()
         
-        // Initialize voice command manager for hands-free control
-        initializeVoiceCommandManager()
+        // Voice command manager will be initialized in loadSelectedProfile based on profile settings and permissions
         
         // Observe user profile to enable/disable voice commands
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 getUserProfileViewModel().activeProfile.collectLatest { profile ->
-                    profile?.let { _ ->
-                        
-                        if (false && !isVoiceCommandsEnabled) { // Voice commands disabled for now
-                            isVoiceCommandsEnabled = true
-                            
-                            // Start voice commands if we have a supported exercise selected
-                            selectedExercise?.let { exercise ->
-                                if (exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
-                                    startVoiceCommands()
-                                    
-                                }
-                            }
-                        } else if (false && isVoiceCommandsEnabled) { // Voice commands disabled for now
-                            isVoiceCommandsEnabled = false
-                            stopVoiceCommands()
-                            
-                        }
+                    profile?.let { activeProfile ->
+                        loadSelectedProfile(activeProfile)
                     }
                 }
             }
@@ -672,6 +889,11 @@ class WorkoutFragment : BaseFragment() {
         if (profileId != null) {
             viewModel.setProfileId(profileId)
             Log.d("WorkoutFragment", "Profile ID set to: $profileId")
+            
+            // Load the current profile to initialize voice commands
+            getUserProfileViewModel().activeProfile.value?.let { profile ->
+                loadSelectedProfile(profile)
+            }
         } else {
             Log.e("WorkoutFragment", "No active profile found")
         }
@@ -696,18 +918,18 @@ class WorkoutFragment : BaseFragment() {
         timerCounter.setOnTouchListener { _, event ->
             if (selectedExercise?.type == "rep") {
                 when (event.action) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
+                    MotionEvent.ACTION_DOWN -> {
                         // Visual feedback on touch down
                         timerCounter.alpha = 0.8f
                         true
                     }
-                    android.view.MotionEvent.ACTION_UP -> {
+                    MotionEvent.ACTION_UP -> {
                         // Increment on touch up based on exercise type
                         when (selectedExercise?.name?.lowercase()) {
                             "push-ups" -> {
                                 extendScreenTimeout() // Extend screen timeout on touch interaction
                                 viewModel.incrementRep()
-                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                 timerCounter.alpha = 1.0f
                                 playPushupSound()
                                 // Note: performClick() removed to prevent double counting
@@ -715,7 +937,7 @@ class WorkoutFragment : BaseFragment() {
                             "squats" -> {
                                 extendScreenTimeout() // Extend screen timeout on touch interaction
                                 viewModel.incrementRep()
-                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                 timerCounter.alpha = 1.0f
                                 playSquatSound()
                                 // Note: performClick() removed to prevent double counting
@@ -723,7 +945,7 @@ class WorkoutFragment : BaseFragment() {
                             "pull-ups" -> {
                                 extendScreenTimeout() // Extend screen timeout on touch interaction
                                 viewModel.incrementRep()
-                                timerCounter.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                timerCounter.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                 timerCounter.alpha = 1.0f
                                 playPullupSound()
                                 // Note: performClick() removed to prevent double counting
@@ -731,7 +953,7 @@ class WorkoutFragment : BaseFragment() {
                         }
                         true
                     }
-                    android.view.MotionEvent.ACTION_MOVE -> {
+                    MotionEvent.ACTION_MOVE -> {
                         // Continue to track movement for better sensitivity
                         true
                     }
@@ -744,7 +966,7 @@ class WorkoutFragment : BaseFragment() {
 
         // Workout mode button
         buttonWorkoutMode.setOnClickListener {
-            if (viewModel.isWorkoutMode.value) {
+            if (viewModel.isWorkoutMode.value == true) {
                 // Log the workout before ending
                 val workoutProfileId = getUserProfileViewModel().activeProfile.value?.id
                 if (workoutProfileId != null) {
@@ -798,11 +1020,8 @@ class WorkoutFragment : BaseFragment() {
                         isAutomaticCountingEnabled = false
                         stopAutomaticCounting()
                     }
-                    // Enable voice commands for supported exercises if enabled in profile
-                    if (isVoiceCommandsEnabled) {
-                        startVoiceCommands()
-                        
-                    }
+                    // Voice commands are now only prepared, not automatically started
+                    // The user must manually activate them via the button
                 } else {
                     // Disable voice commands for unsupported exercises
                     if (isVoiceCommandsEnabled) {
@@ -812,6 +1031,8 @@ class WorkoutFragment : BaseFragment() {
                 }
                 workoutTimer.visibility = View.VISIBLE
                 
+                // Update voice command button state
+                updateVoiceCommandButtonState()
                 
                 // Enable touch-to-count for push-ups and squats, disable for other exercises
                 when (selectedExercise?.name?.lowercase()) {
@@ -878,12 +1099,14 @@ class WorkoutFragment : BaseFragment() {
                 timerCounter.elevation = 0f
                 touchIndicator.visibility = View.GONE
                 
+                // Hide voice command button for non-rep exercises
+                voiceCommandButtonLayout.visibility = View.GONE
             }
         }
 
         // Helper to update UI on exercise selection
         fun selectExercise(
-            exercise: com.miamo.core5.model.Exercise,
+            exercise: Exercise,
             pictogram: ImageView,
             name: TextView,
             buttonIncrement: MaterialButton,
@@ -892,9 +1115,7 @@ class WorkoutFragment : BaseFragment() {
             workoutTimer: TextView
         ) {
             
-            
-            
-            
+            Log.d("WorkoutFragment", "selectExercise: ${exercise.name} (${exercise.type})")
             
             selectedExercise = exercise
             name.text = exercise.name
@@ -914,15 +1135,19 @@ class WorkoutFragment : BaseFragment() {
             updateCounterButtons()
             
             // Check if voice commands should be enabled for this exercise
-            val supportsVoiceCommands = exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")
+            val supportsVoiceCommands = isExerciseVoiceEnabled(exercise.name)
+            Log.d("WorkoutFragment", "selectExercise: supportsVoiceCommands=$supportsVoiceCommands, isVoiceCommandsEnabled=$isVoiceCommandsEnabled")
+            
             if (supportsVoiceCommands && isVoiceCommandsEnabled) {
-                startVoiceCommands()
+                Log.d("WorkoutFragment", "selectExercise: Preparing voice commands for ${exercise.name} - user must manually activate")
+                prepareVoiceCommands()
                 
             } else if (!supportsVoiceCommands && isVoiceCommandsEnabled) {
+                Log.d("WorkoutFragment", "selectExercise: Stopping voice commands for ${exercise.name}")
                 stopVoiceCommands()
                 
             } else if (supportsVoiceCommands && !isVoiceCommandsEnabled) {
-                
+                Log.d("WorkoutFragment", "selectExercise: Voice commands supported but not enabled for ${exercise.name}")
             }
             
             // Update the rep count display for the new exercise
@@ -947,7 +1172,8 @@ class WorkoutFragment : BaseFragment() {
             // Don't reset timer display - preserve current state
             // The timer observers will update the display based on current state
             
-            
+            // Update voice command button state for the new exercise
+            updateVoiceCommandButtonState()
             
             
         }
@@ -1060,6 +1286,10 @@ class WorkoutFragment : BaseFragment() {
                         timerCounter.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
                         lastTimerValue = seconds
                         
+                        // Announce plank time at specific intervals
+                        if (selectedExercise?.name?.lowercase()?.contains("plank") == true) {
+                            textToSpeechManager?.announcePlankTime(seconds)
+                        }
                     }
                 }
             }
@@ -1204,6 +1434,12 @@ class WorkoutFragment : BaseFragment() {
                 }
             
         }
+        
+        // Voice command button click listener
+        voiceCommandButton.setOnClickListener {
+            extendScreenTimeout() // Extend screen timeout on user interaction
+            toggleVoiceCommands()
+        }
         // Observe log success and show confirmation
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -1305,12 +1541,18 @@ class WorkoutFragment : BaseFragment() {
         super.onPause()
         // Stoppe Voice Commands wenn Fragment nicht sichtbar ist
         voiceCommandManager?.setContextuallyActive(null, false)
+        
+        // Update voice command button state
+        updateVoiceCommandButtonState()
     }
     
     override fun onResume() {
         super.onResume()
         // Reaktiviere Voice Commands für die aktuelle Übung
         updateVoiceCommandContext(currentExerciseName)
+        
+        // Update voice command button state
+        updateVoiceCommandButtonState()
     }
     
     override fun onDestroyView() {
@@ -1323,6 +1565,13 @@ class WorkoutFragment : BaseFragment() {
         // Stop voice commands
         stopVoiceCommands()
         voiceCommandManager?.cleanup()
+        
+        // Stop text-to-speech
+        textToSpeechManager?.stop()
+        textToSpeechManager?.cleanup()
+        
+        // Update voice command button state
+        updateVoiceCommandButtonState()
         
         // Clean up SoundPool
         soundPool?.let { pool ->
@@ -1410,12 +1659,89 @@ class WorkoutFragment : BaseFragment() {
         try {
             view?.let { v ->
                 Snackbar.make(v, getString(R.string.workout_completed), Snackbar.LENGTH_LONG)
-                    .setBackgroundTint(android.graphics.Color.parseColor("#4CAF50"))
-                    .setTextColor(android.graphics.Color.WHITE)
+                                    .setBackgroundTint(Color.parseColor("#4CAF50"))
+                .setTextColor(Color.WHITE)
                     .show()
             }
         } catch (e: Exception) {
             Log.w("WorkoutFragment", "Failed to show workout completion message: ${e.message}", e)
+        }
+    }
+    
+    private fun toggleVoiceCommands() {
+        try {
+            if (voiceCommandManager?.isVoiceCommandsEnabled() == true && voiceCommandManager != null) {
+                // Toggle voice commands on/off
+                if (voiceCommandManager?.isListening() == true) {
+                    // Stop listening
+                    voiceCommandManager?.stopListening()
+                    voiceCommandButton.text = getString(R.string.activate_voice_commands)
+                    showSnackbar(getString(R.string.voice_commands_inactive))
+                } else {
+                    // Start listening
+                    voiceCommandManager?.startListening()
+                    voiceCommandButton.text = getString(R.string.deactivate_voice_commands)
+                    showSnackbar(getString(R.string.voice_commands_active))
+                }
+                
+                // Update button state after toggle
+                updateVoiceCommandButtonState()
+            } else {
+                // Voice commands not available
+                val message = if (voiceCommandManager == null) {
+                    "Voice command manager not initialized"
+                } else if (voiceCommandManager?.isVoiceCommandsEnabled() != true) {
+                    "Voice commands not enabled in profile settings"
+                } else {
+                    "Voice commands not available. Check microphone permission and profile settings."
+                }
+                showSnackbar(message)
+                Log.w("WorkoutFragment", "Voice commands not available: $message")
+            }
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to toggle voice commands: ${e.message}", e)
+            showSnackbar("Error toggling voice commands")
+        }
+    }
+    
+    private fun updateVoiceCommandButtonState() {
+        try {
+            // Check if view is ready for updates
+            if (!isViewReady) {
+                Log.w("WorkoutFragment", "View not ready yet, deferring voice command button update")
+                return
+            }
+            
+            val isHandstand = selectedExercise?.name?.lowercase() in listOf("handstand", "handstands")
+            val voiceCommandsEnabled = voiceCommandManager?.isVoiceCommandsEnabled() == true
+            val voiceManagerInitialized = voiceCommandManager != null
+            
+            // Log voice command button state update
+            Log.d("WorkoutFragment", "updateVoiceCommandButtonState: isHandstand=$isHandstand, voiceCommandsEnabled=$voiceCommandsEnabled, voiceManagerInitialized=$voiceManagerInitialized")
+            
+            if (isHandstand && voiceCommandsEnabled && voiceManagerInitialized) {
+                voiceCommandButtonLayout.visibility = View.VISIBLE
+                
+                // Update button text based on current listening state
+                voiceCommandButton.text = if (voiceCommandManager?.isListening() == true) {
+                    getString(R.string.deactivate_voice_commands)
+                } else {
+                    getString(R.string.activate_voice_commands)
+                }
+                
+                Log.d("WorkoutFragment", "Voice command button visible for handstand exercise")
+            } else {
+                voiceCommandButtonLayout.visibility = View.GONE
+                
+                if (isHandstand) {
+                    Log.d("WorkoutFragment", "Voice command button hidden for handstand: voiceCommandsEnabled=$voiceCommandsEnabled, voiceManagerInitialized=$voiceManagerInitialized")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("WorkoutFragment", "Failed to update voice command button state: ${e.message}", e)
+            if (isViewReady) {
+                voiceCommandButtonLayout.visibility = View.GONE
+            }
         }
     }
 }

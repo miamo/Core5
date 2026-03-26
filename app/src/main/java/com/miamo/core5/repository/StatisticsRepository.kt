@@ -183,6 +183,25 @@ class StatisticsRepository @Inject constructor(
                 val averageReps = if (totalSessions > 0) totalReps.toFloat() / totalSessions else 0f
                 val averageDuration = if (totalSessions > 0) totalDuration.toFloat() / totalSessions else 0f
                 
+            // Log detailed information for plank exercise
+            if (exercise.name.lowercase() == "plank") {
+                Log.d("StatisticsRepository", "Plank exercise stats: sessions=$totalSessions, totalDuration=$totalDuration seconds, averageDuration=$averageDuration")
+                Log.d("StatisticsRepository", "Plank exercise ID: ${exercise.id}, type: ${exercise.type}")
+                sessionsForExercise.forEach { session ->
+                    Log.d("StatisticsRepository", "Plank session: exerciseId=${session.exerciseId}, duration=${session.durationSeconds}s, timestamp=${session.timestamp}, profileId=${session.profileId}")
+                }
+                
+                // Also log all sessions in database for debugging
+                val allPlankSessions = workoutSessionDao.getSessionsForProfile(profileId).filter { session ->
+                    val sessionExercise = exercises.find { it.id == session.exerciseId }
+                    sessionExercise?.name?.lowercase() == "plank"
+                }
+                Log.d("StatisticsRepository", "All plank sessions in database for profile $profileId: ${allPlankSessions.size}")
+                allPlankSessions.forEach { session ->
+                    Log.d("StatisticsRepository", "DB Plank session: exerciseId=${session.exerciseId}, duration=${session.durationSeconds}s, timestamp=${session.timestamp}")
+                }
+            }
+                
                 // Get last workout date
                 val lastWorkoutDate = if (sessionsForExercise.isNotEmpty()) {
                     sessionsForExercise.maxOfOrNull { it.timestamp } ?: 0L
@@ -229,6 +248,25 @@ class StatisticsRepository @Inject constructor(
         } catch (e: Exception) {
             Log.e("StatisticsRepository", "Failed to get progress data: ${e.message}", e)
             ProgressData(metric = metric)
+        }
+    }
+    
+    // Helper functions for testing (temporary)
+    suspend fun getAllExercises(): List<Exercise> = withContext(Dispatchers.IO) {
+        try {
+            exerciseDao.getAll()
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get all exercises: ${e.message}", e)
+            emptyList()
+        }
+    }
+    
+    suspend fun insertTestSession(session: WorkoutSession) = withContext(Dispatchers.IO) {
+        try {
+            workoutSessionDao.insert(session)
+            Log.d("StatisticsRepository", "Inserted test session: exerciseId=${session.exerciseId}, duration=${session.durationSeconds}s")
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to insert test session: ${e.message}", e)
         }
     }
     

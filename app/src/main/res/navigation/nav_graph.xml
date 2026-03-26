@@ -46,7 +46,11 @@
         android:label="Settings">
         <action
             android:id="@+id/action_settings_to_calibration"
-            app:destination="@id/calibrationFragment" />
+            app:destination="@id/calibrationFragment"
+            app:enterAnim="@anim/nav_default_enter_anim"
+            app:exitAnim="@anim/nav_default_exit_anim"
+            app:popEnterAnim="@anim/nav_default_pop_enter_anim"
+            app:popExitAnim="@anim/nav_default_pop_exit_anim" />
         <action
             android:id="@+id/action_settings_to_user_profile"
             app:destination="@id/userProfileFragment" />
@@ -62,7 +66,11 @@
             android:defaultValue="-1L" />
         <action
             android:id="@+id/action_userProfileFragment_to_settings"
-            app:destination="@id/nav_settings" />
+            app:destination="@id/nav_settings"
+            app:enterAnim="@anim/nav_default_enter_anim"
+            app:exitAnim="@anim/nav_default_exit_anim"
+            app:popEnterAnim="@anim/nav_default_pop_enter_anim"
+            app:popExitAnim="@anim/nav_default_pop_exit_anim" />
     </fragment>
 
     <fragment

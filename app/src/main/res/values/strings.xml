@@ -86,6 +86,10 @@
     <string name="voice_command_recognized">Voice command recognized: %1$s</string>
     <string name="voice_command_error">Voice command error</string>
     <string name="microphone_permission_required">Microphone permission required for voice commands</string>
+    <string name="activate_voice_commands">Activate Voice Commands</string>
+    <string name="deactivate_voice_commands">Deactivate Voice Commands</string>
+    <string name="voice_commands_active">Voice commands active for handstand</string>
+    <string name="voice_commands_inactive">Voice commands inactive</string>
     
     <string name="profile_selected">Profile \'%1$s\' selected</string>
     <string name="profile_deleted">Profile \'%1$s\' deleted</string>
@@ -133,6 +137,8 @@
     <string name="update_calibration">Update Calibration</string>
     <string name="not_calibrated_exercise">Not calibrated: %1$s\n</string>
     <string name="calibrate">Calibrate</string>
+    <string name="stop_calibration">Stop Calibration</string>
+    <string name="calibrating_exercise">Calibrating: %1$s</string>
     
 
     
@@ -359,4 +365,7 @@
     <!-- Exercise Error Messages -->
     <string name="exercise_not_found">Exercise Not Found</string>
     <string name="exercise_not_found_description">The requested exercise could not be found in the database.</string>
+    
+    <!-- Widget -->
+    <string name="pullup_widget_description">Track your daily pull-up reps with a quick-access home screen widget</string>
 </resources>

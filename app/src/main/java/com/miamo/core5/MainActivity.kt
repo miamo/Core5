@@ -1,7 +1,9 @@
 package com.miamo.core5
 
 import android.Manifest
+import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -12,15 +14,16 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.service.BackupService
 import com.miamo.core5.util.PermissionManager
+import com.miamo.core5.util.StoragePermissionManager
 import com.miamo.core5.util.LanguageManager
 import dagger.hilt.android.AndroidEntryPoint
-import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.miamo.core5.ui.UserProfileViewModel
 import androidx.activity.viewModels
+import androidx.activity.OnBackPressedCallback
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -43,6 +46,23 @@ class MainActivity : AppCompatActivity() {
             Snackbar.make(
                 findViewById(android.R.id.content),
                 "Microphone permission is required for voice commands. You can enable it in app settings.",
+                Snackbar.LENGTH_LONG
+            ).show()
+        }
+    }
+    
+    // Permission launcher for storage access
+    private val storagePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            // Storage permission granted, backups can work properly
+            Log.d("MainActivity", "Storage permission granted")
+        } else {
+            // Storage permission denied, show message to user
+            Snackbar.make(
+                findViewById(android.R.id.content),
+                "Storage permission is recommended for reliable backups. You can enable it in app settings.",
                 Snackbar.LENGTH_LONG
             ).show()
         }
@@ -77,13 +97,41 @@ class MainActivity : AppCompatActivity() {
             bottomNav.visibility = View.GONE
         }
 
+        // Set up proper back button handling
+        setupBackButtonHandling()
+
         // Check and request RECORD_AUDIO permission for voice commands
         checkAudioPermission()
+        
+        // Check and request storage permission for reliable backups
+        checkStoragePermission()
         
         // Check for and restore backup data on app start (delayed to ensure Hilt is ready)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             checkAndRestoreBackup()
         }, 1000) // Delay by 1 second
+    }
+    
+    private fun setupBackButtonHandling() {
+        // Handle back button presses more gracefully
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                try {
+                    // Check if we can navigate back in the navigation graph
+                    if (navController.currentBackStackEntry?.destination?.id != navController.graph.startDestinationId) {
+                        // Navigate back within the navigation graph
+                        navController.navigateUp()
+                    } else {
+                        // We're at the start destination, handle app exit
+                        finish()
+                    }
+                } catch (e: Exception) {
+                    // Fallback: just finish the activity
+                    android.util.Log.w("MainActivity", "Error handling back button: ${e.message}")
+                    finish()
+                }
+            }
+        })
     }
 
     private fun checkAndRestoreBackup() {
@@ -91,27 +139,45 @@ class MainActivity : AppCompatActivity() {
             try {
                 // Safely check if backup service is initialized
                 if (!::backupService.isInitialized) {
+                    android.util.Log.w("MainActivity", "Backup service not initialized, skipping auto-restore")
                     return@launch
                 }
                 
-                // List all available backups for debugging (commented out to avoid unused variable warning)
-                // val allBackups = backupService.listAllBackups(this@MainActivity)
+                // Wait a bit longer for the app to fully initialize
+                kotlinx.coroutines.delay(3000) // Increased delay for better initialization
+                
+                android.util.Log.d("MainActivity", "Starting backup check and restore process...")
                 
                 // Check if there's backup data available
                 val hasBackup = backupService.hasBackupData(this@MainActivity)
+                android.util.Log.d("MainActivity", "Has backup data: $hasBackup")
                 
                 if (hasBackup) {
                     val latestBackup = backupService.getLatestBackup(this@MainActivity)
+                    android.util.Log.d("MainActivity", "Latest backup path: $latestBackup")
                     
                     if (latestBackup != null) {
                         // Check if we have any current data
                         val hasCurrentData = backupService.hasCurrentData()
+                        android.util.Log.d("MainActivity", "Has current data: $hasCurrentData")
                         
+                        // Always try to restore if no current data, or if this is a fresh install
                         if (!hasCurrentData) {
+                            android.util.Log.d("MainActivity", "No current data found, attempting to restore backup")
+                            
+                            runOnUiThread {
+                                Snackbar.make(
+                                    findViewById(android.R.id.content),
+                                    "Found backup data. Restoring your workout history...",
+                                    Snackbar.LENGTH_LONG
+                                ).show()
+                            }
+                            
                             // Restore backup data
                             val result = backupService.restoreBackup(this@MainActivity, latestBackup)
                             result.fold(
                                 onSuccess = {
+                                    android.util.Log.d("MainActivity", "Backup restored successfully")
                                     runOnUiThread {
                                         Snackbar.make(
                                             findViewById(android.R.id.content),
@@ -121,21 +187,50 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 },
                                 onFailure = { exception ->
+                                    android.util.Log.e("MainActivity", "Failed to restore backup", exception)
                                     runOnUiThread {
                                         Snackbar.make(
                                             findViewById(android.R.id.content),
-                                            "Failed to restore backup: ${exception.message}",
+                                            "Failed to restore backup: ${exception.message}. You can try manual restore in Statistics.",
                                             Snackbar.LENGTH_LONG
                                         ).show()
                                     }
                                 }
                             )
+                        } else {
+                            android.util.Log.d("MainActivity", "Current data exists, skipping auto-restore")
+                            runOnUiThread {
+                                Snackbar.make(
+                                    findViewById(android.R.id.content),
+                                    "Backup data found but current data exists. Use Statistics tab for manual restore if needed.",
+                                    Snackbar.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    } else {
+                        android.util.Log.d("MainActivity", "No backup file found despite hasBackupData returning true")
+                        runOnUiThread {
+                            Snackbar.make(
+                                findViewById(android.R.id.content),
+                                "Backup detection issue. Check Statistics tab for manual restore.",
+                                Snackbar.LENGTH_SHORT
+                            ).show()
                         }
                     }
+                } else {
+                    android.util.Log.d("MainActivity", "No backup data available")
+                    // Don't show message to user for no backup - this is normal for new users
                 }
             } catch (e: Exception) {
                 // Log auto restore errors for debugging but don't show to user
                 android.util.Log.w("MainActivity", "Auto restore failed: ${e.message}", e)
+                runOnUiThread {
+                    Snackbar.make(
+                        findViewById(android.R.id.content),
+                        "Backup check failed. Check Statistics tab for manual restore.",
+                        Snackbar.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -144,6 +239,14 @@ class MainActivity : AppCompatActivity() {
         if (!PermissionManager.hasRecordAudioPermission(this)) {
             // Request permission if not granted
             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    
+    private fun checkStoragePermission() {
+        if (!StoragePermissionManager.hasStoragePermission(this)) {
+            // Request appropriate storage permission based on Android version
+            val permission = StoragePermissionManager.getRequiredStoragePermission()
+            storagePermissionLauncher.launch(permission)
         }
     }
 

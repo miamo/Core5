@@ -138,6 +138,9 @@ dependencies {
     // Google Play Services base for availability checking
     implementation(libs.play.services.base)
     
+    // WorkManager for background tasks
+    implementation(libs.androidx.work.runtime.ktx)
+    
     // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

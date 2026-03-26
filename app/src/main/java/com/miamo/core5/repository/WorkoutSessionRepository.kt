@@ -32,4 +32,12 @@ class WorkoutSessionRepository(private val workoutSessionDao: WorkoutSessionDao)
     
     suspend fun deleteSession(session: WorkoutSession) = workoutSessionDao.delete(session)
     suspend fun deleteAllSessions() = workoutSessionDao.deleteAll()
+
+    suspend fun getTotalRepsForExerciseSince(profileId: Long, exerciseId: Int, sinceTimestamp: Long): Int {
+        return workoutSessionDao.getTotalRepsForExerciseSince(profileId, exerciseId, sinceTimestamp)
+    }
+
+    suspend fun getPullUpRepsForProfileSince(profileId: Long, sinceTimestamp: Long): Int {
+        return workoutSessionDao.getPullUpRepsForProfileSince(profileId, sinceTimestamp)
+    }
 }

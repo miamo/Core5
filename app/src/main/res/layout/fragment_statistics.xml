@@ -154,6 +154,26 @@
                         android:stateListAnimator="@null" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_sample_backup"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Sample Backup"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:backgroundTint="@color/workout_secondary"
+                        android:textColor="@color/white"
+                        app:cornerRadius="24dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:elevation="4dp"
+                        android:stateListAnimator="@null" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/button_restore"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -181,7 +201,27 @@
                     android:text="@string/checking_backup_status"
                     android:textSize="14sp"
                     android:gravity="center"
-                    android:textColor="@color/text_secondary" />
+                    android:textColor="@color/text_secondary"
+                    android:layout_marginBottom="16dp" />
+
+                <!-- Force Restore Button for Reinstallation Scenarios -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_force_restore"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Force Restore (After Reinstall)"
+                    android:backgroundTint="@color/workout_warning"
+                    android:textColor="@color/white"
+                    app:cornerRadius="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:elevation="2dp"
+                    android:stateListAnimator="@null"
+                    android:visibility="gone" />
 
             </LinearLayout>
 

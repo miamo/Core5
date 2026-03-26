@@ -30,6 +30,7 @@ data class UserProfile(
     val longestStreak: Int = 0,
     val totalWorkouts: Int = 0,
     val totalWorkoutTime: Long = 0L, // in milliseconds
+    val totalPoints: Int? = null, // Achievement points
     
     // Profile Management
     val isActive: Boolean = false,

@@ -86,6 +86,10 @@
     <string name="voice_command_recognized">Sprachbefehl erkannt: %1$s</string>
     <string name="voice_command_error">Fehler bei Sprachbefehl</string>
     <string name="microphone_permission_required">Mikrofon-Berechtigung für Sprachbefehle erforderlich</string>
+    <string name="activate_voice_commands">Sprachbefehle aktivieren</string>
+    <string name="deactivate_voice_commands">Sprachbefehle deaktivieren</string>
+    <string name="voice_commands_active">Sprachbefehle aktiv für Handstand</string>
+    <string name="voice_commands_inactive">Sprachbefehle inaktiv</string>
     
     <string name="profile_selected">Profil \'%1$s\' ausgewählt</string>
     <string name="profile_deleted">Profil \'%1$s\' gelöscht</string>

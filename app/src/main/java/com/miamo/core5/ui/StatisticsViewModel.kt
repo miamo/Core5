@@ -118,4 +118,24 @@ class StatisticsViewModel @Inject constructor(
     fun refreshStatistics(profileId: Long) {
         loadStatistics(profileId)
     }
+    
+    // Helper functions for testing (temporary)
+    suspend fun getPlankExercise(): com.miamo.core5.model.Exercise? {
+        return try {
+            // Get all exercises and find plank
+            val exercises = statisticsRepository.getAllExercises()
+            exercises.find { it.name.lowercase() == "plank" }
+        } catch (e: Exception) {
+            Log.e("StatisticsViewModel", "Failed to get plank exercise: ${e.message}", e)
+            null
+        }
+    }
+    
+    suspend fun insertTestSession(session: com.miamo.core5.model.WorkoutSession) {
+        try {
+            statisticsRepository.insertTestSession(session)
+        } catch (e: Exception) {
+            Log.e("StatisticsViewModel", "Failed to insert test session: ${e.message}", e)
+        }
+    }
 }
