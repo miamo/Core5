@@ -139,7 +139,7 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_settings"
-                        android:tint="@color/workout_primary"
+                        app:tint="@color/workout_primary"
                         android:layout_marginEnd="12dp" />
 
                     <TextView
@@ -163,8 +163,8 @@
                     android:backgroundTint="@color/workout_primary"
                     android:textColor="@color/white"
                     app:cornerRadius="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:elevation="2dp"
@@ -204,8 +204,8 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_person"
-                            android:tint="@color/workout_primary"
-                            android:layout_marginEnd="12dp" />
+                            android:layout_marginEnd="12dp"
+                            app:tint="@color/workout_primary" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -249,8 +249,8 @@
                             android:backgroundTint="@color/workout_primary"
                             android:textColor="@color/white"
                             app:cornerRadius="16dp"
-                            android:paddingTop="16dp"
-                            android:paddingBottom="16dp"
+                            android:paddingTop="12dp"
+                            android:paddingBottom="12dp"
                             android:textSize="16sp"
                             android:textStyle="bold"
                             android:elevation="2dp"
@@ -276,8 +276,8 @@
                                 android:strokeColor="@color/workout_primary"
                                 android:textColor="@color/workout_primary"
                                 app:cornerRadius="16dp"
-                                android:paddingTop="16dp"
-                                android:paddingBottom="16dp"
+                                android:paddingTop="12dp"
+                                android:paddingBottom="12dp"
                                 android:textSize="16sp"
                                 android:textStyle="bold"
                                 app:strokeWidth="2dp"
@@ -290,15 +290,15 @@
                                 android:id="@+id/button_delete_profile"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:minHeight="56dp"
+                                android:minHeight="60dp"
                                 android:layout_weight="1"
                                 android:text="@string/delete_profile"
                                 android:layout_marginStart="6dp"
                                 android:backgroundTint="@color/workout_error"
                                 android:textColor="@color/white"
                                 app:cornerRadius="16dp"
-                                android:paddingTop="16dp"
-                                android:paddingBottom="16dp"
+                                android:paddingTop="12dp"
+                                android:paddingBottom="12dp"
                                 android:textSize="16sp"
                                 android:textStyle="bold"
                                 android:elevation="2dp"
@@ -334,15 +334,15 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical"
+                        android:gravity="center"
                         android:layout_marginBottom="20dp">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_fitness"
-                            android:tint="@color/workout_primary"
-                            android:layout_marginEnd="12dp" />
+                            android:layout_marginEnd="12dp"
+                            app:tint="@color/workout_primary" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -514,8 +514,8 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_app_settings"
-                            android:tint="@color/workout_primary"
-                            android:layout_marginEnd="12dp" />
+                            android:layout_marginEnd="12dp"
+                            app:tint="@color/workout_primary" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -637,8 +637,8 @@
                                 android:layout_width="24dp"
                                 android:layout_height="24dp"
                                 android:src="@drawable/ic_language"
-                                android:tint="@color/workout_primary"
-                                android:layout_marginEnd="12dp" />
+                                android:layout_marginEnd="12dp"
+                                app:tint="@color/workout_primary" />
 
                             <TextView
                                 android:layout_width="0dp"
@@ -784,8 +784,8 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_data"
-                            android:tint="@color/workout_primary"
-                            android:layout_marginEnd="12dp" />
+                            android:layout_marginEnd="12dp"
+                            app:tint="@color/workout_primary" />
 
                         <TextView
                             android:layout_width="0dp"

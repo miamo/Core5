@@ -39,7 +39,7 @@
                     android:src="@drawable/ic_person"
                     android:alpha="0.9"
                     android:layout_gravity="center"
-                    android:tint="@color/workout_primary" />
+                    app:tint="@color/workout_primary" />
 
             </com.google.android.material.card.MaterialCardView>
 
