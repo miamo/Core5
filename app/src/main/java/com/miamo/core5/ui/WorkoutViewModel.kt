@@ -6,8 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutSession
 import com.miamo.core5.repository.ExerciseRepository
+import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.repository.WorkoutSessionRepository
+import com.miamo.core5.service.AchievementService
+import com.miamo.core5.util.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +24,10 @@ import javax.inject.Inject
 @HiltViewModel
 class WorkoutViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
-    private val workoutSessionRepository: WorkoutSessionRepository
+    private val workoutSessionRepository: WorkoutSessionRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val achievementService: AchievementService,
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
     private val _exercises = MutableStateFlow<List<Exercise>>(emptyList())
     val exercises: StateFlow<List<Exercise>> = _exercises
@@ -460,6 +468,28 @@ class WorkoutViewModel @Inject constructor(
                 Log.d("WorkoutViewModel", "Created workout session: $session")
                 workoutSessionRepository.insertSession(session)
                 
+                // Get old streak for notification check
+                val profile = userProfileRepository.getUserProfileById(profileId)
+                val oldStreak = profile?.currentStreak ?: 0
+                val userName = profile?.name ?: "User"
+
+                // Update streak for the profile
+                val newStreak = userProfileRepository.calculateAndUpdateStreak(profileId)
+                
+                // Show notification if streak started, restarted, or increased
+                if (newStreak > oldStreak || (newStreak == 1 && oldStreak != 1)) {
+                    NotificationHelper(context).showStreakNotification(userName, newStreak)
+                }
+
+                // Check achievement progress
+                achievementService.checkStreakAchievements(profileId, newStreak)
+                achievementService.checkAchievementProgress(
+                    profileId,
+                    exercise.name,
+                    reps ?: duration ?: 0,
+                    if (exercise.type == "rep") "reps" else "seconds"
+                )
+                
                 Log.d("WorkoutViewModel", "Workout session saved successfully")
                 _logSuccess.value = true
                 
@@ -553,6 +583,22 @@ class WorkoutViewModel @Inject constructor(
                 }
                 
                 if (exercisesToLog.isNotEmpty()) {
+                    // Get old streak for notification check
+                    val profile = userProfileRepository.getUserProfileById(profileId)
+                    val oldStreak = profile?.currentStreak ?: 0
+                    val userName = profile?.name ?: "User"
+
+                    // Update streak for the profile
+                    val newStreak = userProfileRepository.calculateAndUpdateStreak(profileId)
+                    
+                    // Show notification if streak started, restarted, or increased
+                    if (newStreak > oldStreak || (newStreak == 1 && oldStreak != 1)) {
+                        NotificationHelper(context).showStreakNotification(userName, newStreak)
+                    }
+
+                    // Check streak achievements
+                    achievementService.checkStreakAchievements(profileId, newStreak)
+                    
                     Log.d("WorkoutViewModel", "All exercises logged successfully")
                     _logSuccess.value = true
                     

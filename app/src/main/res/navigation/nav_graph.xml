@@ -33,7 +33,16 @@
     <fragment
         android:id="@+id/nav_statistics"
         android:name="com.miamo.core5.ui.StatisticsFragment"
-        android:label="Statistics" />
+        android:label="Statistics" >
+        <action
+            android:id="@+id/action_statistics_to_achievements"
+            app:destination="@id/achievementsFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/achievementsFragment"
+        android:name="com.miamo.core5.ui.AchievementsFragment"
+        android:label="Achievements" />
 
     <fragment
         android:id="@+id/nav_photos"

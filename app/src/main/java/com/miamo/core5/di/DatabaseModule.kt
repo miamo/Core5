@@ -6,6 +6,7 @@ import androidx.room.Room
 
 import com.miamo.core5.model.*
 import com.miamo.core5.repository.*
+import com.miamo.core5.service.AchievementService
 import com.miamo.core5.service.BackupService
 import dagger.Module
 import dagger.Provides
@@ -68,19 +69,6 @@ object DatabaseModule {
     }
     
     @Provides
-    @Suppress("unused")
-    fun provideUserProfileRepository(db: Core5Database): UserProfileRepository = UserProfileRepository(db)
-
-    @Provides
-    @Suppress("unused")
-    fun provideStatisticsRepository(
-        userProfileDao: UserProfileDao,
-        workoutSessionDao: WorkoutSessionDao,
-        exerciseDao: ExerciseDao
-    ): StatisticsRepository =
-        StatisticsRepository(userProfileDao, workoutSessionDao, exerciseDao)
-
-    @Provides
     @Singleton
     @Suppress("unused")
     fun provideBackupService(
@@ -95,10 +83,5 @@ object DatabaseModule {
     fun provideAchievementDao(db: Core5Database): AchievementDao {
         return db.achievementDao()
     }
-
-    @Provides
-    @Singleton
-    @Suppress("unused")
-    fun provideAchievementRepository(dao: AchievementDao): AchievementRepository = AchievementRepository(dao)
 
 }

@@ -9,6 +9,7 @@ import com.miamo.core5.model.Exercise
 import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.util.MemoryManager
 import com.miamo.core5.util.LanguageManager
+import com.miamo.core5.util.ReminderScheduler
 import com.bumptech.glide.Glide
 import android.content.Context
 import com.bumptech.glide.GlideBuilder
@@ -19,21 +20,34 @@ import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
 import com.google.android.gms.common.GoogleApiAvailability
 import javax.inject.Inject
 import android.util.Log
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 
 @HiltAndroidApp
-class Core5App : Application() {
+class Core5App : Application(), Configuration.Provider {
     
     @Inject
     lateinit var exerciseRepository: ExerciseRepository
+
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
     
     companion object {
-        private const val TAG = "Core5App"
     }
     
     override fun attachBaseContext(base: Context?) {
-        val languageCode = base?.let { LanguageManager.getCurrentLanguage(it) } ?: "en"
-        val context = base?.let { LanguageManager.setLocale(it, languageCode) } ?: base
-        super.attachBaseContext(context)
+        if (base != null) {
+            val languageCode = LanguageManager.getCurrentLanguage(base)
+            val context = LanguageManager.setLocale(base, languageCode)
+            super.attachBaseContext(context)
+        } else {
+            super.attachBaseContext(base)
+        }
     }
     
     override fun onCreate() {
@@ -46,16 +60,17 @@ class Core5App : Application() {
         // Apply saved theme before setting content view
         applySavedTheme()
         
-        // Apply saved theme before setting content view
-        applySavedTheme()
-        
         // Check Google Play Services availability early
         checkGooglePlayServices()
         
         // Log initial memory information
         MemoryManager.logMemoryInfo(this)
         
-        // Configure Glide with modern memory management to reduce ashmem warnings
+        // Schedule midnight widget reset
+        ReminderScheduler.scheduleMidnightWidgetReset(this)
+        
+        // Configure Glide with modern memory management to reduce Ashmem warnings
+        @Suppress("VisibleForTesting")
         Glide.init(this, GlideBuilder().apply {
             // Use modern memory cache with proper sizing
             val memoryCacheSize = MemorySizeCalculator.Builder(this@Core5App)
@@ -64,7 +79,7 @@ class Core5App : Application() {
                 .memoryCacheSize
                 .toLong()
             
-            // Set memory cache with reduced size to minimize ashmem usage
+            // Set memory cache with reduced size to minimize Ashmem usage
             setMemoryCache(LruResourceCache(memoryCacheSize / 2))
             
             // Set bitmap pool with reduced size
@@ -75,7 +90,7 @@ class Core5App : Application() {
             setDiskCache(InternalCacheDiskCacheFactory(this@Core5App, "glide_cache", 100 * 1024 * 1024))
             
             // Set log level to reduce unnecessary logging
-            setLogLevel(android.util.Log.WARN)
+            setLogLevel(Log.WARN)
         })
         
         // Clear old cache on app startup to reduce memory pressure
@@ -137,7 +152,7 @@ class Core5App : Application() {
                 Exercise(
                     name = "Pull-ups",
                     type = "rep",
-                    description = "Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.",
+                    description = "Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus dorsi muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.",
                     gifResName = "pullup_gif",
                     displayOrder = 2,
                     tips = listOf(

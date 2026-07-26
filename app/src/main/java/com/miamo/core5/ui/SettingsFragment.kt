@@ -26,6 +26,7 @@ import com.miamo.core5.service.VoiceCommandManager
 import dagger.hilt.android.AndroidEntryPoint
 import android.widget.AutoCompleteTextView
 import android.widget.ArrayAdapter
+import android.widget.AdapterView
 import android.widget.TextView
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,8 @@ class SettingsFragment : BaseFragment() {
     private var voiceCommandsSwitch: SwitchMaterial? = null
     private var progressPhotosSwitch: SwitchMaterial? = null
     private var achievementsSwitch: SwitchMaterial? = null
+    private var workoutReminderSwitch: SwitchMaterial? = null
+    private var reminderTimeButton: MaterialButton? = null
     
     // UI elements for profile management
     private var profileNameText: MaterialTextView? = null
@@ -148,6 +151,8 @@ class SettingsFragment : BaseFragment() {
                 ?: throw IllegalStateException("switch_progress_photos not found in layout")
             achievementsSwitch = view.findViewById(R.id.switch_achievements)
                 ?: throw IllegalStateException("switch_achievements not found in layout")
+            workoutReminderSwitch = view.findViewById<SwitchMaterial>(R.id.switch_notifications)
+            reminderTimeButton = view.findViewById<MaterialButton>(R.id.button_reminder_time)
             
             // Get other UI elements
             profileNameText = view.findViewById(R.id.text_profile_name)
@@ -578,10 +583,19 @@ class SettingsFragment : BaseFragment() {
             disableSwitchListeners()
             
             // Update switch states with actual profile values
-            pocketCountingSwitch?.isChecked = it.pocketCounting
+            pocketCountingSwitch?.let { switch ->
+                switch.isChecked = it.pocketCounting
+                switch.isClickable = true
+                switch.isFocusable = true
+                switch.isEnabled = true
+            }
+            
             voiceCommandsSwitch?.isChecked = it.voiceCommands
             progressPhotosSwitch?.isChecked = it.progressPhotos
             achievementsSwitch?.isChecked = it.achievements
+            workoutReminderSwitch?.isChecked = it.workoutReminderEnabled
+            reminderTimeButton?.text = it.workoutReminderTime
+            reminderTimeButton?.visibility = if (it.workoutReminderEnabled) View.VISIBLE else View.GONE
             
             // Initialize Voice Command Manager if enabled
             if (it.voiceCommands) {
@@ -602,6 +616,7 @@ class SettingsFragment : BaseFragment() {
         voiceCommandsSwitch?.setOnCheckedChangeListener(null)
         progressPhotosSwitch?.setOnCheckedChangeListener(null)
         achievementsSwitch?.setOnCheckedChangeListener(null)
+        workoutReminderSwitch?.setOnCheckedChangeListener(null)
     }
     
     private fun enableSwitchListeners() {
@@ -713,32 +728,57 @@ class SettingsFragment : BaseFragment() {
                 achievementsSwitch?.isChecked = !isChecked
             }
         }
+
+        // Workout Reminder Switch
+        workoutReminderSwitch?.setOnCheckedChangeListener { _, isChecked ->
+            val profile = currentProfile
+            if (profile != null) {
+                val updatedProfile = profile.copy(workoutReminderEnabled = isChecked)
+                currentProfile = updatedProfile
+                
+                reminderTimeButton?.visibility = if (isChecked) View.VISIBLE else View.GONE
+                
+                if (isChecked) {
+                    com.miamo.core5.util.ReminderScheduler.scheduleReminder(requireContext(), profile.workoutReminderTime)
+                } else {
+                    com.miamo.core5.util.ReminderScheduler.cancelReminder(requireContext())
+                }
+                
+                viewLifecycleOwner.lifecycleScope.launch {
+                    viewModel.updateProfile(updatedProfile)
+                }
+            }
+        }
+
+        // Reminder Time Button
+        reminderTimeButton?.setOnClickListener {
+            val profile = currentProfile ?: return@setOnClickListener
+            val timeParts = profile.workoutReminderTime.split(":")
+            val hour = timeParts[0].toInt()
+            val minute = timeParts[1].toInt()
+
+            android.app.TimePickerDialog(requireContext(), { _, selectedHour, selectedMinute ->
+                val newTime = String.format(java.util.Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute)
+                reminderTimeButton?.text = newTime
+                
+                val updatedProfile = profile.copy(workoutReminderTime = newTime)
+                currentProfile = updatedProfile
+                
+                com.miamo.core5.util.ReminderScheduler.scheduleReminder(requireContext(), newTime)
+                
+                viewLifecycleOwner.lifecycleScope.launch {
+                    viewModel.updateProfile(updatedProfile)
+                }
+            }, hour, minute, true).show()
+        }
     }
     
     private fun refreshSettingsUI() {
         try {
             currentProfile?.let { profile ->
-                Log.d("SettingsFragment", "Refreshing UI for profile: ${profile.name}, ID: ${profile.id}")
-                Log.d("SettingsFragment", "Profile settings: pocketCounting=${profile.pocketCounting}, voiceCommands=${profile.voiceCommands}, progressPhotos=${profile.progressPhotos}, achievements=${profile.achievements}")
+                Log.d("SettingsFragment", "Refreshing UI for profile: ${profile.name}")
                 
-                // Temporarily disable listeners to prevent feedback loops
-                disableSwitchListeners()
-                
-                // Update switch states from the current profile
-                pocketCountingSwitch?.let { switch ->
-                    Log.d("SettingsFragment", "Setting pocket counting switch to: ${profile.pocketCounting}")
-                    switch.isChecked = profile.pocketCounting
-                    switch.isClickable = true
-                    switch.isFocusable = true
-                    switch.isEnabled = true
-                }
-                
-                voiceCommandsSwitch?.isChecked = profile.voiceCommands
-                progressPhotosSwitch?.isChecked = profile.progressPhotos
-                achievementsSwitch?.isChecked = profile.achievements
-                
-                // Re-enable listeners
-                enableSwitchListeners()
+                updateSettingsUI(profile)
                 
                 // Update button states
                 editProfileButton?.isEnabled = true
@@ -749,10 +789,14 @@ class SettingsFragment : BaseFragment() {
             } ?: run {
                 // No profile selected, disable switches
                 Log.w("SettingsFragment", "No profile selected, disabling switches")
+                disableSwitchListeners()
+                
                 pocketCountingSwitch?.isChecked = false
                 voiceCommandsSwitch?.isChecked = false
                 progressPhotosSwitch?.isChecked = false
                 achievementsSwitch?.isChecked = false
+                workoutReminderSwitch?.isChecked = false
+                reminderTimeButton?.visibility = View.GONE
                 
                 // Disable buttons
                 editProfileButton?.isEnabled = false
@@ -1041,23 +1085,8 @@ class SettingsFragment : BaseFragment() {
             currentProfile = profile
             Log.d("SettingsFragment", "Profile geladen: ${profile.name}")
             
-            // Update UI with profile data
-            profileNameText?.text = profile.name
-            
-            // Update switch states based on profile settings
-            pocketCountingSwitch?.isChecked = profile.pocketCounting
-            voiceCommandsSwitch?.isChecked = profile.voiceCommands
-            progressPhotosSwitch?.isChecked = profile.progressPhotos
-            achievementsSwitch?.isChecked = profile.achievements
-            
-            // Show settings content
-            settingsContent?.visibility = View.VISIBLE
-            noProfileCard?.visibility = View.GONE
-            
-            // Initialize voice command manager if voice commands are enabled
-            if (profile.voiceCommands) {
-                initializeVoiceCommandManager()
-            }
+            // Update UI with profile data and settings
+            showSettingsContent(profile)
             
             // Save selected profile ID
             val sharedPrefs = requireContext().getSharedPreferences("app_settings", Context.MODE_PRIVATE)
@@ -1096,8 +1125,8 @@ class SettingsFragment : BaseFragment() {
             languageSpinner?.setSelection(currentLanguage)
             
             // Set item selection listener
-            languageSpinner?.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+            languageSpinner?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                     val selectedLanguage = languageNames[position]
                     val selectedLanguageCode = languageCodes[position]
                     
@@ -1110,7 +1139,7 @@ class SettingsFragment : BaseFragment() {
                     }
                 }
                 
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
+                override fun onNothingSelected(parent: AdapterView<*>?) {
                     // Do nothing
                 }
             }

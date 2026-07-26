@@ -103,6 +103,8 @@
     <string name="edit_profile">Edit Profile</string>
     <string name="delete_profile">Delete Profile</string>
     <string name="workout_preferences">Workout Preferences</string>
+    <string name="pocket_counting_active">Pocket counting active - Place phone in your pocket!</string>
+    <string name="pocket_counting_disabled">Pocket counting disabled</string>
     <string name="pocket_counting">Pocket Counting</string>
     <string name="pocket_counting_description">Automatically count reps using your phone\'s sensors</string>
 
@@ -113,6 +115,10 @@
     <string name="app_settings">App Settings</string>
     <string name="dark_theme">Dark Theme</string>
     <string name="dark_theme_description">Use dark theme for better visibility in low light</string>
+    <string name="workout_reminder">Daily Workout Reminder</string>
+    <string name="workout_reminder_description">Remind me if I haven\'t worked out by a certain time</string>
+    <string name="select_time">Select Time</string>
+    <string name="default_reminder_time">20:00</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_description">Receive workout reminders and achievements</string>
     <string name="haptic_feedback">Haptic Feedback</string>
@@ -226,6 +232,8 @@
     <string name="restore_backup">Restore Backup</string>
     <string name="backup_description">Backup your workout data to restore it after app reinstallation</string>
     <string name="checking_backup_status">Checking backup status...</string>
+    <string name="view_achievements">View Achievements</string>
+    <string name="back_to_statistics">Back to Statistics</string>
     <string name="workout_statistics">Workout Statistics</string>
     <string name="total_workouts">Total Workouts</string>
     <string name="total_exercises">Total Exercises</string>
@@ -305,7 +313,7 @@
     
     <!-- Exercise Descriptions -->
     <string name="exercise_handstand_description">The handstand is an advanced exercise that trains shoulder strength and balance. It requires strong core muscles, good balance, and body control. In this exercise, you stand on your hands with extended arms and legs while keeping your body in a straight line. This exercise should be learned progressively.</string>
-    <string name="exercise_pullup_description">Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.</string>
+    <string name="exercise_pullup_description">Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus dorsi muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.</string>
     <string name="exercise_pushup_description">Push-ups are a classic upper body exercise that targets chest, shoulders, and triceps. They strengthen the entire upper body and improve stability. In this exercise, you support yourself on your hands and toes and lower your body in a controlled manner before pushing back up.</string>
     <string name="exercise_squat_description">Squats are a fundamental lower body exercise that targets quadriceps, glutes, and core muscles. They improve leg strength, stability, and mobility. In this exercise, you stand with feet shoulder-width apart and lower your hips in a controlled manner as if sitting back into a chair.</string>
     <string name="exercise_plank_description">The plank is an isometric core exercise that builds stability and endurance. It trains the deep abdominal muscles, lower back, and shoulders. In this exercise, you hold your body in a straight line, supported on your forearms and toes, while actively engaging your core muscles.</string>

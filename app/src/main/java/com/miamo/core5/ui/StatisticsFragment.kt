@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import com.google.android.material.card.MaterialCardView
+import androidx.navigation.fragment.findNavController
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
@@ -65,6 +66,16 @@ class StatisticsFragment : BaseFragment() {
         val buttonRestore = view.findViewById<MaterialButton>(R.id.button_restore)
         val buttonForceRestore = view.findViewById<MaterialButton>(R.id.button_force_restore)
         val textBackupStatus = view.findViewById<TextView>(R.id.text_backup_status)
+        val buttonViewAchievements = view.findViewById<MaterialButton>(R.id.button_view_achievements)
+
+        buttonViewAchievements?.setOnClickListener {
+            try {
+                findNavController().navigate(R.id.action_statistics_to_achievements)
+            } catch (e: Exception) {
+                Log.e("StatisticsFragment", "Failed to navigate to achievements", e)
+                Snackbar.make(view, "Achievements screen not available", Snackbar.LENGTH_SHORT).show()
+            }
+        }
 
         // Check and display backup status
         updateBackupStatus(textBackupStatus)

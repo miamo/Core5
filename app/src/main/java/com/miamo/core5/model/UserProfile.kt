@@ -25,6 +25,10 @@ data class UserProfile(
     val progressPhotos: Boolean = false,
     val achievements: Boolean = false,
     
+    // Notification Settings
+    val workoutReminderEnabled: Boolean = false,
+    val workoutReminderTime: String = "20:00", // stored as "HH:mm"
+    
     // Progress Tracking
     val currentStreak: Int = 0,
     val longestStreak: Int = 0,
@@ -160,9 +164,11 @@ data class UserProfile(
             "workoutLevel" to workoutLevel.name,
             "pocketCounting" to pocketCounting,
             "voiceCommands" to voiceCommands,
-            "progressPhotos" to progressPhotos,
-            "achievements" to achievements,
-            "currentStreak" to currentStreak,
+        "progressPhotos" to progressPhotos,
+        "achievements" to achievements,
+        "workoutReminderEnabled" to workoutReminderEnabled,
+        "workoutReminderTime" to workoutReminderTime,
+        "currentStreak" to currentStreak,
             "longestStreak" to longestStreak,
             "totalWorkouts" to totalWorkouts,
             "totalWorkoutTime" to totalWorkoutTime,
@@ -186,6 +192,8 @@ data class UserProfile(
                     voiceCommands = map["voiceCommands"] as? Boolean ?: false,
                     progressPhotos = map["progressPhotos"] as? Boolean ?: false,
                     achievements = map["achievements"] as? Boolean ?: false,
+                    workoutReminderEnabled = map["workoutReminderEnabled"] as? Boolean ?: false,
+                    workoutReminderTime = map["workoutReminderTime"] as? String ?: "20:00",
                     currentStreak = (map["currentStreak"] as? Number)?.toInt() ?: 0,
                     longestStreak = (map["longestStreak"] as? Number)?.toInt() ?: 0,
                     totalWorkouts = (map["totalWorkouts"] as? Number)?.toInt() ?: 0,

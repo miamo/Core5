@@ -6,6 +6,7 @@ import com.miamo.core5.model.UserProfile
 import com.miamo.core5.model.WorkoutLevel
 
 import com.miamo.core5.repository.UserProfileRepository
+import com.miamo.core5.service.AchievementService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class UserProfileViewModel @Inject constructor(
-    private val userProfileRepository: UserProfileRepository
+    private val userProfileRepository: UserProfileRepository,
+    private val achievementService: AchievementService
 ) : ViewModel() {
     
     // State Flows
@@ -72,6 +74,9 @@ class UserProfileViewModel @Inject constructor(
             
             val profileId = userProfileRepository.createUserProfile(defaultProfile)
             android.util.Log.d("UserProfileViewModel", "Created default profile with ID: $profileId")
+            
+            // Initialize achievements for the new profile
+            achievementService.initializeAchievementsForUser(profileId)
             
             // Reload profiles and set as active
             loadUserProfiles()
@@ -149,6 +154,9 @@ class UserProfileViewModel @Inject constructor(
                 val profileId = userProfileRepository.createUserProfile(newProfile)
                 android.util.Log.d("UserProfileViewModel", "Created profile with ID: $profileId")
                 
+                // Initialize achievements for the new profile
+                achievementService.initializeAchievementsForUser(profileId)
+
                 // Reload profiles
                 loadUserProfiles()
                 
@@ -222,6 +230,9 @@ class UserProfileViewModel @Inject constructor(
                 val targetProfile = allProfiles.find { it.id == profileId }
                 
                 if (targetProfile != null) {
+                    // Initialize achievements if they haven't been already (safe to call multiple times)
+                    achievementService.initializeAchievementsForUser(profileId)
+
                     // Deactivate all profiles first
                     allProfiles.forEach { profile ->
                         if (profile.isActive) {

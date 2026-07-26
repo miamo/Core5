@@ -18,6 +18,8 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
+import androidx.navigation.fragment.findNavController
+import com.google.android.material.button.MaterialButton
 import com.miamo.core5.R
 import com.miamo.core5.model.*
 import com.miamo.core5.service.AchievementService
@@ -73,6 +75,11 @@ class AchievementsFragment : BaseFragment() {
         completedCountText = view.findViewById(R.id.text_completed_count)
         totalCountText = view.findViewById(R.id.text_total_count)
         progressIndicator = view.findViewById(R.id.progress_achievements)
+
+        // Set up back button
+        view.findViewById<MaterialButton>(R.id.button_back).setOnClickListener {
+            findNavController().navigateUp()
+        }
     }
     
     private fun setupCategoryChips() {

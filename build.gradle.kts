@@ -4,15 +4,5 @@ plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt.android) apply false
-}
-
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-    
-    dependencies {
-        classpath("androidx.navigation:navigation-safe-args-gradle-plugin:2.9.6")
-    }
+    alias(libs.plugins.navigation.safeargs) apply false
 }

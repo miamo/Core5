@@ -103,6 +103,8 @@
     <string name="edit_profile">Profil bearbeiten</string>
     <string name="delete_profile">Profil löschen</string>
     <string name="workout_preferences">Workout-Einstellungen</string>
+    <string name="pocket_counting_active">Taschen-Zählung aktiv - Handy in die Tasche stecken!</string>
+    <string name="pocket_counting_disabled">Taschen-Zählung deaktiviert</string>
     <string name="pocket_counting">Taschen-Zählung</string>
     <string name="pocket_counting_description">Automatisch Wiederholungen mit den Sensoren des Telefons zählen</string>
 
@@ -113,6 +115,10 @@
     <string name="app_settings">App-Einstellungen</string>
     <string name="dark_theme">Dunkles Design</string>
     <string name="dark_theme_description">Dunkles Design für bessere Sichtbarkeit bei wenig Licht</string>
+    <string name="workout_reminder">Tägliche Workout-Erinnerung</string>
+    <string name="workout_reminder_description">Erinnere mich, wenn ich bis zu einer bestimmten Zeit noch nicht trainiert habe</string>
+    <string name="select_time">Zeit auswählen</string>
+    <string name="default_reminder_time">20:00</string>
     <string name="notifications">Benachrichtigungen</string>
     <string name="notifications_description">Workout-Erinnerungen und Erfolge erhalten</string>
     <string name="haptic_feedback">Haptisches Feedback</string>
@@ -224,6 +230,8 @@
     <string name="restore_backup">Backup wiederherstellen</string>
     <string name="backup_description">Backup deiner Workout-Daten, um sie nach App-Neuinstallation wiederherzustellen</string>
     <string name="checking_backup_status">Backup-Status wird überprüft...</string>
+    <string name="view_achievements">Erfolge ansehen</string>
+    <string name="back_to_statistics">Zurück zu Statistiken</string>
     <string name="workout_statistics">Workout-Statistiken</string>
     <string name="total_workouts">Gesamte Workouts</string>
     <string name="total_exercises">Gesamte Übungen</string>

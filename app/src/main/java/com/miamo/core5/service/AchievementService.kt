@@ -5,7 +5,6 @@ import android.util.Log
 import com.miamo.core5.model.*
 import com.miamo.core5.repository.AchievementRepository
 import com.miamo.core5.repository.WorkoutSessionRepository
-import com.miamo.core5.repository.UserProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +20,7 @@ import javax.inject.Singleton
 class AchievementService @Inject constructor(
     private val achievementRepository: AchievementRepository,
     private val workoutSessionRepository: WorkoutSessionRepository,
-    private val userProfileRepository: UserProfileRepository
+    private val userProfileDao: UserProfileDao
 ) {
     
     companion object {
@@ -217,64 +216,90 @@ class AchievementService @Inject constructor(
             
             // Pull-up achievements
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
+                userId = 0L,
                 name = "Pull-up Beginner",
-                description = "Complete 5 pull-ups",
+                description = "Complete 5 pull-ups in one session",
                 category = AchievementCategory.MILESTONE,
                 type = AchievementType.REP_BASED,
                 targetValue = 5,
                 unit = "reps",
                 level = AchievementLevel.BRONZE,
                 points = 15,
-                exerciseName = "pull-ups"
+                exerciseName = "Pull-ups"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
+                userId = 0L,
                 name = "Pull-up Warrior",
-                description = "Complete 20 pull-ups",
+                description = "Complete 20 pull-ups in one session",
                 category = AchievementCategory.MILESTONE,
                 type = AchievementType.REP_BASED,
                 targetValue = 20,
                 unit = "reps",
                 level = AchievementLevel.SILVER,
                 points = 30,
-                exerciseName = "pull-ups"
+                exerciseName = "Pull-ups"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
+                userId = 0L,
                 name = "Pull-up Master",
-                description = "Complete 50 pull-ups",
+                description = "Complete 50 pull-ups in one session",
                 category = AchievementCategory.MILESTONE,
                 type = AchievementType.REP_BASED,
                 targetValue = 50,
                 unit = "reps",
                 level = AchievementLevel.GOLD,
                 points = 60,
-                exerciseName = "pull-ups"
+                exerciseName = "Pull-ups"
+            ),
+            
+            // Streak achievements
+            Achievement(
+                userId = 0L,
+                name = "Consistent Starter",
+                description = "Maintain a 3-day workout streak",
+                category = AchievementCategory.STREAK,
+                type = AchievementType.STREAK_BASED,
+                targetValue = 3,
+                unit = "days",
+                level = AchievementLevel.BRONZE,
+                points = 10,
+                exerciseName = null
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Pull-up Streak",
-                description = "Practice pull-ups for 7 days in a row",
+                userId = 0L,
+                name = "Week Warrior",
+                description = "Maintain a 7-day workout streak",
                 category = AchievementCategory.STREAK,
                 type = AchievementType.STREAK_BASED,
                 targetValue = 7,
                 unit = "days",
-                level = AchievementLevel.BRONZE,
+                level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "pull-ups"
+                exerciseName = null
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Muscle Up",
-                description = "Complete a muscle up",
-                category = AchievementCategory.CHALLENGE,
-                type = AchievementType.SKILL_BASED,
-                targetValue = 1,
-                unit = "attempts",
+                userId = 0L,
+                name = "Habit Builder",
+                description = "Maintain a 14-day workout streak",
+                category = AchievementCategory.STREAK,
+                type = AchievementType.STREAK_BASED,
+                targetValue = 14,
+                unit = "days",
                 level = AchievementLevel.GOLD,
-                points = 75,
-                exerciseName = "pull-ups"
+                points = 50,
+                exerciseName = null
+            ),
+            Achievement(
+                userId = 0L,
+                name = "Unstoppable",
+                description = "Maintain a 30-day workout streak",
+                category = AchievementCategory.STREAK,
+                type = AchievementType.STREAK_BASED,
+                targetValue = 30,
+                unit = "days",
+                level = AchievementLevel.PLATINUM,
+                points = 100,
+                exerciseName = null
             ),
             
             // Squat achievements
@@ -369,11 +394,57 @@ class AchievementService @Inject constructor(
             userAchievements.forEach { achievement ->
                 achievementRepository.insertAchievement(achievement)
             }
-            
-            Log.d(TAG, "Initialized ${userAchievements.size} achievements for user $userId")
+                        Log.d(TAG, "Initialized ${userAchievements.size} achievements for user $userId")
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize achievements for user $userId", e)
+        }
+    }
+
+    /**
+     * Check and update streak achievements
+     */
+    suspend fun checkStreakAchievements(userId: Long, currentStreak: Int) {
+        try {
+            Log.d(TAG, "Checking streak achievements for user $userId, streak: $currentStreak")
+            
+            val streakAchievements = achievementRepository.getAchievementsByType(AchievementType.STREAK_BASED).first()
+                .filter { it.userId == userId && it.exerciseName == null }
+            
+            streakAchievements.forEach { achievement ->
+                if (!achievement.isCompleted) {
+                    val progress = achievementRepository.getAchievementProgress(userId, achievement.id)
+                    
+                    val currentValue = currentStreak
+                    val isNewlyCompleted = currentValue >= achievement.targetValue
+                    
+                    if (progress == null) {
+                        achievementRepository.insertAchievementProgress(
+                            AchievementProgress(
+                                achievementId = achievement.id,
+                                userId = userId,
+                                currentValue = currentValue,
+                                targetValue = achievement.targetValue,
+                                isCompleted = isNewlyCompleted
+                            )
+                        )
+                    } else {
+                        achievementRepository.updateAchievementProgress(
+                            progress.copy(
+                                currentValue = maxOf(progress.currentValue, currentValue),
+                                isCompleted = isNewlyCompleted || progress.isCompleted,
+                                lastUpdated = Date()
+                            )
+                        )
+                    }
+                    
+                    if (isNewlyCompleted) {
+                        unlockAchievement(userId, achievement, currentValue)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to check streak achievements", e)
         }
     }
     
@@ -465,12 +536,12 @@ class AchievementService @Inject constructor(
      */
     private suspend fun updateUserPoints(userId: Long, pointsToAdd: Int) {
         try {
-            val profile = userProfileRepository.getUserProfileById(userId)
+            val profile = userProfileDao.getUserProfileById(userId)
             if (profile != null) {
                 val updatedProfile = profile.copy(
                     totalPoints = (profile.totalPoints ?: 0) + pointsToAdd
                 )
-                userProfileRepository.updateUserProfile(updatedProfile)
+                userProfileDao.updateUserProfile(updatedProfile)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update user points", e)

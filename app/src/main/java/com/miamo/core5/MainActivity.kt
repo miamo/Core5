@@ -35,6 +35,17 @@ class MainActivity : AppCompatActivity() {
     // Shared ViewModel for all fragments
     private val userProfileViewModel: UserProfileViewModel by viewModels()
     
+    // Notification permission launcher
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { isGranted ->
+        if (isGranted) {
+            Log.d("MainActivity", "Notification permission granted")
+        } else {
+            Log.w("MainActivity", "Notification permission denied")
+        }
+    }
+    
     // Permission launcher for RECORD_AUDIO
     private val audioPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -69,9 +80,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun attachBaseContext(newBase: Context?) {
-        val languageCode = newBase?.let { LanguageManager.getCurrentLanguage(it) } ?: "en"
-        val context = newBase?.let { LanguageManager.setLocale(it, languageCode) } ?: newBase
-        super.attachBaseContext(context)
+        if (newBase != null) {
+            val languageCode = LanguageManager.getCurrentLanguage(newBase)
+            val context = LanguageManager.setLocale(newBase, languageCode)
+            super.attachBaseContext(context)
+        } else {
+            super.attachBaseContext(newBase)
+        }
     }
     
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +115,20 @@ class MainActivity : AppCompatActivity() {
         // Set up proper back button handling
         setupBackButtonHandling()
 
+        // Initialize notification channel
+        com.miamo.core5.util.NotificationHelper(this).createNotificationChannel()
+
+        // Request notification permission on Android 13+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
         // Check and request RECORD_AUDIO permission for voice commands
         checkAudioPermission()
         
@@ -127,7 +156,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (e: Exception) {
                     // Fallback: just finish the activity
-                    android.util.Log.w("MainActivity", "Error handling back button: ${e.message}")
+                    Log.w("MainActivity", "Error handling back button: ${e.message}")
                     finish()
                 }
             }
@@ -144,7 +173,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 
                 // Wait a bit longer for the app to fully initialize
-                kotlinx.coroutines.delay(3000) // Increased delay for better initialization
+                kotlinx.coroutines.delay(kotlin.time.Duration.parse("3s")) // Increased delay for better initialization
                 
                 android.util.Log.d("MainActivity", "Starting backup check and restore process...")
                 

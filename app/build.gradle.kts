@@ -3,23 +3,21 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
-    id("androidx.navigation.safeargs.kotlin")
+    alias(libs.plugins.navigation.safeargs)
 }
 
-
+// Resolve TensorFlow namespace conflicts
+configurations.all {
+    resolutionStrategy {
+        force("org.tensorflow:tensorflow-lite:2.15.0")
+        force("org.tensorflow:tensorflow-lite-support:0.4.4")
+    }
+}
 
 android {
     namespace = "com.miamo.core5"
     compileSdk = 36
     
-    // Resolve TensorFlow namespace conflicts
-    configurations.all {
-        resolutionStrategy {
-            force("org.tensorflow:tensorflow-lite:2.15.0")
-            force("org.tensorflow:tensorflow-lite-support:0.4.4")
-        }
-    }
-
     defaultConfig {
         applicationId = "com.miamo.core5"
         minSdk = 26
@@ -113,6 +111,7 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.fragment)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.work)
     
     // Glide - Updated to latest stable version to resolve ashmem warnings
     implementation(libs.glide)

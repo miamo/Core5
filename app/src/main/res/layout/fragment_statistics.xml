@@ -116,6 +116,24 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_view_achievements"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/view_achievements"
+                    android:layout_marginBottom="16dp"
+                    android:backgroundTint="@color/workout_secondary"
+                    android:textColor="@color/white"
+                    app:cornerRadius="24dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:elevation="4dp"
+                    app:icon="@drawable/ic_achievement_personal_record"
+                    app:iconGravity="textStart"
+                    android:stateListAnimator="@null" />
+
                 <TextView
                     android:id="@+id/text_backup_header"
                     android:layout_width="wrap_content"

@@ -288,8 +288,21 @@ class WorkoutFragment : BaseFragment() {
      * @param profile The user profile to load
      */
     private fun loadSelectedProfile(profile: UserProfile) {
-        Log.d("WorkoutFragment", "loadSelectedProfile: profile.voiceCommands=${profile.voiceCommands}")
+        Log.d("WorkoutFragment", "loadSelectedProfile: profile.voiceCommands=${profile.voiceCommands}, pocketCounting=${profile.pocketCounting}")
         
+        // Update automatic counting state from profile
+        isAutomaticCountingEnabled = profile.pocketCounting
+        if (isAutomaticCountingEnabled) {
+            // Check if current exercise supports it
+            selectedExercise?.let { exercise ->
+                if (exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
+                    startAutomaticCounting()
+                }
+            }
+        } else {
+            stopAutomaticCounting()
+        }
+
         if (profile.voiceCommands) {
             // Check permission before enabling voice commands
             val hasPermission = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -538,10 +551,10 @@ class WorkoutFragment : BaseFragment() {
                     }
                 }
                 "start_timer" -> {
-                    // For timed exercises, start the timer directly without countdown
+                    // For timed exercises, trigger the countdown (safer for Handstand)
                     if (selectedExercise?.type == "timed") {
-                        viewModel.startTimer()
-                        showSnackbar("Voice command: Timer started!")
+                        viewModel.startCountdown()
+                        showSnackbar("Voice command: Starting timer with countdown...")
                     } else if (viewModel.isWorkoutMode.value != true) {
                         // For rep exercises, start workout mode instead
                         viewModel.startWorkoutMode()
@@ -550,9 +563,11 @@ class WorkoutFragment : BaseFragment() {
                     }
                 }
                 "stop_timer" -> {
-                    // For timed exercises (like plank), pause the timer
-                    if (selectedExercise?.type == "timed" && viewModel.isTimerRunning.value == true) {
-                        viewModel.pauseTimer()
+                    // For timed exercises, pause the timer
+                    if (selectedExercise?.type == "timed") {
+                        if (viewModel.isTimerRunning.value == true) {
+                            viewModel.pauseTimer()
+                        }
                         showSnackbar("Voice command: Timer stopped!")
                     } else if (viewModel.isWorkoutMode.value == true) {
                         // For workout mode, end the workout
@@ -1012,81 +1027,50 @@ class WorkoutFragment : BaseFragment() {
                 
                 
                 // Check if exercise supports automatic counting
-                val supportsAutomatic = selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")
+                val exerciseName = selectedExercise?.name?.lowercase() ?: ""
+                val supportsAutomatic = exerciseName in listOf("squats", "push-ups", "pull-ups")
                 
-                if (supportsAutomatic) {
-                    // Disable automatic counting for unsupported exercises
-                    if (isAutomaticCountingEnabled) {
-                        isAutomaticCountingEnabled = false
-                        stopAutomaticCounting()
-                    }
-                    // Voice commands are now only prepared, not automatically started
-                    // The user must manually activate them via the button
+                if (supportsAutomatic && isAutomaticCountingEnabled) {
+                    // Start automatic counting if supported and enabled in profile
+                    startAutomaticCounting()
+                    touchIndicator.visibility = View.VISIBLE
+                    touchIndicator.text = getString(R.string.pocket_counting_active)
+                    touchIndicator.textSize = 16f
                 } else {
-                    // Disable voice commands for unsupported exercises
-                    if (isVoiceCommandsEnabled) {
-                        isVoiceCommandsEnabled = false
-                        stopVoiceCommands()
+                    // Stop automatic counting if not supported or disabled in profile
+                    stopAutomaticCounting()
+                    
+                    // Show manual instructions
+                    touchIndicator.visibility = View.VISIBLE
+                    when (exerciseName) {
+                        "push-ups" -> touchIndicator.text = getString(R.string.tap_circle_count_push_ups)
+                        "squats" -> touchIndicator.text = getString(R.string.tap_circle_count_squats)
+                        "pull-ups" -> touchIndicator.text = getString(R.string.tap_circle_count_pull_ups)
+                        else -> touchIndicator.text = getString(R.string.use_buttons_count, selectedExercise?.name ?: "")
                     }
+                    touchIndicator.textSize = 16f
                 }
-                workoutTimer.visibility = View.VISIBLE
-                
+
                 // Update voice command button state
                 updateVoiceCommandButtonState()
                 
-                // Enable touch-to-count for push-ups and squats, disable for other exercises
-                when (selectedExercise?.name?.lowercase()) {
-                    "push-ups" -> {
-                        timerCounter.isClickable = true
-                        timerCounter.isFocusable = true
-                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
-                        timerCounter.elevation = 12f
-                        // Increase sensitivity by making the area more responsive
-                        timerCounter.isHapticFeedbackEnabled = true
-                        timerCounter.isSoundEffectsEnabled = true
-                        touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = getString(R.string.tap_circle_count_push_ups)
-                        touchIndicator.textSize = 16f
-                        
-                    }
-                    "squats" -> {
-                        timerCounter.isClickable = true
-                        timerCounter.isFocusable = true
-                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
-                        timerCounter.elevation = 12f
-                        // Increase sensitivity by making the area more responsive
-                        timerCounter.isHapticFeedbackEnabled = true
-                        timerCounter.isSoundEffectsEnabled = true
-                        touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = getString(R.string.tap_circle_count_squats)
-                        touchIndicator.textSize = 16f
-                        
-                    }
-                    "pull-ups" -> {
-                        // Enable touch-to-count for pull-ups as well
-                        timerCounter.isClickable = true
-                        timerCounter.isFocusable = true
-                        timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
-                        timerCounter.elevation = 12f
-                        // Increase sensitivity by making the area more responsive
-                        timerCounter.isHapticFeedbackEnabled = true
-                        timerCounter.isSoundEffectsEnabled = true
-                        touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = getString(R.string.tap_circle_count_pull_ups)
-                        touchIndicator.textSize = 16f
-                        
-                    }
-                    else -> {
-                        timerCounter.isClickable = false
-                        timerCounter.isFocusable = false
-                        timerCounter.background = null
-                        timerCounter.elevation = 0f
-                        touchIndicator.visibility = View.VISIBLE
-                        touchIndicator.text = getString(R.string.use_buttons_count, selectedExercise?.name ?: "")
-                        touchIndicator.textSize = 16f
-                        
-                    }
+                // Configure touch area
+                val isTouchSupported = exerciseName in listOf("push-ups", "squats", "pull-ups")
+                if (isTouchSupported) {
+                    timerCounter.isClickable = true
+                    timerCounter.isFocusable = true
+                    timerCounter.background = AppCompatResources.getDrawable(requireContext(), R.drawable.counter_background)
+                    timerCounter.elevation = 12f
+                    timerCounter.isHapticFeedbackEnabled = true
+                    timerCounter.isSoundEffectsEnabled = true
+                } else {
+                    timerCounter.isClickable = false
+                    timerCounter.isFocusable = false
+                    timerCounter.background = null
+                    timerCounter.elevation = 0f
                 }
+
+                workoutTimer.visibility = View.VISIBLE
             } else {
                 buttonIncrement.visibility = View.GONE
                 buttonDecrement.visibility = View.GONE
@@ -1539,7 +1523,10 @@ class WorkoutFragment : BaseFragment() {
 
     override fun onPause() {
         super.onPause()
-        // Stoppe Voice Commands wenn Fragment nicht sichtbar ist
+        // Stop automatic counting when leaving the fragment
+        stopAutomaticCounting()
+        
+        // Stop Voice Commands when fragment is not visible
         voiceCommandManager?.setContextuallyActive(null, false)
         
         // Update voice command button state
@@ -1548,7 +1535,13 @@ class WorkoutFragment : BaseFragment() {
     
     override fun onResume() {
         super.onResume()
-        // Reaktiviere Voice Commands für die aktuelle Übung
+        // Re-enable automatic counting if supported and enabled
+        val exerciseName = selectedExercise?.name?.lowercase() ?: ""
+        if (isAutomaticCountingEnabled && exerciseName in listOf("squats", "push-ups", "pull-ups")) {
+            startAutomaticCounting()
+        }
+
+        // Reactive Voice Commands for current exercise
         updateVoiceCommandContext(currentExerciseName)
         
         // Update voice command button state

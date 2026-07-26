@@ -5,8 +5,12 @@ import com.miamo.core5.model.WorkoutLevel
 
 import com.miamo.core5.model.Core5Database
 import com.miamo.core5.model.UserProfileDao
+import com.miamo.core5.model.WorkoutSessionDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,6 +20,7 @@ class UserProfileRepository @Inject constructor(
 ) {
     
     private val userProfileDao: UserProfileDao = database.userProfileDao()
+    private val workoutSessionDao: WorkoutSessionDao = database.workoutSessionDao()
     
     suspend fun getAllUserProfiles(): List<UserProfile> = withContext(Dispatchers.IO) {
         try {
@@ -217,6 +222,57 @@ class UserProfileRepository @Inject constructor(
         } catch (e: Exception) {
             android.util.Log.e("UserProfileRepository", "Failed to update workout stats: ${e.message}", e)
             throw e
+        }
+    }
+
+    suspend fun calculateAndUpdateStreak(profileId: Long): Int = withContext(Dispatchers.IO) {
+        try {
+            android.util.Log.d("UserProfileRepository", "Calculating streak for profile $profileId")
+            
+            // Get distinct workout days for the profile
+            val workoutDays = workoutSessionDao.getWorkoutDaysForProfile(profileId)
+            
+            if (workoutDays.isEmpty()) {
+                updateProfileStreak(profileId, 0)
+                return@withContext 0
+            }
+            
+            val today = LocalDate.now()
+            val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+            
+            val parsedDates = workoutDays.map { LocalDate.parse(it, formatter) }
+            
+            // The most recent workout day
+            val lastWorkoutDay = parsedDates.first()
+            
+            // Check if the user has worked out either today or yesterday
+            val daysSinceLastWorkout = ChronoUnit.DAYS.between(lastWorkoutDay, today)
+            
+            var calculatedStreak = 1
+            if (daysSinceLastWorkout > 1) {
+                // User missed more than one day, streak reset
+                android.util.Log.d("UserProfileRepository", "Streak reset for profile $profileId. Last workout was $daysSinceLastWorkout days ago.")
+            } else {
+                // Calculate consecutive days
+                for (i in 0 until parsedDates.size - 1) {
+                    val current = parsedDates[i]
+                    val next = parsedDates[i + 1]
+                    
+                    if (ChronoUnit.DAYS.between(next, current) == 1L) {
+                        calculatedStreak++
+                    } else {
+                        break
+                    }
+                }
+            }
+            
+            android.util.Log.d("UserProfileRepository", "Calculated streak for profile $profileId: $calculatedStreak")
+            updateProfileStreak(profileId, calculatedStreak)
+            return@withContext calculatedStreak
+            
+        } catch (e: Exception) {
+            android.util.Log.e("UserProfileRepository", "Failed to calculate streak: ${e.message}", e)
+            return@withContext 0
         }
     }
     

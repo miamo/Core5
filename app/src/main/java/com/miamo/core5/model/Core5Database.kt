@@ -22,7 +22,7 @@ import android.util.Log
         AchievementProgress::class,
         AchievementUnlock::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -386,6 +386,45 @@ abstract class Core5Database : RoomDatabase() {
             }
         }
         
+        // Migration from version 7 to 8: Add reminder settings to user_profiles table
+        private val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the user_profiles table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_profiles'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "user_profiles table does not exist, skipping migration 7->8")
+                        tableExists.close()
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check if columns already exist
+                    val cursor = db.query("PRAGMA table_info(user_profiles)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Add workoutReminderEnabled column
+                    if (!columns.contains("workoutReminderEnabled")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN workoutReminderEnabled INTEGER NOT NULL DEFAULT 0")
+                    }
+                    
+                    // Add workoutReminderTime column
+                    if (!columns.contains("workoutReminderTime")) {
+                        db.execSQL("ALTER TABLE user_profiles ADD COLUMN workoutReminderTime TEXT NOT NULL DEFAULT '20:00'")
+                    }
+                    
+                    Log.d("Core5Database", "Migration 7->8 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 7->8 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -394,7 +433,7 @@ abstract class Core5Database : RoomDatabase() {
                     DATABASE_NAME
                 )
                 .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

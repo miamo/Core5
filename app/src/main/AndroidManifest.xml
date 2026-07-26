@@ -24,7 +24,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
 
 
     <!-- Hardware Features -->
@@ -46,6 +47,19 @@
         android:largeHeap="false"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false">
+
+        <!-- Disable default WorkManager initializer -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
