@@ -38,16 +38,43 @@ class AutomaticExerciseCounter(
     private val audioBuffer = mutableListOf<Float>()
     
     // Detection parameters
+    private val MIN_REP_INTERVAL = 800L // Minimum time between reps (ms)
     private var lastRepTime = 0L
     private var repCount = 0
     private var confidence = 0.0
     
-    // Thresholds for detection
-    private val MIN_REP_INTERVAL = 800L // Minimum time between reps (ms)
-    private val MIN_ACCELERATION_THRESHOLD = 2.0f // Minimum acceleration change
-    private val MIN_GYROSCOPE_THRESHOLD = 0.5f // Minimum rotation change
-    private val MIN_AUDIO_THRESHOLD = 100.0f // Minimum audio amplitude change (16-bit scale)
+    // Thresholds for detection (base values)
+    private val BASE_ACCELERATION_THRESHOLD = 2.0f
+    private val BASE_GYROSCOPE_THRESHOLD = 0.5f
+    private val BASE_AUDIO_THRESHOLD = 100.0f
     
+    // Effective thresholds (calculated from sensitivity)
+    private var minAccelerationThreshold = BASE_ACCELERATION_THRESHOLD
+    private var minGyroscopeThreshold = BASE_GYROSCOPE_THRESHOLD
+    private var minAudioThreshold = BASE_AUDIO_THRESHOLD
+    private var minConfidenceThreshold = 0.7
+    
+    /**
+     * Updates the detection sensitivity and threshold
+     * sensitivity: 0.0 to 1.0 (Higher = more sensitive, lower thresholds)
+     * threshold: 0.0 to 1.0 (Higher = stricter ML confidence required)
+     */
+    fun updateSettings(sensitivity: Float, threshold: Float, exerciseType: MLExerciseDetector.ExerciseType) {
+        // Sensitivity affects the fallback sensor thresholds
+        val factor = 1.0f / (sensitivity * 2.0f).coerceAtLeast(0.1f)
+        minAccelerationThreshold = BASE_ACCELERATION_THRESHOLD * factor
+        minGyroscopeThreshold = BASE_GYROSCOPE_THRESHOLD * factor
+        minAudioThreshold = BASE_AUDIO_THRESHOLD * factor
+        
+        // Threshold affects the ML confidence requirement
+        minConfidenceThreshold = threshold.toDouble().coerceIn(0.1, 0.95)
+        
+        // Update ML detector internal calibration if it exists
+        mlDetector?.calibrateExercise(exerciseType, sensitivity, threshold)
+        
+        Log.d("AutomaticCounter", "Settings updated for $exerciseType: sensitivity=$sensitivity (factor=$factor), threshold=$threshold")
+    }
+
     // Kalman filter for sensor fusion
     private var kalmanFilter = KalmanFilter()
     
@@ -268,11 +295,11 @@ class AutomaticExerciseCounter(
         if (mlDetector != null) {
             val mlResult = mlDetector!!.detectExercise(accelerometerBuffer, gyroscopeBuffer)
             
-            if (mlResult.confidence > 0.7) {
+            if (mlResult.confidence > minConfidenceThreshold) {
                 confidence = mlResult.confidence
                 Log.d("AutomaticCounter", "ML detected: ${mlResult.exerciseType}, confidence: ${mlResult.confidence}")
                 
-                if (mlResult.confidence > 0.8) {
+                if (mlResult.confidence > (minConfidenceThreshold + 0.1).coerceAtMost(1.0)) {
                     detectRep()
                 }
                 return
@@ -286,11 +313,11 @@ class AutomaticExerciseCounter(
         // Detect squat pattern (down-up movement)
         val isSquatPattern = detectSquatPattern(accelerometerBuffer, gyroscopeBuffer)
         
-        if (isSquatPattern && accelVariance > MIN_ACCELERATION_THRESHOLD && gyroVariance > MIN_GYROSCOPE_THRESHOLD) {
+        if (isSquatPattern && accelVariance > minAccelerationThreshold && gyroVariance > minGyroscopeThreshold) {
             // High confidence detection
             confidence = 0.9
             detectRep()
-        } else if (isSquatPattern && (accelVariance > MIN_ACCELERATION_THRESHOLD || gyroVariance > MIN_GYROSCOPE_THRESHOLD)) {
+        } else if (isSquatPattern && (accelVariance > minAccelerationThreshold || gyroVariance > minGyroscopeThreshold)) {
             // Medium confidence - wait for audio confirmation
             confidence = 0.6
         }
@@ -303,7 +330,7 @@ class AutomaticExerciseCounter(
         val audioVariance = calculateVariance(audioBuffer)
         
         // If we have medium confidence from sensors and audio confirms movement
-        if (confidence > 0.5 && audioVariance > MIN_AUDIO_THRESHOLD) {
+        if (confidence > 0.5 && audioVariance > minAudioThreshold) {
             confidence = 0.8
             detectRep()
         }

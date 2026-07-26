@@ -1,7 +1,7 @@
 [versions]
-agp = "9.3.0"
+agp = "9.3.1"
 kotlin = "2.2.10"
-ksp = "2.2.10-2.0.2"
+ksp = "2.3.2"
 coreKtx = "1.12.0"
 junit = "4.13.2"
 junitVersion = "1.1.5"
@@ -15,7 +15,7 @@ recyclerview = "1.3.2"
 room = "2.7.2"
 navigation = "2.9.6"
 fragment = "1.6.2"
-material = "1.9.0"
+material = "1.14.0"
 hilt = "2.60.1"
 hiltCompiler = "1.2.0"
 glide = "4.16.0"
@@ -50,7 +50,7 @@ androidx-hilt-navigation-fragment = { group = "androidx.hilt", name = "hilt-navi
 androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltCompiler" }
 androidx-hilt-work = { group = "androidx.hilt", name = "hilt-work", version.ref = "hiltCompiler" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
-glide-compiler = { group = "androidx.annotation", name = "annotation", version = "1.7.1" }
+glide-compiler = { group = "com.github.bumptech.glide", name = "compiler", version.ref = "glide" }
 glide-annotations = { group = "com.github.bumptech.glide", name = "annotations", version.ref = "glide" }
 glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhttp3-integration", version.ref = "glide" }
 tensorflow-lite = { group = "org.tensorflow", name = "tensorflow-lite", version.ref = "tensorflow" }

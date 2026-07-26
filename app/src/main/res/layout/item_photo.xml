@@ -26,7 +26,7 @@
             android:layout_width="96dp"
             android:layout_height="96dp"
             android:scaleType="centerCrop"
-            android:background="@drawable/photo_placeholder"
+            android:background="@drawable/ic_photos"
             android:contentDescription="@string/content_progress_photo" />
 
         <TextView

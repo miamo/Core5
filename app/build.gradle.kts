@@ -9,8 +9,8 @@ plugins {
 // Resolve TensorFlow namespace conflicts
 configurations.all {
     resolutionStrategy {
-        force("org.tensorflow:tensorflow-lite:2.15.0")
-        force("org.tensorflow:tensorflow-lite-support:0.4.4")
+        force(libs.tensorflow.lite)
+        force(libs.tensorflow.lite.support)
     }
 }
 

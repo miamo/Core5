@@ -27,18 +27,12 @@
     <string name="calibration_feature_coming_soon">Kalibrierungsfunktion kommt bald</string>
     <string name="please_create_profile_first">Bitte erstelle zuerst ein Profil</string>
     <string name="no_profiles_available">Keine Profile verfügbar</string>
-    <string name="no_profile_selected_delete">Kein Profil zum Löschen ausgewählt</string>
     <string name="profiles_available_select">%1$d Profil(e) verfügbar. Wähle eines aus, um fortzufahren.</string>
     <string name="profile_dropdown_refreshed">Profil-Dropdown aktualisiert</string>
-    <string name="loading_profiles">Profile werden geladen...</string>
-    <string name="settings_test_success">Einstellungstest: ERFOLGREICH</string>
-    <string name="settings_test_failed">Einstellungstest: FEHLGESCHLAGEN</string>
-    <string name="settings_test_error">Einstellungstest-Fehler: %1$s</string>
+    <string name="loading_profiles">Profile werden geladen…</string>
     <string name="switched_to_profile">Gewechselt zu Profil: %1$s</string>
     <string name="no_profiles_found_create_first">Keine Profile gefunden. Bitte erstelle zuerst ein Profil.</string>
     <string name="failed_apply_theme">Fehler beim Anwenden des Themes: %1$s</string>
-    <string name="profile_loaded">Profil \'%1$s\' geladen</string>
-    <string name="error_loading_profile">Fehler beim Laden des Profils: %1$s</string>
     <string name="language_changed">Sprache geändert zu %1$s</string>
     <string name="select_language">Sprache auswählen</string>
     <string name="language_description">Wähle deine bevorzugte Sprache für die App</string>
@@ -143,8 +137,8 @@
     <string name="update_calibration">Kalibrierung aktualisieren</string>
     <string name="not_calibrated_exercise">Nicht kalibriert: %1$s\n</string>
     <string name="calibrate">Kalibrieren</string>
-    
-
+    <string name="stop_calibration">Kalibrierung stoppen</string>
+    <string name="calibrating_exercise">Kalibriere: %1$s</string>
     
     <!-- Exercise Library Fragments -->
     <string name="exercise_library_no_viewmodel">Übungsbibliothek - Kein ViewModel</string>
@@ -168,7 +162,20 @@
     <string name="backup_restore_failed_format">Backup-Wiederherstellung fehlgeschlagen: %1$s</string>
     <string name="no_backup_to_restore">Kein Backup zum Wiederherstellen gefunden</string>
     <string name="backup_restore_error_format">Fehler beim Wiederherstellen des Backups: %1$s</string>
-    
+
+    <!-- Exercise Error Messages -->
+    <string name="exercise_not_found">Übung nicht gefunden</string>
+    <string name="exercise_not_found_description">Die angeforderte Übung konnte nicht in der Datenbank gefunden werden.</string>
+
+    <!-- Age Benchmarks -->
+    <string name="age_benchmarks">Alters-Benchmarks</string>
+    <string name="benchmark_format">Alter %1$s: %2$s</string>
+    <string name="range_18_30">18–30</string>
+    <string name="range_31_40">31–40</string>
+    <string name="range_41_50">41–50</string>
+    <string name="range_51_60">51–60</string>
+    <string name="range_61_plus">61+</string>
+
     <!-- Photos Fragment -->
     <string name="camera_permission_required">Kamera-Berechtigung ist erforderlich, um Fotos zu machen</string>
     <string name="storage_permission_required">Speicher-Berechtigung ist erforderlich, um Fotos auszuwählen</string>
@@ -229,10 +236,12 @@
     <string name="create_backup">Backup erstellen</string>
     <string name="restore_backup">Backup wiederherstellen</string>
     <string name="backup_description">Backup deiner Workout-Daten, um sie nach App-Neuinstallation wiederherzustellen</string>
-    <string name="checking_backup_status">Backup-Status wird überprüft...</string>
+    <string name="checking_backup_status">Backup-Status wird überprüft…</string>
     <string name="view_achievements">Erfolge ansehen</string>
     <string name="back_to_statistics">Zurück zu Statistiken</string>
     <string name="workout_statistics">Workout-Statistiken</string>
+    <string name="statistics_description">Verfolge deine Fortschritte und Erfolge</string>
+    <string name="current_profile_label">Aktuelles Profil</string>
     <string name="total_workouts">Gesamte Workouts</string>
     <string name="total_exercises">Gesamte Übungen</string>
     <string name="total_time">Gesamtzeit</string>
@@ -242,6 +251,8 @@
     <!-- User Profile Fragment -->
     <string name="user_profiles">Benutzerprofile</string>
     <string name="user_profiles_description">Verwalte mehrere Benutzerprofile für verschiedene trainierende Personen</string>
+    <string name="create_profile_description">Erstelle ein neues Benutzerprofil, um loszulegen</string>
+    <string name="edit_profile_description">Aktualisiere deine Profilinformationen</string>
     <string name="add_new_profile">Neues Profil hinzufügen</string>
     <string name="no_profiles_yet">Noch keine Profile</string>
     <string name="create_first_profile">Erstelle dein erstes Profil, um zu beginnen</string>
@@ -265,10 +276,10 @@
     <string name="exercise_type_placeholder">Typ</string>
     
     <!-- Photo Item -->
-    <string name="photo_date_placeholder">2024-01-01</string>
+    <string name="photo_date_placeholder">2024–01–01</string>
     
     <!-- Photo Detail Dialog -->
-    <string name="photo_date_label">Datum: 2024-01-01 12:00</string>
+    <string name="photo_date_label">Datum: 2024–01–01 12:00</string>
     <string name="photo_tag_label">Tag: </string>
     <string name="photo_notes_label">Notizen: </string>
     
@@ -367,4 +378,29 @@
     <string name="exercise_plank_mistake_2">Gesäßmuskeln anheben</string>
     <string name="exercise_plank_mistake_3">Den Atem anhalten</string>
     <string name="exercise_plank_mistake_4">Nach oben oder unten schauen</string>
+    <!-- Widget -->
+    <string name="pullup_widget_description">Verfolge deine täglichen Klimmzüge mit einem Widget auf dem Startbildschirm.</string>
+    <string name="my_workout_plans">Meine Workout-Pläne</string>
+    <string name="create_new_plan">Neuen Plan erstellen</string>
+    <string name="new_workout_plan">Neuer Workout-Plan</string>
+    <string name="edit_workout_plan">Workout-Plan bearbeiten</string>
+    <string name="plan_name">Plan-Name</string>
+    <string name="exercises">Übungen</string>
+    <string name="add_exercise">Übung hinzufügen</string>
+    <string name="save_plan">Plan speichern</string>
+    <string name="plan_saved">Plan erfolgreich gespeichert!</string>
+    <string name="delete_plan">Plan löschen</string>
+    <string name="delete_plan_confirm">Bist du sicher, dass du diesen Plan löschen möchtest?</string>
+    <string name="reps_label">Wiederh.</string>
+    <string name="secs_label">Sek.</string>
+    <string name="sets_format">%1$d Sätze</string>
+    <string name="reps_format">%1$d Wiederh.</string>
+    <string name="secs_format">%1$d Sek.</string>
+    <string name="plan_exercise_details_format">%1$d Sätze • %2$d %3$s</string>
+    <string name="set_count_label">Anzahl der Sätze</string>
+    <string name="target_value_label">Ziel Wiederh./Sek.</string>
+    <string name="current_set_label">Satz %1$d von %2$d</string>
+    <string name="drag_to_reorder">Ziehen zum Verschieben</string>
+    <string name="remove_exercise">Übung entfernen</string>
 </resources>
+

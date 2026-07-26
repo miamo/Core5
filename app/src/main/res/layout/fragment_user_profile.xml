@@ -145,7 +145,7 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_input_add"
-                        android:tint="@color/white"
+                        app:tint="@color/white"
                         android:layout_marginEnd="16dp" />
 
                     <TextView
@@ -161,7 +161,7 @@
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@android:drawable/ic_media_play"
-                        android:tint="@color/white"
+                        app:tint="@color/white"
                         android:rotation="180" />
 
                 </LinearLayout>
@@ -238,7 +238,7 @@
                         android:layout_height="80dp"
                         android:src="@android:drawable/ic_menu_myplaces"
                         android:alpha="0.6"
-                        android:tint="@color/workout_primary"
+                        app:tint="@color/workout_primary"
                         android:layout_marginBottom="24dp" />
 
                     <!-- Title -->

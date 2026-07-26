@@ -84,4 +84,10 @@ object DatabaseModule {
         return db.achievementDao()
     }
 
+    @Provides
+    @Suppress("unused")
+    fun provideWorkoutPlanDao(db: Core5Database): WorkoutPlanDao {
+        return db.workoutPlanDao()
+    }
+
 }

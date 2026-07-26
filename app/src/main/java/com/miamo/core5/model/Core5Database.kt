@@ -7,6 +7,9 @@ import androidx.room.TypeConverters
 import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Main database class for Core5 application
@@ -20,9 +23,11 @@ import android.util.Log
         ProgressPhoto::class,
         Achievement::class,
         AchievementProgress::class,
-        AchievementUnlock::class
+        AchievementUnlock::class,
+        WorkoutPlan::class,
+        WorkoutPlanExercise::class
     ],
-    version = 8,
+    version = 10,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -34,6 +39,7 @@ abstract class Core5Database : RoomDatabase() {
     abstract fun workoutSessionDao(): WorkoutSessionDao
     abstract fun progressPhotoDao(): ProgressPhotoDao
     abstract fun achievementDao(): AchievementDao
+    abstract fun workoutPlanDao(): WorkoutPlanDao
     
     companion object {
         @Volatile
@@ -425,6 +431,92 @@ abstract class Core5Database : RoomDatabase() {
             }
         }
         
+        // Migration from version 8 to 9: Add calibration settings to user_profiles table
+        private val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Check if the user_profiles table exists
+                    val tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='user_profiles'")
+                    if (!tableExists.moveToFirst()) {
+                        Log.d("Core5Database", "user_profiles table does not exist, skipping migration 8->9")
+                        tableExists.close()
+                        return
+                    }
+                    tableExists.close()
+                    
+                    // Check which columns exist
+                    val cursor = db.query("PRAGMA table_info(user_profiles)")
+                    val columns = mutableListOf<String>()
+                    while (cursor.moveToNext()) {
+                        columns.add(cursor.getString(1)) // column name
+                    }
+                    cursor.close()
+                    
+                    // Define new columns with their default values
+                    val newColumns = mapOf(
+                        "squatSensitivity" to "0.5",
+                        "squatThreshold" to "0.7",
+                        "pushupSensitivity" to "0.5",
+                        "pushupThreshold" to "0.7",
+                        "pullupSensitivity" to "0.5",
+                        "pullupThreshold" to "0.7",
+                        "plankSensitivity" to "0.5",
+                        "plankThreshold" to "0.7",
+                        "handstandSensitivity" to "0.5",
+                        "handstandThreshold" to "0.7"
+                    )
+                    
+                    for ((columnName, defaultValue) in newColumns) {
+                        if (!columns.contains(columnName)) {
+                            db.execSQL("ALTER TABLE user_profiles ADD COLUMN $columnName REAL NOT NULL DEFAULT $defaultValue")
+                        }
+                    }
+                    
+                    Log.d("Core5Database", "Migration 8->9 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 8->9 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
+        // Migration from version 9 to 10: Add workout_plans and workout_plan_exercises tables
+        private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Create workout_plans table
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS workout_plans (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            profileId INTEGER NOT NULL,
+                            name TEXT NOT NULL,
+                            description TEXT,
+                            createdAt INTEGER NOT NULL
+                        )
+                    """)
+                    
+                    // Create workout_plan_exercises table
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS workout_plan_exercises (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            planId INTEGER NOT NULL,
+                            exerciseId INTEGER NOT NULL,
+                            sets INTEGER NOT NULL,
+                            targetValue INTEGER NOT NULL,
+                            orderIndex INTEGER NOT NULL,
+                            FOREIGN KEY(planId) REFERENCES workout_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(exerciseId) REFERENCES exercises(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                    """)
+                    
+                    Log.d("Core5Database", "Migration 9->10 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 9->10 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -433,7 +525,7 @@ abstract class Core5Database : RoomDatabase() {
                     DATABASE_NAME
                 )
                 .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
@@ -449,16 +541,57 @@ abstract class Core5Database : RoomDatabase() {
         }
         
         private fun initializeDefaultData(context: Context) {
-            // This will run on a background thread
-            // Initialize with default exercises, achievements, etc.
-            initializeDefaultExercises()
-            // Log database initialization for debugging
-            android.util.Log.d("Core5Database", "Database initialized in context: ${context.packageName}")
-        }
-        
-        private fun initializeDefaultExercises() {
-            // Default exercises will be added here
-            // This is called when the database is first created
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val database = getDatabase(context)
+                    val exerciseDao = database.exerciseDao()
+                    
+                    if (exerciseDao.getAll().isEmpty()) {
+                        Log.d("Core5Database", "Database empty, inserting default exercises")
+                        val defaultExercises = listOf(
+                            Exercise(
+                                name = "Handstand",
+                                type = "timed",
+                                description = "The handstand is an advanced exercise...",
+                                gifResName = "handstand_gif",
+                                displayOrder = 1
+                            ),
+                            Exercise(
+                                name = "Pull-ups",
+                                type = "rep",
+                                description = "Pull-ups are an excellent back and bicep exercise...",
+                                gifResName = "pullup_gif",
+                                displayOrder = 2
+                            ),
+                            Exercise(
+                                name = "Push-ups",
+                                type = "rep",
+                                description = "Push-ups are a classic upper body exercise...",
+                                gifResName = "pushup_gif",
+                                displayOrder = 3
+                            ),
+                            Exercise(
+                                name = "Squats",
+                                type = "rep",
+                                description = "Squats are a fundamental lower body exercise...",
+                                gifResName = "squat_gif",
+                                displayOrder = 4
+                            ),
+                            Exercise(
+                                name = "Plank",
+                                type = "timed",
+                                description = "The plank is an isometric core exercise...",
+                                gifResName = "plank_gif",
+                                displayOrder = 5
+                            )
+                        )
+                        defaultExercises.forEach { exerciseDao.insert(it) }
+                        Log.d("Core5Database", "Default exercises inserted successfully")
+                    }
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Failed to initialize default data: ${e.message}", e)
+                }
+            }
         }
         
         fun closeDatabase() {

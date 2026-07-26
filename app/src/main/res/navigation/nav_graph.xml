@@ -28,7 +28,35 @@
     <fragment
         android:id="@+id/nav_workout"
         android:name="com.miamo.core5.ui.WorkoutFragment"
-        android:label="Workout" />
+        android:label="Workout" >
+        <action
+            android:id="@+id/action_workout_to_planList"
+            app:destination="@id/workoutPlanListFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/workoutPlanListFragment"
+        android:name="com.miamo.core5.ui.WorkoutPlanListFragment"
+        android:label="My Workout Plans" >
+        <action
+            android:id="@+id/action_planList_to_planEditor"
+            app:destination="@id/workoutPlanEditorFragment" />
+        <action
+            android:id="@+id/action_planList_to_workout"
+            app:destination="@id/nav_workout"
+            app:popUpTo="@id/nav_workout"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/workoutPlanEditorFragment"
+        android:name="com.miamo.core5.ui.WorkoutPlanEditorFragment"
+        android:label="Edit Workout Plan" >
+        <argument
+            android:name="planId"
+            app:argType="integer"
+            android:defaultValue="-1" />
+    </fragment>
 
     <fragment
         android:id="@+id/nav_statistics"

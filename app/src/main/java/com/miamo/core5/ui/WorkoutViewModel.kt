@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutSession
+import com.miamo.core5.model.WorkoutPlan
+import com.miamo.core5.model.WorkoutPlanExercise
 import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.repository.WorkoutSessionRepository
+import com.miamo.core5.repository.WorkoutPlanRepository
 import com.miamo.core5.service.AchievementService
 import com.miamo.core5.util.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +21,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,6 +31,7 @@ class WorkoutViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val workoutSessionRepository: WorkoutSessionRepository,
     private val userProfileRepository: UserProfileRepository,
+    private val workoutPlanRepository: WorkoutPlanRepository,
     private val achievementService: AchievementService,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -51,6 +57,7 @@ class WorkoutViewModel @Inject constructor(
     val currentRepCount: StateFlow<Int> = _currentRepCount
     
     init {
+        loadExercises()
         viewModelScope.launch {
             combine(_selectedExercise, _exerciseRepCounts) { exercise, repCounts ->
                 exercise?.let { repCounts[it.id] ?: 0 } ?: 0
@@ -76,6 +83,21 @@ class WorkoutViewModel @Inject constructor(
     
     private val _currentRound = MutableStateFlow(1)
     val currentRound: StateFlow<Int> = _currentRound
+
+    private val _currentSet = MutableStateFlow(1)
+    val currentSet: StateFlow<Int> = _currentSet
+
+    private val _totalSets = MutableStateFlow(1)
+    val totalSets: StateFlow<Int> = _totalSets
+
+    private val _targetValue = MutableStateFlow(0)
+    val targetValue: StateFlow<Int> = _targetValue
+
+    private val _currentPlan = MutableStateFlow<WorkoutPlan?>(null)
+    val currentPlan: StateFlow<WorkoutPlan?> = _currentPlan
+
+    private val _planExercises = MutableStateFlow<List<WorkoutPlanExercise>>(emptyList())
+    val planExercises: StateFlow<List<WorkoutPlanExercise>> = _planExercises
     
     private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
     val workoutProgress: StateFlow<Float> = _workoutProgress
@@ -111,6 +133,9 @@ class WorkoutViewModel @Inject constructor(
 
     fun loadExercises() {
         viewModelScope.launch {
+            Log.d("WorkoutViewModel", "Ensuring default exercises exist...")
+            exerciseRepository.ensureDefaultExercises()
+
             Log.d("WorkoutViewModel", "Loading exercises from repository...")
             val list = exerciseRepository.getAllExercises()
             Log.d("WorkoutViewModel", "Retrieved ${list.size} exercises from repository")
@@ -118,17 +143,11 @@ class WorkoutViewModel @Inject constructor(
                 Log.d("WorkoutViewModel", "Exercise: ${exercise.name} (ID: ${exercise.id}, Type: ${exercise.type})")
             }
             _exercises.value = list
-            if (list.isNotEmpty() && _selectedExercise.value == null) {
-                Log.d("WorkoutViewModel", "Auto-selecting first exercise: ${list[0].name}")
-                selectExercise(list[0])
-            }
         }
     }
 
     fun selectExercise(exercise: Exercise) {
-        
-        
-        
+        Log.d("WorkoutViewModel", "Selecting exercise: ${exercise.name}")
         
         // Log the previous exercise if it exists and has data
         val previousExercise = _selectedExercise.value
@@ -210,77 +229,137 @@ class WorkoutViewModel @Inject constructor(
     }
 
     // Workout mode functions
-    fun startWorkoutMode() {
-        val exercises = _exercises.value
-        if (exercises.isNotEmpty()) {
-            _isWorkoutMode.value = true
+    fun startWorkoutMode(plan: WorkoutPlan? = null) {
+        // SET SYNCHRONOUSLY to prevent UI race conditions during fragment transition
+        _isWorkoutMode.value = true
+        _selectedExercise.value = null
+        
+        viewModelScope.launch {
+            // Ensure exercises are loaded before starting
+            if (_exercises.value.isEmpty()) {
+                loadExercises()
+                _exercises.filter { it.isNotEmpty() }.first()
+            }
+
             _currentExerciseIndex.value = 0
             _currentRound.value = 1
+            _currentSet.value = 1
             _workoutProgress.value = 0f
             
             // Reset timer and counters for new workout
             _timerSeconds.value = 0
             _currentRepCount.value = 0
             _exerciseRepCounts.value = emptyMap()
-            
-            selectExercise(exercises[0])
-            // Don't automatically start countdown - let user decide when to start
-            // startCountdown()
-            
-            
+
+            if (plan != null) {
+                _currentPlan.value = plan
+                val planExercises = workoutPlanRepository.getExercisesForPlan(plan.id).first()
+                _planExercises.value = planExercises
+                if (planExercises.isNotEmpty()) {
+                    setupExerciseFromPlan(planExercises[0])
+                }
+            } else {
+                _currentPlan.value = null
+                _planExercises.value = emptyList()
+                val exercises = _exercises.value
+                if (exercises.isNotEmpty()) {
+                    // Start from the currently selected exercise if possible
+                    val currentSelected = _selectedExercise.value
+                    val startIndex = if (currentSelected != null) {
+                        exercises.indexOfFirst { it.id == currentSelected.id }.coerceAtLeast(0)
+                    } else {
+                        0
+                    }
+                    
+                    _currentExerciseIndex.value = startIndex
+                    _totalSets.value = 1
+                    _targetValue.value = 0
+                    selectExercise(exercises[startIndex])
+                }
+            }
+        }
+    }
+
+    private fun setupExerciseFromPlan(planExercise: WorkoutPlanExercise) {
+        val exercise = _exercises.value.find { it.id == planExercise.exerciseId }
+        if (exercise != null) {
+            _totalSets.value = planExercise.sets
+            _targetValue.value = planExercise.targetValue
+            _currentSet.value = 1
+            selectExercise(exercise)
         }
     }
 
     fun nextExercise() {
+        val currentPlan = _currentPlan.value
+        if (currentPlan != null) {
+            handlePlanNextStep()
+            return
+        }
+
         val exercises = _exercises.value
         val currentIndex = _currentExerciseIndex.value
-        // val currentRound = _currentRound.value // Not used in current implementation
         
         if (currentIndex < exercises.size - 1) {
             // Log current exercise before moving to next
-            val currentExercise = _selectedExercise.value
-            if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
-                // For timed exercises, ensure we log with the current timer value
-                Log.d("WorkoutViewModel", "Logging timed exercise ${currentExercise.name} with ${_timerSeconds.value}s duration before next exercise")
-            }
             logWorkoutInternal(resetTimer = false)
             
             // Move to next exercise
             _currentExerciseIndex.value = currentIndex + 1
             val nextExercise = exercises[currentIndex + 1]
             
+            _totalSets.value = 1
+            _currentSet.value = 1
             selectExercise(nextExercise)
             
             // Update progress
             _workoutProgress.value = (currentIndex + 1).toFloat() / exercises.size
-            
-            // Don't automatically start countdown - let user decide when to start
-            // startCountdown()
         } else {
             // Round complete
-            val currentExercise = _selectedExercise.value
-            if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
-                // For timed exercises, ensure we log with the current timer value
-                Log.d("WorkoutViewModel", "Logging timed exercise ${currentExercise.name} with ${_timerSeconds.value}s duration before round complete")
-            }
             logWorkoutInternal(resetTimer = false)
             
-            // Check if this is the last round
             val currentRound = _currentRound.value
             if (currentRound >= totalRounds) {
-                // Last round complete - end workout immediately with fanfare
                 endWorkoutMode()
             } else {
-                // More rounds to go - start regeneration timer
                 startRegenerationTimer()
             }
         }
     }
 
-    private fun startRegenerationTimer() {
+    private fun handlePlanNextStep() {
+        val planExercises = _planExercises.value
+        val currentIndex = _currentExerciseIndex.value
+        val currentSet = _currentSet.value
+        val totalSets = _totalSets.value
+
+        logWorkoutInternal(resetTimer = false)
+
+        if (currentSet < totalSets) {
+            // Move to next set of same exercise
+            _currentSet.value = currentSet + 1
+            _timerSeconds.value = 0
+            _exerciseRepCounts.value = _exerciseRepCounts.value.toMutableMap().apply {
+                _selectedExercise.value?.id?.let { this[it] = 0 }
+            }
+            // Optional: start a short rest timer here
+            startRegenerationTimer(restTimeSeconds = 60)
+        } else if (currentIndex < planExercises.size - 1) {
+            // Move to next exercise in plan
+            _currentExerciseIndex.value = currentIndex + 1
+            setupExerciseFromPlan(planExercises[currentIndex + 1])
+            _workoutProgress.value = (currentIndex + 1).toFloat() / planExercises.size
+            startRegenerationTimer(restTimeSeconds = 90)
+        } else {
+            // Plan complete
+            endWorkoutMode()
+        }
+    }
+
+    private fun startRegenerationTimer(restTimeSeconds: Int = 120) {
         if (_isRegenerationActive.value) return
         _isRegenerationActive.value = true
-        _regenerationSeconds.value = 120 // 2 minutes
+        _regenerationSeconds.value = restTimeSeconds
         regenerationJob = viewModelScope.launch {
             while (_regenerationSeconds.value > 0) {
                 delay(1000)
@@ -288,30 +367,24 @@ class WorkoutViewModel @Inject constructor(
             }
             _isRegenerationActive.value = false
             
-            // Check if we should start next round or end workout
-            val currentRound = _currentRound.value
-            if (currentRound < totalRounds) {
-                // Start next round
-                _currentRound.value = currentRound + 1
-                _currentExerciseIndex.value = 0
-                
-                // Reset timer and counters for new round
-                _timerSeconds.value = 0
-                _currentRepCount.value = 0
-                _exerciseRepCounts.value = emptyMap()
-                
-                val exercises = _exercises.value
-                if (exercises.isNotEmpty()) {
-                    selectExercise(exercises[0])
-                    // Don't automatically start countdown - let user decide when to start
-                    // startCountdown()
+            if (_currentPlan.value == null) {
+                // Default workout round handling
+                val currentRound = _currentRound.value
+                if (currentRound < totalRounds) {
+                    _currentRound.value = currentRound + 1
+                    _currentExerciseIndex.value = 0
+                    
+                    _timerSeconds.value = 0
+                    _currentRepCount.value = 0
+                    _exerciseRepCounts.value = emptyMap()
+                    
+                    val exercises = _exercises.value
+                    if (exercises.isNotEmpty()) {
+                        selectExercise(exercises[0])
+                    }
+                } else {
+                    endWorkoutMode()
                 }
-                
-                
-            } else {
-                // Workout complete
-                
-                endWorkoutMode()
             }
         }
     }

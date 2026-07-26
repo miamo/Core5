@@ -67,15 +67,15 @@ class PhotoAdapterExample(
     private fun loadImageWithGlide(imageView: ImageView, uri: Uri?) {
         if (uri == null) {
             // Kein URI verfügbar - Placeholder anzeigen
-            imageView.setImageResource(R.drawable.photo_placeholder)
+            imageView.setImageResource(R.drawable.ic_photos)
             return
         }
 
         // Glide RequestOptions für bessere Performance
         val requestOptions = RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.ALL)
-            .placeholder(R.drawable.photo_placeholder)
-            .error(R.drawable.photo_placeholder)
+            .placeholder(R.drawable.ic_photos)
+            .error(R.drawable.ic_photos)
             .centerCrop()
 
         // Bild laden
@@ -90,14 +90,14 @@ class PhotoAdapterExample(
      */
     private fun loadImageFromUrl(imageView: ImageView, url: String?) {
         if (url.isNullOrEmpty()) {
-            imageView.setImageResource(R.drawable.photo_placeholder)
+            imageView.setImageResource(R.drawable.ic_photos)
             return
         }
 
         val requestOptions = RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.ALL)
-            .placeholder(R.drawable.photo_placeholder)
-            .error(R.drawable.photo_placeholder)
+            .placeholder(R.drawable.ic_photos)
+            .error(R.drawable.ic_photos)
             .centerCrop()
 
         Glide.with(context)

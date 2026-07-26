@@ -18,6 +18,7 @@ import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.miamo.core5.ui.BaseFragment
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +37,7 @@ import com.miamo.core5.model.UserProfile
 import androidx.appcompat.widget.AppCompatTextView
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import javax.inject.Inject
@@ -74,7 +76,7 @@ class ClickableTextView @JvmOverloads constructor(
 
 @AndroidEntryPoint
 class WorkoutFragment : BaseFragment() {
-    private val viewModel: WorkoutViewModel by viewModels()
+    private val viewModel: WorkoutViewModel by activityViewModels()
     private var userProfileViewModel: UserProfileViewModel? = null
     private var exerciseList: List<Exercise> = emptyList()
     private var selectedExercise: Exercise? = null
@@ -372,6 +374,19 @@ class WorkoutFragment : BaseFragment() {
     private fun startAutomaticCounting() {
         if (isAutomaticCountingEnabled && automaticCounter != null) {
             try {
+                // Apply current exercise settings from profile
+                val profile = getUserProfileViewModel().activeProfile.value
+                profile?.let {
+                    val exerciseName = selectedExercise?.name?.lowercase() ?: ""
+                    val (sensitivity, threshold, type) = when {
+                        exerciseName.contains("squat") -> Triple(it.squatSensitivity, it.squatThreshold, com.miamo.core5.ml.MLExerciseDetector.ExerciseType.SQUAT)
+                        exerciseName.contains("push") -> Triple(it.pushupSensitivity, it.pushupThreshold, com.miamo.core5.ml.MLExerciseDetector.ExerciseType.PUSHUP)
+                        exerciseName.contains("pull") -> Triple(it.pullupSensitivity, it.pullupThreshold, com.miamo.core5.ml.MLExerciseDetector.ExerciseType.PULLUP)
+                        else -> Triple(0.5f, 0.7f, com.miamo.core5.ml.MLExerciseDetector.ExerciseType.UNKNOWN)
+                    }
+                    automaticCounter?.updateSettings(sensitivity, threshold, type)
+                }
+
                 automaticCounter?.start()
                 
                 showSnackbar("Automatic counting enabled - Phone in pocket mode active!")
@@ -850,11 +865,13 @@ class WorkoutFragment : BaseFragment() {
         val workoutTimer = view.findViewById<TextView>(R.id.text_workout_timer)
         val touchIndicator = view.findViewById<TextView>(R.id.text_touch_indicator)
         val buttonWorkoutMode = view.findViewById<MaterialButton>(R.id.button_workout_mode)
+        val buttonMyPlans = view.findViewById<MaterialButton>(R.id.button_my_plans)
 
         val buttonNextExercise = view.findViewById<MaterialButton>(R.id.button_next_exercise)
         val progressBar = view.findViewById<LinearProgressIndicator>(R.id.progress_workout)
         val textWorkoutProgress = view.findViewById<TextView>(R.id.text_workout_progress)
         val textRoundProgress = view.findViewById<TextView>(R.id.text_round_progress)
+        val textSetProgress = view.findViewById<TextView>(R.id.text_set_progress)
         val layoutWorkoutProgress = view.findViewById<MaterialCardView>(R.id.layout_workout_progress)
         
         // Voice command button
@@ -982,23 +999,12 @@ class WorkoutFragment : BaseFragment() {
         // Workout mode button
         buttonWorkoutMode.setOnClickListener {
             if (viewModel.isWorkoutMode.value == true) {
-                // Log the workout before ending
-                val workoutProfileId = getUserProfileViewModel().activeProfile.value?.id
-                if (workoutProfileId != null) {
-                    viewModel.logAllActiveExercises(workoutProfileId, "Workout completed")
-                } else {
-                    Log.e("WorkoutFragment", "No active profile found, cannot log workout")
-                }
-                
-                // Show success message
-                Snackbar.make(requireView(), getString(R.string.workout_logged), Snackbar.LENGTH_SHORT).show()
-                
-                viewModel.endWorkoutMode()
-                releaseWakeLock()
-            } else {
-                viewModel.startWorkoutMode()
-                acquireWakeLock()
+                // ...
             }
+        }
+
+        buttonMyPlans.setOnClickListener {
+            findNavController().navigate(R.id.action_workout_to_planList)
         }
         
 
@@ -1188,24 +1194,30 @@ class WorkoutFragment : BaseFragment() {
                         // Check if we have a specific exercise ID to select
                         targetExerciseId = arguments?.getInt("exerciseId", -1) ?: -1
                         
+                        val currentSelection = viewModel.selectedExercise.value
+                        
                         if (targetExerciseId != -1) {
                             val targetExercise = exercises.find { it.id == targetExerciseId }
                             if (targetExercise != null) {
                                 dropdown.setText(targetExercise.name, false)
                                 selectExercise(targetExercise, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                                 viewModel.selectExercise(targetExercise)
-                                
                             } else {
                                 // Fallback to first exercise if target not found
-                                
                                 dropdown.setText(exercises[0].name, false)
                                 selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                             }
-                        } else {
-                            // Default behavior - select first exercise
-                            
+                        } else if (currentSelection != null) {
+                            Log.d("WorkoutFragment", "Using existing selection: ${currentSelection.name}")
+                            dropdown.setText(currentSelection.name, false)
+                            // Note: selectExercise will be called by the selectedExercise observer
+                        } else if (!viewModel.isWorkoutMode.value) {
+                            Log.d("WorkoutFragment", "No selection and NOT in workout mode. Applying default: ${exercises[0].name}")
+                            // Default behavior - select first exercise only if nothing is selected AND not in workout mode
                             dropdown.setText(exercises[0].name, false)
                             selectExercise(exercises[0], pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                        } else {
+                            Log.d("WorkoutFragment", "In workout mode but no exercise selected yet. Waiting for plan...")
                         }
                     } else {
                         Log.w("WorkoutFragment", "No exercises found in database")
@@ -1471,19 +1483,44 @@ class WorkoutFragment : BaseFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.workoutProgress.collectLatest { progress ->
-                    
                     progressBar.progress = (progress * 100).toInt()
-                    val currentIndex = viewModel.currentExerciseIndex.value
-                    val currentRound = viewModel.currentRound.value
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.currentPlan.collectLatest { plan ->
+                    if (plan != null) {
+                        textRoundProgress.text = plan.name
+                        textSetProgress.visibility = View.VISIBLE
+                    } else {
+                        textSetProgress.visibility = View.GONE
+                    }
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(viewModel.currentSet, viewModel.totalSets) { set, total ->
+                    Pair(set, total)
+                }.collectLatest { (set, total) ->
+                    textSetProgress.text = getString(R.string.current_set_label, set, total)
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(viewModel.currentRound, viewModel.currentExerciseIndex) { round, index ->
+                    Pair(round, index)
+                }.collectLatest { (round, index) ->
                     val totalExercises = exerciseList.size
-                    val totalRounds = 3 // Default to 3 rounds for full workout
-                    
-                    // Update round progress
-                    textRoundProgress.text = getString(R.string.round_progress_format, currentRound, totalRounds)
-                    
-                    // Update exercise progress
-                    textWorkoutProgress.text = getString(R.string.round_exercise_progress, currentRound, currentIndex + 1, totalExercises)
-                    
+                    if (viewModel.currentPlan.value == null) {
+                        textRoundProgress.text = getString(R.string.round_progress_format, round, 3)
+                    }
+                    textWorkoutProgress.text = getString(R.string.round_exercise_progress, round, index + 1, totalExercises)
                 }
             }
         }

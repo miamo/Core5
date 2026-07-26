@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.miamo.core5.ui.UserProfileViewModel
+import com.miamo.core5.ui.WorkoutViewModel
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
 
@@ -34,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     
     // Shared ViewModel for all fragments
     private val userProfileViewModel: UserProfileViewModel by viewModels()
+    private val workoutViewModel: WorkoutViewModel by viewModels()
     
     // Notification permission launcher
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -281,6 +283,7 @@ class MainActivity : AppCompatActivity() {
 
     // Getter for fragments to access the shared ViewModel
     fun getSharedUserProfileViewModel(): UserProfileViewModel = userProfileViewModel
+    fun getSharedWorkoutViewModel(): WorkoutViewModel = workoutViewModel
     
     fun changeLanguage(languageCode: String) {
         LanguageManager.saveLanguage(this, languageCode)

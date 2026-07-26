@@ -1,95 +1,131 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Primary Colors -->
+    <!-- Material 3 Color Palette (Light) -->
+    <color name="md_theme_light_primary">#6750A4</color>
+    <color name="md_theme_light_onPrimary">#FFFFFF</color>
+    <color name="md_theme_light_primaryContainer">#EADDFF</color>
+    <color name="md_theme_light_onPrimaryContainer">#21005D</color>
+    <color name="md_theme_light_secondary">#625B71</color>
+    <color name="md_theme_light_onSecondary">#FFFFFF</color>
+    <color name="md_theme_light_secondaryContainer">#E8DEF8</color>
+    <color name="md_theme_light_onSecondaryContainer">#1D192B</color>
+    <color name="md_theme_light_tertiary">#7D5260</color>
+    <color name="md_theme_light_onTertiary">#FFFFFF</color>
+    <color name="md_theme_light_tertiaryContainer">#FFD8E4</color>
+    <color name="md_theme_light_onTertiaryContainer">#31111D</color>
+    <color name="md_theme_light_background">#FEF7FF</color>
+    <color name="md_theme_light_onBackground">#1D1B20</color>
+    <color name="md_theme_light_surface">#FEF7FF</color>
+    <color name="md_theme_light_onSurface">#1D1B20</color>
+    <color name="md_theme_light_surfaceVariant">#E7E0EC</color>
+    <color name="md_theme_light_onSurfaceVariant">#49454F</color>
+    <color name="md_theme_light_outline">#79747E</color>
+    <color name="md_theme_light_error">#B3261E</color>
+    <color name="md_theme_light_onError">#FFFFFF</color>
+    <color name="md_theme_light_errorContainer">#F9DEDC</color>
+    <color name="md_theme_light_onErrorContainer">#410E0B</color>
+
+    <!-- Material 3 Color Palette (Dark) declarations for Lint -->
+    <color name="md_theme_dark_primary">#D0BCFF</color>
+    <color name="md_theme_dark_onPrimary">#381E72</color>
+    <color name="md_theme_dark_primaryContainer">#4F378B</color>
+    <color name="md_theme_dark_onPrimaryContainer">#EADDFF</color>
+    <color name="md_theme_dark_secondary">#CCC2DC</color>
+    <color name="md_theme_dark_onSecondary">#332D41</color>
+    <color name="md_theme_dark_secondaryContainer">#4A4458</color>
+    <color name="md_theme_dark_onSecondaryContainer">#E8DEF8</color>
+    <color name="md_theme_dark_tertiary">#EFB8C8</color>
+    <color name="md_theme_dark_onTertiary">#492532</color>
+    <color name="md_theme_dark_tertiaryContainer">#633B48</color>
+    <color name="md_theme_dark_onTertiaryContainer">#FFD8E4</color>
+    <color name="md_theme_dark_background">#1D1B20</color>
+    <color name="md_theme_dark_onBackground">#E6E1E5</color>
+    <color name="md_theme_dark_surface">#1D1B20</color>
+    <color name="md_theme_dark_onSurface">#E6E1E5</color>
+    <color name="md_theme_dark_surfaceVariant">#49454F</color>
+    <color name="md_theme_dark_onSurfaceVariant">#CAC4D0</color>
+    <color name="md_theme_dark_outline">#938F99</color>
+    <color name="md_theme_dark_error">#F2B8B5</color>
+    <color name="md_theme_dark_onError">#601410</color>
+    <color name="md_theme_dark_errorContainer">#8C1D18</color>
+    <color name="md_theme_dark_onErrorContainer">#F9DEDC</color>
+
+    <!-- App Specific & Functional Aliases (Must be here to avoid build failures) -->
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
     <color name="purple_900">#FF1A0033</color>
-    
-    <!-- Secondary Colors -->
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
-    <color name="teal_900">#FF004D40</color>
-    
-    <!-- Accent Colors -->
+
     <color name="accent_orange">#FFFF6B35</color>
     <color name="accent_green">#FF4CAF50</color>
     <color name="accent_blue">#FF2196F3</color>
-    <color name="accent_purple">#FF9C27B0</color>
-    
-    <!-- Base Colors -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    
-    <!-- Surface Colors -->
+
     <color name="surface_light">#FFF8F9FA</color>
     <color name="surface_medium">#FFF1F3F4</color>
     <color name="surface_dark">#FFE8EAED</color>
-    
-    <!-- Text Colors -->
+
     <color name="text_primary">#FF202124</color>
     <color name="text_secondary">#FF5F6368</color>
     <color name="text_tertiary">#FF9AA0A6</color>
-    
-    <!-- Bottom Navigation Colors -->
+
     <color name="bottom_nav_selected">#FF6200EE</color>
     <color name="bottom_nav_unselected">#FF757575</color>
-    
-    <!-- Material Design 3 Colors -->
-    <color name="colorPrimary">@color/purple_500</color>
-    <color name="colorPrimaryVariant">@color/purple_700</color>
-    <color name="colorOnPrimary">@color/white</color>
-    <color name="colorSecondary">@color/teal_200</color>
-    <color name="colorSecondaryVariant">@color/teal_700</color>
-    <color name="colorOnSecondary">@color/black</color>
-    <color name="colorBackground">@color/surface_light</color>
-    <color name="colorOnBackground">@color/text_primary</color>
-    <color name="colorSurface">@color/white</color>
-    <color name="colorOnSurface">@color/text_primary</color>
-    <color name="colorError">#B00020</color>
-    <color name="colorOnError">@color/white</color>
-    
-    <!-- Workout Specific Colors -->
+
     <color name="workout_primary">@color/accent_orange</color>
     <color name="workout_secondary">@color/accent_green</color>
     <color name="workout_accent">@color/accent_blue</color>
     <color name="workout_success">@color/accent_green</color>
     <color name="workout_warning">#FFFF9800</color>
     <color name="workout_error">#FFF44336</color>
-    
-    <!-- Progress and Status Colors -->
-    <color name="progress_background">@color/surface_medium</color>
-    <color name="progress_fill">@color/accent_green</color>
-    <color name="status_active">@color/accent_green</color>
-    <color name="status_paused">@color/workout_warning</color>
-    <color name="status_completed">@color/accent_blue</color>
-    
-    <!-- Overlay Colors -->
+
     <color name="overlay_background">#A0000000</color>
     <color name="overlay_background_light">#80FFFFFF</color>
     <color name="overlay_background_medium">#CC000000</color>
-    
-    <!-- Achievement Colors -->
+
     <color name="achievement_milestone">#FF2196F3</color>
     <color name="achievement_streak">#FF4CAF50</color>
     <color name="achievement_challenge">#FFFF9800</color>
     <color name="achievement_level">#FF9C27B0</color>
     <color name="achievement_social">#FF607D8B</color>
-    
-    <!-- Achievement Level Colors -->
     <color name="achievement_bronze">#FFCD7F32</color>
     <color name="achievement_silver">#FFC0C0C0</color>
     <color name="achievement_gold">#FFFFD700</color>
     <color name="achievement_platinum">#FFE5E4E2</color>
     <color name="achievement_diamond">#FFB9F2FF</color>
-    
-    <!-- Progress Colors -->
+
     <color name="progress_track">#FFE0E0E0</color>
     <color name="progress_indicator">#FF2196F3</color>
-    
-    <!-- Text Colors for Achievements -->
+
     <color name="primary_text">@color/text_primary</color>
     <color name="secondary_text">@color/text_secondary</color>
     <color name="accent">@color/accent_orange</color>
-    <color name="surface">@color/colorSurface</color>
+    <color name="surface">@color/md_theme_light_surface</color>
+
+    <!-- M3 Theme Aliases -->
+    <color name="primary">@color/md_theme_light_primary</color>
+    <color name="onPrimary">@color/md_theme_light_onPrimary</color>
+    <color name="primaryContainer">@color/md_theme_light_primaryContainer</color>
+    <color name="onPrimaryContainer">@color/md_theme_light_onPrimaryContainer</color>
+    <color name="secondary">@color/md_theme_light_secondary</color>
+    <color name="onSecondary">@color/md_theme_light_onSecondary</color>
+    <color name="secondaryContainer">@color/md_theme_light_secondaryContainer</color>
+    <color name="onSecondaryContainer">@color/md_theme_light_onSecondaryContainer</color>
+    <color name="tertiary">@color/md_theme_light_tertiary</color>
+    <color name="onTertiary">@color/md_theme_light_onTertiary</color>
+    <color name="tertiaryContainer">@color/md_theme_light_tertiaryContainer</color>
+    <color name="onTertiaryContainer">@color/md_theme_light_onTertiaryContainer</color>
+    <color name="error">@color/md_theme_light_error</color>
+    <color name="onError">@color/md_theme_light_onError</color>
+    <color name="errorContainer">@color/md_theme_light_errorContainer</color>
+    <color name="onErrorContainer">@color/md_theme_light_onErrorContainer</color>
+    <color name="background">@color/md_theme_light_background</color>
+    <color name="onBackground">@color/md_theme_light_onBackground</color>
+    <color name="onSurface">@color/md_theme_light_onSurface</color>
+    <color name="surfaceVariant">@color/md_theme_light_surfaceVariant</color>
+    <color name="onSurfaceVariant">@color/md_theme_light_onSurfaceVariant</color>
+    <color name="outline">@color/md_theme_light_outline</color>
 </resources>

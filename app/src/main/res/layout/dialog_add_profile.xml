@@ -52,7 +52,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Create a new user profile to get started"
+                android:text="@string/create_profile_description"
                 android:textSize="16sp"
                 android:textColor="@color/text_secondary"
                 android:gravity="center"

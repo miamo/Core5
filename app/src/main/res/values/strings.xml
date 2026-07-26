@@ -27,18 +27,12 @@
     <string name="calibration_feature_coming_soon">Calibration feature coming soon</string>
     <string name="please_create_profile_first">Please create a profile first</string>
     <string name="no_profiles_available">No profiles available</string>
-    <string name="no_profile_selected_delete">No profile selected to delete</string>
     <string name="profiles_available_select">%1$d profile(s) available. Select one to continue.</string>
     <string name="profile_dropdown_refreshed">Profile dropdown refreshed</string>
-    <string name="loading_profiles">Loading profiles...</string>
-    <string name="settings_test_success">Settings persistence test: SUCCESS</string>
-    <string name="settings_test_failed">Settings persistence test: FAILED</string>
-    <string name="settings_test_error">Settings test error: %1$s</string>
+    <string name="loading_profiles">Loading profiles…</string>
     <string name="switched_to_profile">Switched to profile: %1$s</string>
     <string name="no_profiles_found_create_first">No profiles found. Please create a profile first.</string>
     <string name="failed_apply_theme">Failed to apply theme: %1$s</string>
-    <string name="profile_loaded">Profile \'%1$s\' loaded</string>
-    <string name="error_loading_profile">Error loading profile: %1$s</string>
     <string name="language_changed">Language changed to %1$s</string>
     <string name="select_language">Select Language</string>
     <string name="language_description">Select your preferred language for the app</string>
@@ -231,10 +225,12 @@
     <string name="create_backup">Create Backup</string>
     <string name="restore_backup">Restore Backup</string>
     <string name="backup_description">Backup your workout data to restore it after app reinstallation</string>
-    <string name="checking_backup_status">Checking backup status...</string>
+    <string name="checking_backup_status">Checking backup status…</string>
     <string name="view_achievements">View Achievements</string>
     <string name="back_to_statistics">Back to Statistics</string>
     <string name="workout_statistics">Workout Statistics</string>
+    <string name="statistics_description">Track your progress and achievements</string>
+    <string name="current_profile_label">Current Profile</string>
     <string name="total_workouts">Total Workouts</string>
     <string name="total_exercises">Total Exercises</string>
     <string name="total_time">Total Time</string>
@@ -244,6 +240,8 @@
     <!-- User Profile Fragment -->
     <string name="user_profiles">User Profiles</string>
     <string name="user_profiles_description">Manage multiple user profiles for different people exercising</string>
+    <string name="create_profile_description">Create a new user profile to get started</string>
+    <string name="edit_profile_description">Update your profile information</string>
     <string name="add_new_profile">Add New Profile</string>
     <string name="no_profiles_yet">No Profiles Yet</string>
     <string name="create_first_profile">Create your first profile to get started</string>
@@ -267,10 +265,10 @@
     <string name="exercise_type_placeholder">Type</string>
     
     <!-- Photo Item -->
-    <string name="photo_date_placeholder">2024-01-01</string>
+    <string name="photo_date_placeholder">2024–01–01</string>
     
     <!-- Photo Detail Dialog -->
-    <string name="photo_date_label">Date: 2024-01-01 12:00</string>
+    <string name="photo_date_label">Date: 2024–01–01 12:00</string>
     <string name="photo_tag_label">Tag: </string>
     <string name="photo_notes_label">Notes: </string>
     
@@ -373,7 +371,38 @@
     <!-- Exercise Error Messages -->
     <string name="exercise_not_found">Exercise Not Found</string>
     <string name="exercise_not_found_description">The requested exercise could not be found in the database.</string>
-    
+
+    <!-- Age Benchmarks -->
+    <string name="age_benchmarks">Age Benchmarks</string>
+    <string name="benchmark_format">%1$s years: %2$s</string>
+    <string name="range_18_30">18–30</string>
+    <string name="range_31_40">31–40</string>
+    <string name="range_41_50">41–50</string>
+    <string name="range_51_60">51–60</string>
+    <string name="range_61_plus">61+</string>
+
     <!-- Widget -->
     <string name="pullup_widget_description">Track your daily pull-up reps with a quick-access home screen widget</string>
+    <string name="my_workout_plans">My Workout Plans</string>
+    <string name="create_new_plan">Create new workout plan</string>
+    <string name="new_workout_plan">New Workout Plan</string>
+    <string name="edit_workout_plan">Edit Workout Plan</string>
+    <string name="plan_name">Plan Name</string>
+    <string name="exercises">Exercises</string>
+    <string name="add_exercise">Add Exercise</string>
+    <string name="save_plan">Save Plan</string>
+    <string name="plan_saved">Plan saved successfully!</string>
+    <string name="delete_plan">Delete Plan</string>
+    <string name="delete_plan_confirm">Are you sure you want to delete this plan?</string>
+    <string name="reps_label">reps</string>
+    <string name="secs_label">secs</string>
+    <string name="sets_format">%1$d sets</string>
+    <string name="reps_format">%1$d reps</string>
+    <string name="secs_format">%1$d secs</string>
+    <string name="plan_exercise_details_format">%1$d sets • %2$d %3$s</string>
+    <string name="set_count_label">Number of Sets</string>
+    <string name="target_value_label">Target Reps/Seconds</string>
+    <string name="current_set_label">Set %1$d of %2$d</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="remove_exercise">Remove exercise</string>
 </resources>

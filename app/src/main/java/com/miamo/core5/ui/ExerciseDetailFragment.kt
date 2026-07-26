@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -21,11 +22,13 @@ import com.miamo.core5.MainActivity
 import com.miamo.core5.util.ExerciseLocalizer
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class ExerciseDetailFragment : Fragment() {
     private val viewModel: ExerciseLibraryViewModel by viewModels()
+    private val workoutViewModel: WorkoutViewModel by activityViewModels()
     private val args: ExerciseDetailFragmentArgs by navArgs()
 
     override fun onCreateView(
@@ -41,6 +44,7 @@ class ExerciseDetailFragment : Fragment() {
         val description = view.findViewById<TextView>(R.id.exerciseDescriptionText)
         val tipsLayout = view.findViewById<LinearLayout>(R.id.layout_tips)
         val mistakesLayout = view.findViewById<LinearLayout>(R.id.layout_mistakes)
+        val benchmarksLayout = view.findViewById<LinearLayout>(R.id.layout_benchmarks)
         val backButton = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_back)
         val startWorkoutButton = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.button_start_workout)
 
@@ -51,14 +55,17 @@ class ExerciseDetailFragment : Fragment() {
 
         // Set up start workout button
         startWorkoutButton.setOnClickListener {
-            // Navigate to workout fragment with the current exercise selected
-            val bundle = Bundle().apply {
-                putInt("exerciseId", args.exerciseId)
+            // Find the exercise to select it in the shared ViewModel
+            viewLifecycleOwner.lifecycleScope.launch {
+                val exercises = viewModel.exercises.first()
+                val targetExercise = exercises.find { it.id == args.exerciseId }
+                targetExercise?.let { 
+                    workoutViewModel.selectExercise(it)
+                }
+                
+                // Navigate to workout fragment
+                findNavController().navigate(R.id.nav_workout)
             }
-            // Use the activity's navigation controller to navigate to workout
-            (requireActivity() as MainActivity).findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation).selectedItemId = R.id.nav_workout
-            // Also navigate with bundle to pass the exercise ID
-            findNavController().navigate(R.id.nav_workout, bundle)
         }
         
         // Load exercises if not already loaded
@@ -119,6 +126,7 @@ class ExerciseDetailFragment : Fragment() {
                         val localizedDescription = ExerciseLocalizer.getLocalizedDescription(requireContext(), exercise.name)
                         val localizedTips = ExerciseLocalizer.getLocalizedTips(requireContext(), exercise.name)
                         val localizedMistakes = ExerciseLocalizer.getLocalizedMistakes(requireContext(), exercise.name)
+                        val ageBenchmarks = ExerciseLocalizer.getAgeBenchmarks(requireContext(), exercise.name)
                         
                         description.text = localizedDescription
 
@@ -155,6 +163,23 @@ class ExerciseDetailFragment : Fragment() {
                             }
                             mistakesLayout.addView(mistakeView)
                         }
+
+                        // Populate benchmarks
+                        benchmarksLayout.removeAllViews()
+                        
+                        ageBenchmarks.forEach { benchmark ->
+                            val benchmarkView = TextView(requireContext())
+                            benchmarkView.text = benchmark
+                            benchmarkView.setTextAppearance(com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
+                            benchmarkView.setTextColor(resources.getColor(R.color.text_secondary, null))
+                            benchmarkView.layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply {
+                                setMargins(0, 8, 0, 8)
+                            }
+                            benchmarksLayout.addView(benchmarkView)
+                        }
                     } else {
                         // Exercise not found - show error message
                         name.text = getString(R.string.exercise_not_found)
@@ -162,6 +187,7 @@ class ExerciseDetailFragment : Fragment() {
                         description.text = getString(R.string.exercise_not_found_description)
                         tipsLayout.removeAllViews()
                         mistakesLayout.removeAllViews()
+                        benchmarksLayout.removeAllViews()
                     }
                 }
             }

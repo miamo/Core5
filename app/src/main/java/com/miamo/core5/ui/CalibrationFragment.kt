@@ -15,6 +15,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.miamo.core5.R
 import com.miamo.core5.ml.MLExerciseDetector
 import com.miamo.core5.ui.WorkoutViewModel
+import com.miamo.core5.ui.UserProfileViewModel
 import java.util.Locale
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -26,6 +27,7 @@ class CalibrationFragment : BaseFragment() {
     }
     
     private val workoutViewModel: WorkoutViewModel by activityViewModels()
+    private val userProfileViewModel: UserProfileViewModel by activityViewModels()
     private var mlDetector: MLExerciseDetector? = null
     
     // UI elements
@@ -104,17 +106,28 @@ class CalibrationFragment : BaseFragment() {
             throw IllegalStateException("Failed to initialize calibration views: ${e.message}")
         }
         
-        // Set initial values using post to ensure view is ready
+        // Load initial values from profile
         view?.post {
-            try {
-                sensitivitySlider.value = 0.5f  // Default sensitivity
-                thresholdSlider.value = 0.7f    // Default threshold
-                updateSliderValues()
-                Log.d(TAG, "Initial slider values set successfully")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to set initial slider values: ${e.message}", e)
-                showSnackbar("Failed to initialize sliders")
+            loadCalibrationFromProfile()
+        }
+    }
+
+    private fun loadCalibrationFromProfile() {
+        try {
+            val profile = userProfileViewModel.activeProfile.value ?: return
+            val (sensitivity, threshold) = when (currentExercise) {
+                MLExerciseDetector.ExerciseType.SQUAT -> profile.squatSensitivity to profile.squatThreshold
+                MLExerciseDetector.ExerciseType.PUSHUP -> profile.pushupSensitivity to profile.pushupThreshold
+                MLExerciseDetector.ExerciseType.PULLUP -> profile.pullupSensitivity to profile.pullupThreshold
+                else -> 0.5f to 0.7f
             }
+            
+            sensitivitySlider.value = sensitivity
+            thresholdSlider.value = threshold
+            updateSliderValues()
+            Log.d(TAG, "Calibration values loaded from profile for $currentExercise")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load calibration values: ${e.message}", e)
         }
     }
     
@@ -206,7 +219,7 @@ class CalibrationFragment : BaseFragment() {
             currentExercise = exerciseType
             Log.d(TAG, "Exercise selected: $exerciseType")
             
-            updateUI()
+            loadCalibrationFromProfile()
             updateExerciseButtonStates()
             
             showSnackbar("Selected: ${exerciseType.name.lowercase().replaceFirstChar { it.uppercase() }}")
@@ -446,9 +459,21 @@ class CalibrationFragment : BaseFragment() {
             val sensitivity = sensitivitySlider.value.coerceIn(0.0f, 1.0f)
             val threshold = thresholdSlider.value.coerceIn(0.0f, 1.0f)
             
-            // Save calibration values
+            // Save to ML detector (memory)
             mlDetector?.calibrateExercise(currentExercise, sensitivity, threshold)
             
+            // Save to User Profile (database)
+            val profile = userProfileViewModel.activeProfile.value
+            profile?.let {
+                val updatedProfile = when (currentExercise) {
+                    MLExerciseDetector.ExerciseType.SQUAT -> it.copy(squatSensitivity = sensitivity, squatThreshold = threshold)
+                    MLExerciseDetector.ExerciseType.PUSHUP -> it.copy(pushupSensitivity = sensitivity, pushupThreshold = threshold)
+                    MLExerciseDetector.ExerciseType.PULLUP -> it.copy(pullupSensitivity = sensitivity, pullupThreshold = threshold)
+                    else -> it
+                }
+                userProfileViewModel.updateProfile(updatedProfile)
+            }
+
             showSnackbar("${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }} calibrated successfully!")
             updateUI()
             
@@ -463,6 +488,23 @@ class CalibrationFragment : BaseFragment() {
     private fun resetCurrentCalibration() {
         try {
             mlDetector?.resetCalibration(currentExercise)
+            
+            // Reset in User Profile
+            val profile = userProfileViewModel.activeProfile.value
+            profile?.let {
+                val updatedProfile = when (currentExercise) {
+                    MLExerciseDetector.ExerciseType.SQUAT -> it.copy(squatSensitivity = 0.5f, squatThreshold = 0.7f)
+                    MLExerciseDetector.ExerciseType.PUSHUP -> it.copy(pushupSensitivity = 0.5f, pushupThreshold = 0.7f)
+                    MLExerciseDetector.ExerciseType.PULLUP -> it.copy(pullupSensitivity = 0.5f, pullupThreshold = 0.7f)
+                    else -> it
+                }
+                userProfileViewModel.updateProfile(updatedProfile)
+            }
+
+            sensitivitySlider.value = 0.5f
+            thresholdSlider.value = 0.7f
+            updateSliderValues()
+            
             showSnackbar("${currentExercise.name.lowercase().replaceFirstChar { it.uppercase() }} calibration reset")
             updateUI()
             

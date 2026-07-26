@@ -231,4 +231,27 @@ object ExerciseLocalizer {
             else -> emptyList()
         }
     }
+
+    fun getAgeBenchmarks(context: Context, exerciseName: String): List<String> {
+        val ageRanges = listOf(
+            context.getString(R.string.range_18_30),
+            context.getString(R.string.range_31_40),
+            context.getString(R.string.range_41_50),
+            context.getString(R.string.range_51_60),
+            context.getString(R.string.range_61_plus)
+        )
+
+        val benchmarks = when (exerciseName.lowercase()) {
+            "push-ups", "push ups" -> listOf("25–35", "20–30", "15–25", "10–20", "5–15")
+            "pull-ups", "pull ups" -> listOf("5–10", "4–8", "3–6", "2–4", "1–2")
+            "squats" -> listOf("40–50", "35–45", "30–40", "25–35", "20–30")
+            "plank" -> listOf("90–120s", "75–100s", "60–90s", "45–75s", "30–60s")
+            "handstand" -> listOf("20–30s", "15–25s", "10–20s", "5–15s", "3–10s")
+            else -> return emptyList()
+        }
+
+        return ageRanges.zip(benchmarks).map { (range, value) ->
+            context.getString(R.string.benchmark_format, range, value)
+        }
+    }
 }
