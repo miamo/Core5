@@ -147,7 +147,13 @@ class WorkoutViewModel @Inject constructor(
     }
 
     fun selectExercise(exercise: Exercise) {
-        Log.d("WorkoutViewModel", "Selecting exercise: ${exercise.name}")
+        val currentSelection = _selectedExercise.value
+        if (currentSelection?.id == exercise.id) {
+            Log.d("WorkoutViewModel", "Exercise ${exercise.name} already selected. Skipping.")
+            return
+        }
+
+        Log.d("WorkoutViewModel", "Selecting exercise: ${exercise.name} (ID: ${exercise.id})")
         
         // Log the previous exercise if it exists and has data
         val previousExercise = _selectedExercise.value

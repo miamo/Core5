@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
         WorkoutPlan::class,
         WorkoutPlanExercise::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -517,6 +517,62 @@ abstract class Core5Database : RoomDatabase() {
             }
         }
         
+        // Migration from version 10 to 11: Add unique index on exercise name
+        private val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // 1. Clean up duplicate exercises by merging them
+                    // Identify the 'canonical' ID for each exercise name (the minimum ID)
+                    
+                    // Update workout_plan_exercises references
+                    db.execSQL("""
+                        UPDATE workout_plan_exercises 
+                        SET exerciseId = (
+                            SELECT MIN(id) 
+                            FROM exercises e2 
+                            WHERE e2.name = (SELECT name FROM exercises e3 WHERE e3.id = workout_plan_exercises.exerciseId)
+                        )
+                        WHERE exerciseId IN (
+                            SELECT id FROM exercises 
+                            WHERE id NOT IN (SELECT MIN(id) FROM exercises GROUP BY name)
+                        )
+                    """)
+
+                    // Update workout_sessions references
+                    db.execSQL("""
+                        UPDATE workout_sessions 
+                        SET exerciseId = (
+                            SELECT MIN(id) 
+                            FROM exercises e2 
+                            WHERE e2.name = (SELECT name FROM exercises e3 WHERE e3.id = workout_sessions.exerciseId)
+                        )
+                        WHERE exerciseId IN (
+                            SELECT id FROM exercises 
+                            WHERE id NOT IN (SELECT MIN(id) FROM exercises GROUP BY name)
+                        )
+                    """)
+
+                    // 2. Delete the duplicate rows from the exercises table
+                    db.execSQL("""
+                        DELETE FROM exercises 
+                        WHERE id NOT IN (
+                            SELECT MIN(id) 
+                            FROM exercises 
+                            GROUP BY name
+                        )
+                    """)
+                    
+                    // 3. Create unique index on name in exercises table
+                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_exercises_name ON exercises(name)")
+                    
+                    Log.d("Core5Database", "Migration 10->11 completed successfully (data cleaned and index created)")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 10->11 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -525,7 +581,7 @@ abstract class Core5Database : RoomDatabase() {
                     DATABASE_NAME
                 )
                 .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

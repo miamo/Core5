@@ -1,10 +1,14 @@
 package com.miamo.core5.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 
-@Entity(tableName = "exercises")
+@Entity(
+    tableName = "exercises",
+    indices = [Index(value = ["name"], unique = true)]
+)
 @TypeConverters(Converters::class)
 data class Exercise(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,

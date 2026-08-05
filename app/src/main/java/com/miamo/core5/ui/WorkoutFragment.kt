@@ -1260,15 +1260,17 @@ class WorkoutFragment : BaseFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.selectedExercise.collectLatest { exercise ->
-                    selectedExercise = exercise
-                    
-                    // Update Voice Command context based on selected exercise
-                    updateVoiceCommandContext(exercise?.name)
-                    
-                    // Update UI when exercise changes (especially in workout mode)
+                    Log.d("WorkoutFragment", "selectedExercise emission: ${exercise?.name}")
                     exercise?.let { 
-                        selectExercise(it, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
+                        selectedExercise = it
                         
+                        // Update Voice Command context based on selected exercise
+                        updateVoiceCommandContext(it.name)
+                        
+                        // Synchronize dropdown text to avoid "Handstand" being visible if another exercise is active
+                        dropdown.setText(it.name, false)
+                        
+                        selectExercise(it, pictogram, name, buttonIncrement, buttonDecrement, timerCounter, workoutTimer)
                     }
                 }
             }
