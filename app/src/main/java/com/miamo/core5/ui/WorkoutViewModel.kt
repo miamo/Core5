@@ -11,6 +11,7 @@ import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.repository.WorkoutSessionRepository
 import com.miamo.core5.repository.WorkoutPlanRepository
+import com.miamo.core5.util.HealthConnectManager
 import com.miamo.core5.service.AchievementService
 import com.miamo.core5.util.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +33,7 @@ class WorkoutViewModel @Inject constructor(
     private val workoutSessionRepository: WorkoutSessionRepository,
     private val userProfileRepository: UserProfileRepository,
     private val workoutPlanRepository: WorkoutPlanRepository,
+    private val healthConnectManager: HealthConnectManager,
     private val achievementService: AchievementService,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -568,6 +570,11 @@ class WorkoutViewModel @Inject constructor(
                     reps ?: duration ?: 0,
                     if (exercise.type == "rep") "reps" else "seconds"
                 )
+
+                // Sync to Health Connect if enabled
+                if (profile?.healthSyncEnabled == true) {
+                    healthConnectManager.writeWorkoutSession(session, exercise)
+                }
                 
                 Log.d("WorkoutViewModel", "Workout session saved successfully")
                 _logSuccess.value = true
@@ -677,6 +684,16 @@ class WorkoutViewModel @Inject constructor(
 
                     // Check streak achievements
                     achievementService.checkStreakAchievements(profileId, newStreak)
+
+                    // Sync to Health Connect if enabled
+                    if (profile?.healthSyncEnabled == true) {
+                        exercisesToLog.forEach { session ->
+                            val exercise = _exercises.value.find { it.id == session.exerciseId }
+                            if (exercise != null) {
+                                healthConnectManager.writeWorkoutSession(session, exercise)
+                            }
+                        }
+                    }
                     
                     Log.d("WorkoutViewModel", "All exercises logged successfully")
                     _logSuccess.value = true

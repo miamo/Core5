@@ -24,10 +24,7 @@ data class UserProfile(
     val voiceCommands: Boolean = false,
     val progressPhotos: Boolean = false,
     val achievements: Boolean = false,
-    
-    // Notification Settings
-    val workoutReminderEnabled: Boolean = false,
-    val workoutReminderTime: String = "20:00", // stored as "HH:mm"
+    val healthSyncEnabled: Boolean = false,
     
     // Calibration Settings
     val squatSensitivity: Float = 0.5f,
@@ -40,6 +37,10 @@ data class UserProfile(
     val plankThreshold: Float = 0.7f,
     val handstandSensitivity: Float = 0.5f,
     val handstandThreshold: Float = 0.7f,
+    
+    // Notification Settings
+    val workoutReminderEnabled: Boolean = false,
+    val workoutReminderTime: String = "20:00", // stored as "HH:mm"
     
     // Progress Tracking
     val currentStreak: Int = 0,
@@ -148,6 +149,7 @@ data class UserProfile(
         voiceCommands: Boolean = this.voiceCommands,
         progressPhotos: Boolean = this.progressPhotos,
         achievements: Boolean = this.achievements,
+        healthSyncEnabled: Boolean = this.healthSyncEnabled,
         isActive: Boolean = this.isActive
     ): UserProfile {
         return copy(
@@ -160,6 +162,7 @@ data class UserProfile(
             voiceCommands = voiceCommands,
             progressPhotos = progressPhotos,
             achievements = achievements,
+            healthSyncEnabled = healthSyncEnabled,
             isActive = isActive,
             lastUpdated = System.currentTimeMillis()
         )
@@ -178,6 +181,7 @@ data class UserProfile(
             "voiceCommands" to voiceCommands,
         "progressPhotos" to progressPhotos,
         "achievements" to achievements,
+        "healthSyncEnabled" to healthSyncEnabled,
         "workoutReminderEnabled" to workoutReminderEnabled,
         "workoutReminderTime" to workoutReminderTime,
         "squatSensitivity" to squatSensitivity,
@@ -214,6 +218,7 @@ data class UserProfile(
                     voiceCommands = map["voiceCommands"] as? Boolean ?: false,
                     progressPhotos = map["progressPhotos"] as? Boolean ?: false,
                     achievements = map["achievements"] as? Boolean ?: false,
+                    healthSyncEnabled = map["healthSyncEnabled"] as? Boolean ?: false,
                     workoutReminderEnabled = map["workoutReminderEnabled"] as? Boolean ?: false,
                     workoutReminderTime = map["workoutReminderTime"] as? String ?: "20:00",
                     squatSensitivity = (map["squatSensitivity"] as? Number)?.toFloat() ?: 0.5f,
@@ -277,8 +282,3 @@ enum class WorkoutLevel(val displayName: String, val description: String) {
     ADVANCED("Advanced", "Experienced athlete, pushing limits"),
     EXPERT("Expert", "Elite level, mastering complex movements")
 }
-
-
-
-
-

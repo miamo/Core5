@@ -405,4 +405,11 @@
     <string name="current_set_label">Set %1$d of %2$d</string>
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="remove_exercise">Remove exercise</string>
+    <string name="google_health_sync">Google Health Sync</string>
+    <string name="google_health_sync_description">Sync your workouts with Google Health and other apps like Garmin</string>
+    <string name="health_data_privacy">Health Data Privacy</string>
+    <string name="health_rationale_text">Core5 uses Health Connect to sync your workout data (like push-ups and squats) with your primary health app. This allows you to see your training progress alongside your other health metrics.</string>
+    <string name="health_sync_enabled">Health Sync enabled</string>
+    <string name="health_sync_disabled">Health Sync disabled</string>
+    <string name="health_connect_not_installed">Health Connect app not found. Please install it from Play Store.</string>
 </resources>

@@ -140,6 +140,9 @@ dependencies {
     // WorkManager for background tasks
     implementation(libs.androidx.work.runtime.ktx)
     
+    // Health Connect
+    implementation(libs.androidx.health.connect)
+    
     // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

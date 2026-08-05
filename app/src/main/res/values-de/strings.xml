@@ -402,5 +402,12 @@
     <string name="current_set_label">Satz %1$d von %2$d</string>
     <string name="drag_to_reorder">Ziehen zum Verschieben</string>
     <string name="remove_exercise">Übung entfernen</string>
+    <string name="google_health_sync">Google Health Sync</string>
+    <string name="google_health_sync_description">Synchronisiere deine Workouts mit Google Health und anderen Apps wie Garmin</string>
+    <string name="health_data_privacy">Gesundheitsdaten-Datenschutz</string>
+    <string name="health_rationale_text">Core5 nutzt Health Connect, um deine Workout-Daten (wie Liegestütze und Kniebeugen) mit deiner primären Gesundheits-App zu synchronisieren. Dies ermöglicht es dir, deinen Trainingsfortschritt zusammen mit anderen Gesundheitswerten zu sehen.</string>
+    <string name="health_sync_enabled">Health Sync aktiviert</string>
+    <string name="health_sync_disabled">Health Sync deaktiviert</string>
+    <string name="health_connect_not_installed">Health Connect App nicht gefunden. Bitte installiere sie aus dem Play Store.</string>
 </resources>
 
