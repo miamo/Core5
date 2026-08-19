@@ -37,26 +37,21 @@ class AchievementsViewModel @Inject constructor(
      * Load all achievements for a user
      */
     fun loadAllAchievements(userId: Long) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
+                val achievementsFlow = achievementRepository.getAchievementsForUser(userId)
+                val statsFlow = achievementRepository.getAchievementStats(userId)
                 
-                // Load achievements and stats in parallel using Flow
-                coroutineScope {
-                    val achievementsFlow = achievementRepository.getAchievementsForUser(userId)
-                    val statsFlow = achievementRepository.getAchievementStats(userId)
-                    
-                    // Collect both flows and update state
-                    combine(achievementsFlow, statsFlow) { achievements, stats ->
-                        _achievements.value = achievements
-                        _achievementStats.value = stats
-                    }.collect { }
-                }
-                
+                combine(achievementsFlow, statsFlow) { achievements, stats ->
+                    _achievements.value = achievements
+                    _achievementStats.value = stats
+                    _isLoading.value = false
+                }.collect { }
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -66,18 +61,17 @@ class AchievementsViewModel @Inject constructor(
      * Load achievements by category for a user
      */
     fun loadAchievementsByCategory(userId: Long, category: AchievementCategory) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.getAchievementsByCategoryForUser(userId, category).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -87,18 +81,17 @@ class AchievementsViewModel @Inject constructor(
      * Load achievements by type for a user
      */
     fun loadAchievementsByType(userId: Long, type: AchievementType) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.getAchievementsByTypeForUser(userId, type).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -108,18 +101,17 @@ class AchievementsViewModel @Inject constructor(
      * Load achievements for a specific exercise
      */
     fun loadAchievementsForExercise(userId: Long, exerciseName: String) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.getAchievementsForExerciseForUser(userId, exerciseName).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -134,18 +126,17 @@ class AchievementsViewModel @Inject constructor(
             return
         }
         
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.searchAchievementsForUser(userId, query).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler bei der Suche: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -155,18 +146,17 @@ class AchievementsViewModel @Inject constructor(
      * Get completed achievements for a user
      */
     fun loadCompletedAchievements(userId: Long) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.getCompletedAchievementsForUser(userId).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der abgeschlossenen Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }
@@ -176,18 +166,17 @@ class AchievementsViewModel @Inject constructor(
      * Get incomplete achievements for a user
      */
     fun loadIncompleteAchievements(userId: Long) {
+        _isLoading.value = true
+        _error.value = null
+        
         viewModelScope.launch {
             try {
-                _isLoading.value = true
-                _error.value = null
-                
                 achievementRepository.getIncompleteAchievementsForUser(userId).collect { achievements ->
                     _achievements.value = achievements
+                    _isLoading.value = false
                 }
-                
             } catch (e: Exception) {
                 _error.value = "Fehler beim Laden der unvollständigen Achievements: ${e.message}"
-            } finally {
                 _isLoading.value = false
             }
         }

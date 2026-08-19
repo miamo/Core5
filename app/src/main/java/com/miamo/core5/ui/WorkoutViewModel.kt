@@ -350,14 +350,15 @@ class WorkoutViewModel @Inject constructor(
             _exerciseRepCounts.value = _exerciseRepCounts.value.toMutableMap().apply {
                 _selectedExercise.value?.id?.let { this[it] = 0 }
             }
-            // Optional: start a short rest timer here
-            startRegenerationTimer(restTimeSeconds = 60)
+            // Use plan rest time
+            startRegenerationTimer(restTimeSeconds = _currentPlan.value?.restSeconds ?: 60)
         } else if (currentIndex < planExercises.size - 1) {
             // Move to next exercise in plan
             _currentExerciseIndex.value = currentIndex + 1
             setupExerciseFromPlan(planExercises[currentIndex + 1])
             _workoutProgress.value = (currentIndex + 1).toFloat() / planExercises.size
-            startRegenerationTimer(restTimeSeconds = 90)
+            // Use plan rest time
+            startRegenerationTimer(restTimeSeconds = _currentPlan.value?.restSeconds ?: 90)
         } else {
             // Plan complete
             endWorkoutMode()
@@ -374,6 +375,15 @@ class WorkoutViewModel @Inject constructor(
                 _regenerationSeconds.value = _regenerationSeconds.value - 1
             }
             _isRegenerationActive.value = false
+            
+            // Automatic start after rest
+            if (_isWorkoutMode.value) {
+                if (_selectedExercise.value?.type == "timed") {
+                    startTimer()
+                }
+                // For rep exercises, user just needs to start counting, 
+                // but the UI should show the exercise is active.
+            }
             
             if (_currentPlan.value == null) {
                 // Default workout round handling
@@ -446,6 +456,15 @@ class WorkoutViewModel @Inject constructor(
                 while (_isTimerRunning.value) {
                     delay(1000)
                     _timerSeconds.value = _timerSeconds.value + 1
+                    
+                    // Auto-next for timed exercises in workout mode
+                    if (_isWorkoutMode.value && _selectedExercise.value?.type == "timed") {
+                        val target = _targetValue.value
+                        if (target > 0 && _timerSeconds.value >= target) {
+                            _isTimerRunning.value = false
+                            nextExercise()
+                        }
+                    }
                 }
             }
         }

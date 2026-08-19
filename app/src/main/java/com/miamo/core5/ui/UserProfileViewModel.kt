@@ -7,6 +7,7 @@ import com.miamo.core5.model.WorkoutLevel
 
 import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.service.AchievementService
+import com.miamo.core5.service.WorkoutGeneratorService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,8 @@ import javax.inject.Inject
 @HiltViewModel
 class UserProfileViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
-    private val achievementService: AchievementService
+    private val achievementService: AchievementService,
+    private val workoutGeneratorService: WorkoutGeneratorService
 ) : ViewModel() {
     
     // State Flows
@@ -77,6 +79,9 @@ class UserProfileViewModel @Inject constructor(
             
             // Initialize achievements for the new profile
             achievementService.initializeAchievementsForUser(profileId)
+            
+            // Generate automatic workout plans
+            workoutGeneratorService.generateAutomaticWorkouts(defaultProfile.copy(id = profileId))
             
             // Reload profiles and set as active
             loadUserProfiles()
@@ -156,6 +161,9 @@ class UserProfileViewModel @Inject constructor(
                 
                 // Initialize achievements for the new profile
                 achievementService.initializeAchievementsForUser(profileId)
+
+                // Generate automatic workout plans
+                workoutGeneratorService.generateAutomaticWorkouts(newProfile.copy(id = profileId))
 
                 // Reload profiles
                 loadUserProfiles()
@@ -269,6 +277,21 @@ class UserProfileViewModel @Inject constructor(
     
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    fun generateWorkoutsForActiveProfile() {
+        viewModelScope.launch {
+            val profile = userProfileRepository.getActiveUserProfile() ?: return@launch
+            _isLoading.value = true
+            try {
+                workoutGeneratorService.generateAutomaticWorkouts(profile)
+                _errorMessage.value = "Automatische Workouts wurden erfolgreich generiert!"
+            } catch (e: Exception) {
+                _errorMessage.value = "Fehler bei der Workout-Generierung: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
     
     // Utility functions

@@ -38,10 +38,13 @@ class AutomaticExerciseCounter(
     private val audioBuffer = mutableListOf<Float>()
     
     // Detection parameters
-    private val MIN_REP_INTERVAL = 800L // Minimum time between reps (ms)
     private var lastRepTime = 0L
     private var repCount = 0
     private var confidence = 0.0
+    
+    // Exercise-specific configuration
+    private var currentExerciseType = MLExerciseDetector.ExerciseType.UNKNOWN
+    private var minRepInterval = 800L
     
     // Thresholds for detection (base values)
     private val BASE_ACCELERATION_THRESHOLD = 2.0f
@@ -54,12 +57,27 @@ class AutomaticExerciseCounter(
     private var minAudioThreshold = BASE_AUDIO_THRESHOLD
     private var minConfidenceThreshold = 0.7
     
+    // State machine for rep detection
+    private enum class RepState {
+        IDLE, DOWN, BOTTOM, UP
+    }
+    private var currentRepState = RepState.IDLE
+    private var stateEntryTime = 0L
+    
     /**
      * Updates the detection sensitivity and threshold
      * sensitivity: 0.0 to 1.0 (Higher = more sensitive, lower thresholds)
      * threshold: 0.0 to 1.0 (Higher = stricter ML confidence required)
      */
     fun updateSettings(sensitivity: Float, threshold: Float, exerciseType: MLExerciseDetector.ExerciseType) {
+        this.currentExerciseType = exerciseType
+        
+        // Exercise-specific intervals
+        minRepInterval = when (exerciseType) {
+            MLExerciseDetector.ExerciseType.SQUAT -> 1500L // Squats are slower
+            else -> 800L
+        }
+        
         // Sensitivity affects the fallback sensor thresholds
         val factor = 1.0f / (sensitivity * 2.0f).coerceAtLeast(0.1f)
         minAccelerationThreshold = BASE_ACCELERATION_THRESHOLD * factor
@@ -69,10 +87,13 @@ class AutomaticExerciseCounter(
         // Threshold affects the ML confidence requirement
         minConfidenceThreshold = threshold.toDouble().coerceIn(0.1, 0.95)
         
+        // Reset state when switching exercises
+        currentRepState = RepState.IDLE
+        
         // Update ML detector internal calibration if it exists
         mlDetector?.calibrateExercise(exerciseType, sensitivity, threshold)
         
-        Log.d("AutomaticCounter", "Settings updated for $exerciseType: sensitivity=$sensitivity (factor=$factor), threshold=$threshold")
+        Log.d("AutomaticCounter", "Settings updated for $exerciseType: sensitivity=$sensitivity (factor=$factor), interval=$minRepInterval")
     }
 
     // Kalman filter for sensor fusion
@@ -289,36 +310,81 @@ class AutomaticExerciseCounter(
         if (accelerometerBuffer.size < 20 || gyroscopeBuffer.size < 20) return
         
         val currentTime = System.currentTimeMillis()
-        if (currentTime - lastRepTime < MIN_REP_INTERVAL) return
+        if (currentTime - lastRepTime < minRepInterval) return
         
-        // Use ML detection if available
+        // Use ML detection as priority
         if (mlDetector != null) {
             val mlResult = mlDetector!!.detectExercise(accelerometerBuffer, gyroscopeBuffer)
             
             if (mlResult.confidence > minConfidenceThreshold) {
                 confidence = mlResult.confidence
-                Log.d("AutomaticCounter", "ML detected: ${mlResult.exerciseType}, confidence: ${mlResult.confidence}")
-                
                 if (mlResult.confidence > (minConfidenceThreshold + 0.1).coerceAtMost(1.0)) {
                     detectRep()
+                    return
                 }
-                return
             }
         }
         
-        // Fallback to traditional detection if ML fails or confidence is low
+        // Fallback to advanced traditional detection
+        val smoothedMagnitude = accelerometerBuffer.takeLast(5).average().toFloat()
+        
+        when (currentExerciseType) {
+            MLExerciseDetector.ExerciseType.SQUAT -> analyzeSquatState(smoothedMagnitude, currentTime)
+            else -> analyzeGenericState(currentTime)
+        }
+    }
+
+    private fun analyzeSquatState(magnitude: Float, currentTime: Long) {
+        val GRAVITY = 9.8f
+        
+        when (currentRepState) {
+            RepState.IDLE -> {
+                // Look for start of descent (Magnitude drops below gravity as you start to fall)
+                if (magnitude < GRAVITY - (minAccelerationThreshold * 0.5f)) {
+                    currentRepState = RepState.DOWN
+                    stateEntryTime = currentTime
+                }
+            }
+            RepState.DOWN -> {
+                // Look for bottom (Magnitude increases above gravity as you decelerate at the bottom)
+                if (magnitude > GRAVITY + (minAccelerationThreshold * 0.8f)) {
+                    currentRepState = RepState.BOTTOM
+                    stateEntryTime = currentTime
+                }
+                // Timeout descent if it takes too long without hitting bottom
+                if (currentTime - stateEntryTime > 2000) currentRepState = RepState.IDLE
+            }
+            RepState.BOTTOM -> {
+                // Look for start of ascent
+                if (magnitude > GRAVITY + (minAccelerationThreshold * 0.4f)) {
+                    currentRepState = RepState.UP
+                    stateEntryTime = currentTime
+                }
+                // Timeout bottom state
+                if (currentTime - stateEntryTime > 1500) currentRepState = RepState.IDLE
+            }
+            RepState.UP -> {
+                // Rep is complete when magnitude returns to normal range
+                if (magnitude in (GRAVITY - 1f)..(GRAVITY + 1f)) {
+                    confidence = 0.9
+                    detectRep()
+                    currentRepState = RepState.IDLE
+                }
+                // Timeout ascent
+                if (currentTime - stateEntryTime > 2000) currentRepState = RepState.IDLE
+            }
+        }
+    }
+
+    private fun analyzeGenericState(currentTime: Long) {
         val accelVariance = calculateVariance(accelerometerBuffer)
         val gyroVariance = calculateVariance(gyroscopeBuffer)
-        
-        // Detect squat pattern (down-up movement)
         val isSquatPattern = detectSquatPattern(accelerometerBuffer, gyroscopeBuffer)
         
         if (isSquatPattern && accelVariance > minAccelerationThreshold && gyroVariance > minGyroscopeThreshold) {
-            // High confidence detection
             confidence = 0.9
             detectRep()
         } else if (isSquatPattern && (accelVariance > minAccelerationThreshold || gyroVariance > minGyroscopeThreshold)) {
-            // Medium confidence - wait for audio confirmation
             confidence = 0.6
         }
     }

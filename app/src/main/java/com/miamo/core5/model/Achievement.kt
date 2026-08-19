@@ -1,13 +1,17 @@
 package com.miamo.core5.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.Date
 
 /**
  * Represents an achievement in the workout app
  */
-@Entity(tableName = "achievements")
+@Entity(
+    tableName = "achievements",
+    indices = [Index("userId")]
+)
 data class Achievement(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -84,7 +88,8 @@ enum class AchievementLevel(val displayName: String, val color: String) {
  */
 @Entity(
     tableName = "achievement_progress",
-    primaryKeys = ["achievementId", "userId"]
+    primaryKeys = ["achievementId", "userId"],
+    indices = [Index("userId")]
 )
 data class AchievementProgress(
     val achievementId: Long,
@@ -100,7 +105,11 @@ data class AchievementProgress(
  */
 @Entity(
     tableName = "achievement_unlocks",
-    primaryKeys = ["achievementId", "userId", "unlockedAt"]
+    primaryKeys = ["achievementId", "userId", "unlockedAt"],
+    indices = [
+        Index("userId"),
+        Index("achievementId")
+    ]
 )
 data class AchievementUnlock(
     val achievementId: Long,

@@ -1,36 +1,25 @@
 package com.miamo.core5.ui
 
 import android.Manifest
-import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.provider.MediaStore
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import com.miamo.core5.ui.BaseFragment
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.Lifecycle
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
-import com.miamo.core5.R
 import com.miamo.core5.model.ProgressPhoto
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -39,7 +28,6 @@ import java.util.*
 @AndroidEntryPoint
 class PhotosFragment : BaseFragment() {
     private val viewModel: PhotosViewModel by viewModels()
-    private lateinit var adapter: PhotoAdapter
     private var photoFile: File? = null
     
     // Permission request launcher
@@ -49,7 +37,7 @@ class PhotosFragment : BaseFragment() {
         if (isGranted) {
             dispatchTakePictureIntent()
         } else {
-            Snackbar.make(requireView(), "Camera permission is required to take photos", Snackbar.LENGTH_LONG).show()
+            showSnackbar("Camera permission is required to take photos")
         }
     }
     
@@ -60,7 +48,7 @@ class PhotosFragment : BaseFragment() {
         if (isGranted) {
             dispatchSelectPictureIntent()
         } else {
-            Snackbar.make(requireView(), "Storage permission is required to select photos", Snackbar.LENGTH_LONG).show()
+            showSnackbar("Storage permission is required to select photos")
         }
     }
     
@@ -104,7 +92,7 @@ class PhotosFragment : BaseFragment() {
                 )
                 viewModel.addPhoto(newPhoto)
             } catch (e: Exception) {
-                Snackbar.make(requireView(), "Failed to load image: ${e.message}", Snackbar.LENGTH_LONG).show()
+                showSnackbar("Failed to load image: ${e.message}")
             }
         }
     }
@@ -112,34 +100,27 @@ class PhotosFragment : BaseFragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.fragment_photos, container, false)
-        val recyclerView = view.findViewById<RecyclerView>(R.id.recycler_photos)
-        val buttonTakePhoto = view.findViewById<MaterialButton>(R.id.takePhotoButton)
-        val buttonSelectPhoto = view.findViewById<MaterialButton>(R.id.selectFromGalleryButton)
+    ): View {
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val photos by viewModel.photos.collectAsState()
 
-        adapter = PhotoAdapter(emptyList()) { photo ->
-            PhotoDetailDialogFragment.newInstance(photo).show(parentFragmentManager, "photo_detail")
-        }
-        recyclerView.layoutManager = GridLayoutManager(requireContext(), 3)
-        recyclerView.adapter = adapter
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.photos.collectLatest { photos ->
-                    adapter.submitList(photos)
-                }
+                PhotosScreen(
+                    photos = photos,
+                    onPhotoClick = { photo ->
+                        PhotoDetailDialogFragment.newInstance(photo).show(parentFragmentManager, "photo_detail")
+                    },
+                    onTakePhotoClick = { checkCameraPermissionAndTakePhoto() },
+                    onSelectFromGalleryClick = { checkGalleryPermissionAndSelectPhoto() }
+                )
             }
         }
+    }
 
-        buttonTakePhoto.setOnClickListener {
-            checkCameraPermissionAndTakePhoto()
-        }
-        buttonSelectPhoto.setOnClickListener {
-            checkGalleryPermissionAndSelectPhoto()
-        }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         viewModel.loadPhotos()
-        return view
     }
 
     private fun checkCameraPermissionAndTakePhoto() {
@@ -148,7 +129,7 @@ class PhotosFragment : BaseFragment() {
                 dispatchTakePictureIntent()
             }
             shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> {
-                Snackbar.make(requireView(), "Camera permission is needed to take photos", Snackbar.LENGTH_LONG).show()
+                showSnackbar("Camera permission is needed to take photos")
             }
             else -> {
                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -168,7 +149,7 @@ class PhotosFragment : BaseFragment() {
                 dispatchSelectPictureIntent()
             }
             shouldShowRequestPermissionRationale(permission) -> {
-                Snackbar.make(requireView(), "Storage permission is needed to select photos", Snackbar.LENGTH_LONG).show()
+                showSnackbar("Storage permission is needed to select photos")
             }
             else -> {
                 galleryPermissionLauncher.launch(permission)
@@ -177,14 +158,18 @@ class PhotosFragment : BaseFragment() {
     }
 
     private fun dispatchTakePictureIntent() {
-        val photoFile = createImageFile()
-        this.photoFile = photoFile
-        val photoURI: Uri = FileProvider.getUriForFile(
-            requireContext(),
-            requireContext().packageName + ".fileprovider",
-            photoFile
-        )
-        cameraLauncher.launch(photoURI)
+        try {
+            val photoFile = createImageFile()
+            this.photoFile = photoFile
+            val photoURI: Uri = FileProvider.getUriForFile(
+                requireContext(),
+                requireContext().packageName + ".fileprovider",
+                photoFile
+            )
+            cameraLauncher.launch(photoURI)
+        } catch (e: Exception) {
+            showSnackbar("Failed to create image file: ${e.message}")
+        }
     }
 
     private fun dispatchSelectPictureIntent() {
@@ -200,5 +185,8 @@ class PhotosFragment : BaseFragment() {
             storageDir
         )
     }
-
+    
+    private fun showSnackbar(message: String) {
+        view?.let { Snackbar.make(it, message, Snackbar.LENGTH_LONG).show() }
+    }
 }

@@ -18,8 +18,11 @@ class WorkoutPlanViewModel @Inject constructor(
 ) : ViewModel() {
     
     private val _currentProfileId = MutableStateFlow<Long?>(null)
+    private val _refreshTrigger = MutableStateFlow(0)
     
-    val workoutPlans: Flow<List<WorkoutPlan>> = _currentProfileId.flatMapLatest { profileId ->
+    val workoutPlans: Flow<List<WorkoutPlan>> = combine(_currentProfileId, _refreshTrigger) { profileId, _ ->
+        profileId
+    }.flatMapLatest { profileId ->
         if (profileId != null) {
             repository.getWorkoutPlansForProfile(profileId)
         } else {
@@ -29,6 +32,10 @@ class WorkoutPlanViewModel @Inject constructor(
 
     fun setProfileId(profileId: Long) {
         _currentProfileId.value = profileId
+    }
+
+    fun refresh() {
+        _refreshTrigger.value += 1
     }
 
     fun deletePlan(plan: WorkoutPlan) {

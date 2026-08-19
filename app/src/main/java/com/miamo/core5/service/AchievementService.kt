@@ -39,7 +39,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.BRONZE,
                 points = 10,
-                exerciseName = "handstand"
+                exerciseName = "Handstand"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -51,7 +51,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "handstand"
+                exerciseName = "Handstand"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -63,7 +63,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.GOLD,
                 points = 50,
-                exerciseName = "handstand"
+                exerciseName = "Handstand"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -75,7 +75,7 @@ class AchievementService @Inject constructor(
                 unit = "days",
                 level = AchievementLevel.BRONZE,
                 points = 15,
-                exerciseName = "handstand"
+                exerciseName = "Handstand"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -87,7 +87,7 @@ class AchievementService @Inject constructor(
                 unit = "attempts",
                 level = AchievementLevel.SILVER,
                 points = 30,
-                exerciseName = "handstand"
+                exerciseName = "Handstand"
             ),
             
             // Plank achievements
@@ -101,7 +101,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.BRONZE,
                 points = 10,
-                exerciseName = "plank"
+                exerciseName = "Plank"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -113,7 +113,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "plank"
+                exerciseName = "Plank"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -125,7 +125,7 @@ class AchievementService @Inject constructor(
                 unit = "seconds",
                 level = AchievementLevel.GOLD,
                 points = 50,
-                exerciseName = "plank"
+                exerciseName = "Plank"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -137,7 +137,7 @@ class AchievementService @Inject constructor(
                 unit = "days",
                 level = AchievementLevel.BRONZE,
                 points = 20,
-                exerciseName = "plank"
+                exerciseName = "Plank"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -149,7 +149,7 @@ class AchievementService @Inject constructor(
                 unit = "attempts",
                 level = AchievementLevel.SILVER,
                 points = 35,
-                exerciseName = "plank"
+                exerciseName = "Plank"
             ),
             
             // Push-up achievements
@@ -163,7 +163,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.BRONZE,
                 points = 10,
-                exerciseName = "push-ups"
+                exerciseName = "Push-ups"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -175,7 +175,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "push-ups"
+                exerciseName = "Push-ups"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -187,7 +187,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.GOLD,
                 points = 50,
-                exerciseName = "push-ups"
+                exerciseName = "Push-ups"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -199,7 +199,7 @@ class AchievementService @Inject constructor(
                 unit = "days",
                 level = AchievementLevel.BRONZE,
                 points = 20,
-                exerciseName = "push-ups"
+                exerciseName = "Push-ups"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -211,7 +211,7 @@ class AchievementService @Inject constructor(
                 unit = "attempts",
                 level = AchievementLevel.SILVER,
                 points = 30,
-                exerciseName = "push-ups"
+                exerciseName = "Push-ups"
             ),
             
             // Pull-up achievements
@@ -313,7 +313,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.BRONZE,
                 points = 10,
-                exerciseName = "squats"
+                exerciseName = "Squats"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -325,7 +325,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "squats"
+                exerciseName = "Squats"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -337,7 +337,7 @@ class AchievementService @Inject constructor(
                 unit = "reps",
                 level = AchievementLevel.GOLD,
                 points = 50,
-                exerciseName = "squats"
+                exerciseName = "Squats"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -349,7 +349,7 @@ class AchievementService @Inject constructor(
                 unit = "days",
                 level = AchievementLevel.SILVER,
                 points = 40,
-                exerciseName = "squats"
+                exerciseName = "Squats"
             ),
             Achievement(
                 userId = 0L, // Placeholder, will be replaced when copying
@@ -361,7 +361,7 @@ class AchievementService @Inject constructor(
                 unit = "attempts",
                 level = AchievementLevel.GOLD,
                 points = 60,
-                exerciseName = "squats"
+                exerciseName = "Squats"
             )
         )
     }

@@ -2,6 +2,7 @@ package com.miamo.core5.model
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
@@ -19,6 +20,10 @@ import androidx.room.PrimaryKey
             childColumns = ["exerciseId"],
             onDelete = ForeignKey.CASCADE
         )
+    ],
+    indices = [
+        Index("planId"),
+        Index("exerciseId")
     ]
 )
 data class WorkoutPlanExercise(

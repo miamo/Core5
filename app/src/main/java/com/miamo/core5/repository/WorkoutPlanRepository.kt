@@ -32,6 +32,9 @@ class WorkoutPlanRepository @Inject constructor(
     suspend fun insertWorkoutPlanExercise(exercise: WorkoutPlanExercise) =
         workoutPlanDao.insertWorkoutPlanExercise(exercise)
 
+    suspend fun insertWorkoutPlanExercises(exercises: List<WorkoutPlanExercise>) =
+        workoutPlanDao.insertWorkoutPlanExercises(exercises)
+
     suspend fun updateWorkoutPlanWithExercises(plan: WorkoutPlan, exercises: List<WorkoutPlanExercise>) =
         workoutPlanDao.updateWorkoutPlanWithExercises(plan, exercises)
 }

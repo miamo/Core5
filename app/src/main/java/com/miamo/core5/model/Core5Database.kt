@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
         WorkoutPlan::class,
         WorkoutPlanExercise::class
     ],
-    version = 12,
+    version = 14,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -604,6 +604,40 @@ abstract class Core5Database : RoomDatabase() {
                 }
             }
         }
+
+        // Migration from version 12 to 13: Add missing indices for foreign keys and performance
+        private val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_plan_exercises_planId ON workout_plan_exercises(planId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_plan_exercises_exerciseId ON workout_plan_exercises(exerciseId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_sessions_profileId ON workout_sessions(profileId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_sessions_exerciseId ON workout_sessions(exerciseId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_plans_profileId ON workout_plans(profileId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_achievements_userId ON achievements(userId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_achievement_progress_userId ON achievement_progress(userId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_achievement_unlocks_userId ON achievement_unlocks(userId)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_achievement_unlocks_achievementId ON achievement_unlocks(achievementId)")
+                    Log.d("Core5Database", "Migration 12->13 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 12->13 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+
+        // Migration from version 13 to 14: Add restSeconds to workout_plans table
+        private val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE workout_plans ADD COLUMN restSeconds INTEGER NOT NULL DEFAULT 60")
+                    Log.d("Core5Database", "Migration 13->14 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 13->14 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
         
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
@@ -613,7 +647,7 @@ abstract class Core5Database : RoomDatabase() {
                     DATABASE_NAME
                 )
                 .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
