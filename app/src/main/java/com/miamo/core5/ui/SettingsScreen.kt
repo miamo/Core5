@@ -144,6 +144,12 @@ fun SettingsScreen(
                                 onCheckedChange = { onProfileChange(currentProfile.copy(voiceCommands = it)) }
                             )
                             SwitchSetting(
+                                title = "Audio-Coach",
+                                description = "Sprachansagen während des Trainings",
+                                checked = currentProfile.audioCoach,
+                                onCheckedChange = { onProfileChange(currentProfile.copy(audioCoach = it)) }
+                            )
+                            SwitchSetting(
                                 title = "Fortschrittsfotos",
                                 description = "Fotos nach dem Workout",
                                 checked = currentProfile.progressPhotos,

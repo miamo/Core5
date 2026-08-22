@@ -30,6 +30,9 @@ class StatisticsViewModel @Inject constructor(
     private val _individualExerciseStats = MutableStateFlow<List<StatisticsRepository.IndividualExerciseStats>>(emptyList())
     val individualExerciseStats: StateFlow<List<StatisticsRepository.IndividualExerciseStats>> = _individualExerciseStats
     
+    private val _workoutDays = MutableStateFlow<List<String>>(emptyList())
+    val workoutDays: StateFlow<List<String>> = _workoutDays
+    
     private val _progressData = MutableStateFlow<StatisticsRepository.ProgressData?>(null)
     val progressData: StateFlow<StatisticsRepository.ProgressData?> = _progressData
     
@@ -56,14 +59,16 @@ class StatisticsViewModel @Inject constructor(
                 val workoutSessionStats = statisticsRepository.getWorkoutSessionStatistics(profileId)
                 val exerciseStats = statisticsRepository.getExerciseStatistics(profileId)
                 val individualExerciseStats = statisticsRepository.getIndividualExerciseStatistics(profileId)
+                val workoutDays = statisticsRepository.getWorkoutDays(profileId)
                 
-                Log.d("StatisticsViewModel", "Statistics loaded: profile=$userProfileStats, streak=$streakData, workout=$workoutSessionStats, exercise=$exerciseStats, individual=${individualExerciseStats.size}")
+                Log.d("StatisticsViewModel", "Statistics loaded: profile=$userProfileStats, streak=$streakData, workout=$workoutSessionStats, exercise=$exerciseStats, individual=${individualExerciseStats.size}, days=${workoutDays.size}")
                 
                 _userProfileStats.value = userProfileStats
                 _streakData.value = streakData
                 _workoutSessionStats.value = workoutSessionStats
                 _exerciseStats.value = exerciseStats
                 _individualExerciseStats.value = individualExerciseStats
+                _workoutDays.value = workoutDays
                 
             } catch (e: Exception) {
                 Log.e("StatisticsViewModel", "Failed to load statistics", e)

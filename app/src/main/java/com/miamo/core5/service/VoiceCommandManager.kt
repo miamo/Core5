@@ -84,8 +84,8 @@ class VoiceCommandManager(private val context: Context) {
     // Callback für Voice Command-Aktionen
     var onVoiceCommand: ((String, String) -> Unit)? = null
     
-    // Exercise-spezifische Voice Commands (nur für Handstand)
-    val CONTEXTUAL_EXERCISES = setOf("handstand", "handstands")
+    // Exercise-spezifische Voice Commands (für Dead Bug und Plank)
+    val CONTEXTUAL_EXERCISES = setOf("dead bug", "dead bugs", "plank", "planks")
     
     /**
      * Initialisiert den Voice Command Manager

@@ -23,7 +23,7 @@ class MLExerciseDetector(
     
     // Exercise types
     enum class ExerciseType {
-        SQUAT, PUSHUP, PULLUP, UNKNOWN
+        SQUAT, PUSHUP, PULLUP, PLANK, DEADBUG, UNKNOWN
     }
     
     // Calibration data
@@ -200,6 +200,13 @@ class MLExerciseDetector(
     
     fun isCalibrated(exerciseType: ExerciseType): Boolean {
         return userCalibrationData.containsKey(exerciseType)
+    }
+
+    /**
+     * Checks if the ML model is correctly loaded and ready for inference.
+     */
+    fun isModelValid(): Boolean {
+        return isModelLoaded && interpreter != null
     }
     
     fun release() {

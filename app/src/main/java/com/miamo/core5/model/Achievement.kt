@@ -65,8 +65,8 @@ enum class AchievementCategory {
  * Types of achievements
  */
 enum class AchievementType {
-    TIME_BASED,     // Duration achievements (plank, handstand)
-    REP_BASED,      // Repetition achievements (pushups, pullups)
+    TIME_BASED,     // Duration achievements (plank)
+    REP_BASED,      // Repetition achievements (pushups, pullups, deadbug)
     STREAK_BASED,   // Consistency achievements
     SKILL_BASED,    // Technique achievements (muscle up, pistol squat)
     COMMUNITY_BASED // Social achievements

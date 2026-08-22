@@ -46,6 +46,7 @@ class StatisticsFragment : BaseFragment() {
                 val workoutSessionStats by viewModel.workoutSessionStats.collectAsState()
                 val exerciseStats by viewModel.exerciseStats.collectAsState()
                 val individualExerciseStats by viewModel.individualExerciseStats.collectAsState()
+                val workoutDays by viewModel.workoutDays.collectAsState()
                 val streakData by viewModel.streakData.collectAsState()
                 val status by backupStatus.collectAsState()
                 val forceVisible by isForceRestoreVisible.collectAsState()
@@ -56,6 +57,7 @@ class StatisticsFragment : BaseFragment() {
                     workoutSessionStats = workoutSessionStats,
                     exerciseStats = exerciseStats,
                     individualExerciseStats = individualExerciseStats,
+                    workoutDays = workoutDays,
                     streakData = streakData,
                     backupStatus = status,
                     isForceRestoreVisible = forceVisible,

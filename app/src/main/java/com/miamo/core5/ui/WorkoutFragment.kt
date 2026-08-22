@@ -57,6 +57,9 @@ class WorkoutFragment : BaseFragment() {
     private var voiceCommandManager: VoiceCommandManager? = null
     private var isVoiceCommandsEnabled = false
 
+    private var ttsManager: TextToSpeechManager? = null
+    private var isAudioCoachEnabled = true
+
     @Inject
     lateinit var backupService: BackupService
     
@@ -84,6 +87,7 @@ class WorkoutFragment : BaseFragment() {
                 val currentRound by viewModel.currentRound.collectAsState()
                 val currentSet by viewModel.currentSet.collectAsState()
                 val totalSets by viewModel.totalSets.collectAsState()
+                val targetValue by viewModel.targetValue.collectAsState()
                 val currentPlan by viewModel.currentPlan.collectAsState()
                 val currentExerciseIndex by viewModel.currentExerciseIndex.collectAsState()
                 val isCountdownActive by viewModel.isCountdownActive.collectAsState()
@@ -104,6 +108,7 @@ class WorkoutFragment : BaseFragment() {
                     currentRound = currentRound,
                     currentSet = currentSet,
                     totalSets = totalSets,
+                    targetValue = targetValue,
                     currentPlan = currentPlan,
                     currentExerciseIndex = currentExerciseIndex,
                     isCountdownActive = isCountdownActive,
@@ -127,7 +132,8 @@ class WorkoutFragment : BaseFragment() {
                     onMyPlansClick = { findNavController().navigate(R.id.action_workout_to_planList) },
                     onNextExerciseClick = { viewModel.nextExercise() },
                     onToggleVoiceCommands = { toggleVoiceCommands() },
-                    onCounterTouch = { handleCounterTouch() }
+                    onCounterTouch = { handleCounterTouch() },
+                    onSkipRegeneration = { viewModel.skipRegeneration() }
                 )
             }
         }
@@ -138,6 +144,7 @@ class WorkoutFragment : BaseFragment() {
         
         initializeSoundPool()
         initializeAutomaticCounter()
+        initializeTTSManager()
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -150,11 +157,71 @@ class WorkoutFragment : BaseFragment() {
             }
         }
 
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.selectedExercise.collectLatest { exercise ->
+                    voiceCommandManager?.setContextuallyActive(exercise?.name, exercise != null)
+                }
+            }
+        }
+
         observeEvents()
         viewModel.loadExercises()
     }
 
+    private fun initializeTTSManager() {
+        ttsManager = TextToSpeechManager(requireContext()).apply {
+            initialize()
+            setEnabled(true)
+        }
+    }
+
     private fun observeEvents() {
+        // Audio Coach Announcements
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Observe exercise selection
+                viewModel.selectedExercise.collectLatest { exercise ->
+                    if (isAudioCoachEnabled && exercise != null && viewModel.isWorkoutMode.value) {
+                        ttsManager?.announceExerciseStart(
+                            exercise.name,
+                            viewModel.currentSet.value,
+                            viewModel.totalSets.value
+                        )
+                    }
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Observe timer for time-based announcements
+                viewModel.timerSeconds.collectLatest { seconds ->
+                    if (isAudioCoachEnabled && viewModel.selectedExercise.value?.type == "timed" && viewModel.isTimerRunning.value) {
+                        val target = viewModel.targetValue.value
+                        if (target > 0) {
+                            val remaining = target - seconds
+                            if (seconds == target / 2) {
+                                ttsManager?.announceHalfway()
+                            }
+                            ttsManager?.announceTimeRemaining(remaining)
+                        }
+                    }
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Observe regeneration for rest announcements
+                viewModel.isRegenerationActive.collectLatest { isActive ->
+                    if (isAudioCoachEnabled && isActive) {
+                        ttsManager?.announceRest(viewModel.regenerationSeconds.value)
+                    }
+                }
+            }
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.countdownSeconds.collectLatest { seconds ->
@@ -195,7 +262,10 @@ class WorkoutFragment : BaseFragment() {
                             viewModel.logAllActiveExercises(profileId, "Full workout completed")
                         }
                         playWorkoutCompletionFanfare()
-                        showSnackbar(getString(R.string.workout_completed))
+                        
+                        // Navigate to summary screen after a short delay to allow fanfare to play
+                        delay(2000)
+                        findNavController().navigate(R.id.action_workout_to_summary)
                     }
                 }
             }
@@ -273,6 +343,9 @@ class WorkoutFragment : BaseFragment() {
 
     private fun loadSelectedProfile(profile: UserProfile) {
         isAutomaticCountingEnabled = profile.pocketCounting
+        isAudioCoachEnabled = profile.audioCoach
+        ttsManager?.setEnabled(isAudioCoachEnabled)
+        
         if (isAutomaticCountingEnabled) {
             viewModel.selectedExercise.value?.let { exercise ->
                 if (exercise.name.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
@@ -287,6 +360,13 @@ class WorkoutFragment : BaseFragment() {
             val hasPermission = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (hasPermission) {
                 if (voiceCommandManager == null) initializeVoiceCommandManager()
+                
+                // Update context based on current exercise
+                voiceCommandManager?.setContextuallyActive(
+                    viewModel.selectedExercise.value?.name,
+                    viewModel.selectedExercise.value != null
+                )
+                
                 voiceCommandManager?.setVoiceCommandsEnabled(true)
                 isVoiceCommandsEnabled = true
             } else {
@@ -341,12 +421,26 @@ class WorkoutFragment : BaseFragment() {
     }
 
     private fun handleVoiceCommand(command: String, action: String) {
-        // ... (Same logic as before, just calling viewModel methods)
+        Log.d("WorkoutFragment", "Handling voice command: $command -> $action")
         when (action) {
-            "start_workout" -> viewModel.startCountdown()
-            "stop_workout" -> viewModel.endWorkoutMode()
-            "count_rep" -> viewModel.incrementRep()
-            // etc.
+            "start_workout", "start_timer" -> {
+                viewModel.startCountdown()
+            }
+            "stop_workout", "stop_timer", "finish_workout" -> {
+                viewModel.endWorkoutMode()
+            }
+            "pause_workout", "pause_timer" -> {
+                viewModel.pauseTimer()
+            }
+            "count_rep", "increment_counter" -> {
+                viewModel.incrementRep()
+            }
+            "decrement_counter" -> {
+                viewModel.decrementRep()
+            }
+            "reset_counter" -> {
+                viewModel.reset()
+            }
         }
     }
 
@@ -440,6 +534,7 @@ class WorkoutFragment : BaseFragment() {
         releaseWakeLock()
         stopAutomaticCounting()
         cleanupVoiceCommandManager()
+        ttsManager?.cleanup()
         soundPool?.release()
     }
 }

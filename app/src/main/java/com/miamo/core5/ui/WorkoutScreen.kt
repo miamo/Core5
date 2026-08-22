@@ -1,6 +1,7 @@
 package com.miamo.core5.ui
 
-import androidx.compose.animation.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +20,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -28,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import android.widget.ImageView
+import com.bumptech.glide.Glide
 import com.miamo.core5.R
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutPlan
@@ -46,6 +49,7 @@ fun WorkoutScreen(
     currentRound: Int,
     currentSet: Int,
     totalSets: Int,
+    targetValue: Int,
     currentPlan: WorkoutPlan?,
     currentExerciseIndex: Int,
     isCountdownActive: Boolean,
@@ -66,8 +70,11 @@ fun WorkoutScreen(
     onMyPlansClick: () -> Unit,
     onNextExerciseClick: () -> Unit,
     onToggleVoiceCommands: () -> Unit,
-    onCounterTouch: () -> Unit
+    onCounterTouch: () -> Unit,
+    onSkipRegeneration: () -> Unit
 ) {
+    var showPreview by remember { mutableStateOf(false) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
@@ -85,7 +92,8 @@ fun WorkoutScreen(
                     exercises = exercises,
                     selectedExercise = selectedExercise,
                     onExerciseSelected = onExerciseSelected,
-                    isEnabled = !isWorkoutMode
+                    isEnabled = !isWorkoutMode,
+                    onPreviewClick = { showPreview = true }
                 )
             }
 
@@ -94,6 +102,7 @@ fun WorkoutScreen(
                     selectedExercise = selectedExercise,
                     currentRepCount = currentRepCount,
                     timerSeconds = timerSeconds,
+                    targetValue = targetValue,
                     isAutomaticCountingEnabled = isAutomaticCountingEnabled,
                     onIncrementClick = onIncrementClick,
                     onDecrementClick = onDecrementClick,
@@ -131,13 +140,15 @@ fun WorkoutScreen(
             item {
                 ControlButtonsCard(
                     isTimerRunning = isTimerRunning,
+                    isWorkoutMode = isWorkoutMode,
                     selectedExercise = selectedExercise,
                     isVoiceCommandsEnabled = isVoiceCommandsEnabled,
                     isVoiceListening = isVoiceListening,
                     onStartClick = onStartClick,
                     onPauseClick = onPauseClick,
                     onResetClick = onResetClick,
-                    onToggleVoiceCommands = onToggleVoiceCommands
+                    onToggleVoiceCommands = onToggleVoiceCommands,
+                    onNextExerciseClick = onNextExerciseClick
                 )
             }
 
@@ -145,8 +156,7 @@ fun WorkoutScreen(
                 WorkoutModeControlsCard(
                     isWorkoutMode = isWorkoutMode,
                     onToggleWorkoutMode = onToggleWorkoutMode,
-                    onMyPlansClick = onMyPlansClick,
-                    onNextExerciseClick = onNextExerciseClick
+                    onMyPlansClick = onMyPlansClick
                 )
             }
 
@@ -175,7 +185,15 @@ fun WorkoutScreen(
 
         if (isRegenerationActive) {
             RegenerationOverlay(
-                seconds = regenerationSeconds
+                seconds = regenerationSeconds,
+                onSkipClick = onSkipRegeneration
+            )
+        }
+
+        if (showPreview && selectedExercise != null) {
+            ExercisePreviewDialog(
+                exercise = selectedExercise,
+                onDismiss = { showPreview = false }
             )
         }
     }
@@ -202,7 +220,8 @@ fun ExerciseSelectionCard(
     exercises: List<Exercise>,
     selectedExercise: Exercise?,
     onExerciseSelected: (Exercise) -> Unit,
-    isEnabled: Boolean
+    isEnabled: Boolean,
+    onPreviewClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -275,6 +294,7 @@ fun ExerciseSelectionCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(colorResource(id = R.color.surface_light))
+                    .clickable(onClick = onPreviewClick)
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -283,7 +303,7 @@ fun ExerciseSelectionCard(
                         "pull-ups" -> R.drawable.ic_pullup
                         "push-ups" -> R.drawable.ic_pushup
                         "squats" -> R.drawable.ic_squat
-                        "handstand" -> R.drawable.ic_handstand
+                        "dead bug", "dead bugs" -> R.drawable.ic_deadbug
                         "plank" -> R.drawable.ic_plank
                         else -> R.drawable.ic_exercise_placeholder
                     }
@@ -311,6 +331,7 @@ fun TimerCounterCard(
     selectedExercise: Exercise?,
     currentRepCount: Int,
     timerSeconds: Int,
+    targetValue: Int,
     isAutomaticCountingEnabled: Boolean,
     onIncrementClick: () -> Unit,
     onDecrementClick: () -> Unit,
@@ -364,11 +385,12 @@ fun TimerCounterCard(
                     contentAlignment = Alignment.Center
                 ) {
                     val displayText = if (selectedExercise?.type == "timed") {
-                        String.format(Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60)
-                    } else {
-                        currentRepCount.toString()
-                    }
+                    String.format(Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60)
+                } else {
+                    currentRepCount.toString()
+                }
 
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = displayText,
                         fontSize = 56.sp,
@@ -377,6 +399,22 @@ fun TimerCounterCard(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.alpha(if (isPressed) 0.7f else 1.0f)
                     )
+                    
+                    if (targetValue > 0) {
+                        val targetText = if (selectedExercise?.type == "timed") {
+                            "Ziel: " + String.format(Locale.US, "%02d:%02d", targetValue / 60, targetValue % 60)
+                        } else {
+                            "Ziel: $targetValue Reps"
+                        }
+                        Text(
+                            text = targetText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colorResource(id = R.color.text_secondary),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
                 }
             }
 
@@ -508,13 +546,15 @@ fun WorkoutProgressCard(
 @Composable
 fun ControlButtonsCard(
     isTimerRunning: Boolean,
+    isWorkoutMode: Boolean,
     selectedExercise: Exercise?,
     isVoiceCommandsEnabled: Boolean,
     isVoiceListening: Boolean,
     onStartClick: () -> Unit,
     onPauseClick: () -> Unit,
     onResetClick: () -> Unit,
-    onToggleVoiceCommands: () -> Unit
+    onToggleVoiceCommands: () -> Unit,
+    onNextExerciseClick: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -573,8 +613,8 @@ fun ControlButtonsCard(
                 Text(stringResource(R.string.reset), color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
             }
 
-            val isHandstand = selectedExercise?.name?.lowercase() in listOf("handstand", "handstands")
-            if (isHandstand && isVoiceCommandsEnabled) {
+            val isDeadBug = selectedExercise?.name?.lowercase() in listOf("dead bug", "dead bugs")
+            if (isDeadBug && isVoiceCommandsEnabled) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onToggleVoiceCommands,
@@ -590,6 +630,22 @@ fun ControlButtonsCard(
                     )
                 }
             }
+
+            if (isWorkoutMode) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onNextExerciseClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
+                ) {
+                    Icon(Icons.Default.SkipNext, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.next_exercise), fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
@@ -598,8 +654,7 @@ fun ControlButtonsCard(
 fun WorkoutModeControlsCard(
     isWorkoutMode: Boolean,
     onToggleWorkoutMode: () -> Unit,
-    onMyPlansClick: () -> Unit,
-    onNextExerciseClick: () -> Unit
+    onMyPlansClick: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -650,20 +705,6 @@ fun WorkoutModeControlsCard(
                     fontWeight = FontWeight.Bold
                 )
             }
-
-            if (isWorkoutMode) {
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = onNextExerciseClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    border = androidx.compose.foundation.BorderStroke(2.dp, colorResource(id = R.color.workout_primary))
-                ) {
-                    Text(stringResource(R.string.next_exercise), color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
-                }
-            }
         }
     }
 }
@@ -698,7 +739,7 @@ fun CountdownOverlay(seconds: Int, exerciseName: String) {
 }
 
 @Composable
-fun RegenerationOverlay(seconds: Int) {
+fun RegenerationOverlay(seconds: Int, onSkipClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -729,6 +770,68 @@ fun RegenerationOverlay(seconds: Int) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 24.dp)
             )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            Button(
+                onClick = onSkipClick,
+                shape = RoundedCornerShape(24.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary)),
+                modifier = Modifier.height(56.dp).widthIn(min = 150.dp)
+            ) {
+                Text("Pause überspringen", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
+
+@Composable
+fun ExercisePreviewDialog(
+    exercise: Exercise,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = exercise.name,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = exercise.description,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                if (exercise.tips.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.form_tips),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    exercise.tips.forEach { tip ->
+                        Text(
+                            text = "• $tip",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        shape = RoundedCornerShape(28.dp)
+    )
+}
+

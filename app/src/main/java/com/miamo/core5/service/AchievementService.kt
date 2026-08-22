@@ -28,66 +28,66 @@ class AchievementService @Inject constructor(
         
         // Predefined achievements based on the requirements
         val PREDEFINED_ACHIEVEMENTS = listOf(
-            // Handstand achievements
+            // Dead Bug achievements
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Handstand Beginner",
-                description = "Hold handstand for 5 seconds",
+                userId = 0L,
+                name = "Dead Bug Beginner",
+                description = "Complete 10 Dead Bug reps",
                 category = AchievementCategory.MILESTONE,
-                type = AchievementType.TIME_BASED,
-                targetValue = 5,
-                unit = "seconds",
+                type = AchievementType.REP_BASED,
+                targetValue = 10,
+                unit = "reps",
                 level = AchievementLevel.BRONZE,
                 points = 10,
-                exerciseName = "Handstand"
+                exerciseName = "Dead Bug"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Handstand Intermediate",
-                description = "Hold handstand for 30 seconds",
+                userId = 0L,
+                name = "Dead Bug Intermediate",
+                description = "Complete 30 Dead Bug reps",
                 category = AchievementCategory.MILESTONE,
-                type = AchievementType.TIME_BASED,
+                type = AchievementType.REP_BASED,
                 targetValue = 30,
-                unit = "seconds",
+                unit = "reps",
                 level = AchievementLevel.SILVER,
                 points = 25,
-                exerciseName = "Handstand"
+                exerciseName = "Dead Bug"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Handstand Master",
-                description = "Hold handstand for 60 seconds",
+                userId = 0L,
+                name = "Dead Bug Master",
+                description = "Complete 60 Dead Bug reps",
                 category = AchievementCategory.MILESTONE,
-                type = AchievementType.TIME_BASED,
+                type = AchievementType.REP_BASED,
                 targetValue = 60,
-                unit = "seconds",
+                unit = "reps",
                 level = AchievementLevel.GOLD,
                 points = 50,
-                exerciseName = "Handstand"
+                exerciseName = "Dead Bug"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Handstand Streak",
-                description = "Practice handstand for 5 days in a row",
+                userId = 0L,
+                name = "Dead Bug Streak",
+                description = "Practice Dead Bug for 5 days in a row",
                 category = AchievementCategory.STREAK,
                 type = AchievementType.STREAK_BASED,
                 targetValue = 5,
                 unit = "days",
                 level = AchievementLevel.BRONZE,
                 points = 15,
-                exerciseName = "Handstand"
+                exerciseName = "Dead Bug"
             ),
             Achievement(
-                userId = 0L, // Placeholder, will be replaced when copying
-                name = "Wall-Free Handstand",
-                description = "Hold handstand without wall support",
+                userId = 0L,
+                name = "Dead Bug Form Master",
+                description = "Complete a perfect Dead Bug set",
                 category = AchievementCategory.CHALLENGE,
-                type = AchievementType.SKILL_BASED,
-                targetValue = 1,
-                unit = "attempts",
+                type = AchievementType.REP_BASED,
+                targetValue = 10,
+                unit = "reps",
                 level = AchievementLevel.SILVER,
                 points = 30,
-                exerciseName = "Handstand"
+                exerciseName = "Dead Bug"
             ),
             
             // Plank achievements

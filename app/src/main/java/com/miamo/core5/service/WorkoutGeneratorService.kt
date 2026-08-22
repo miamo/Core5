@@ -36,9 +36,9 @@ class WorkoutGeneratorService @Inject constructor(
             }
 
             // 2. Generate new plans
-            generatePlan(profile, allExercises, "Leicht", "Ein sanftes Workout zum Einstieg.", 0.6f, 2, 60)
-            generatePlan(profile, allExercises, "Mittel", "Ein ausgewogenes Training für Fortgeschrittene.", 1.0f, 3, 45)
-            generatePlan(profile, allExercises, "Schwer", "Ein intensives Workout für Profis.", 1.5f, 4, 30)
+            generatePlan(profile, allExercises, "Leicht", "Ein sanftes Workout zum Einstieg.", 0.6f, 2, 30, 90)
+            generatePlan(profile, allExercises, "Mittel", "Ein ausgewogenes Training für Fortgeschrittene.", 1.0f, 3, 45, 90)
+            generatePlan(profile, allExercises, "Schwer", "Ein intensives Workout für Profis.", 1.5f, 4, 30, 120)
 
             Log.d(TAG, "Successfully generated 3 workout plans for user ${profile.id}")
         } catch (e: Exception) {
@@ -54,13 +54,15 @@ class WorkoutGeneratorService @Inject constructor(
         description: String,
         multiplier: Float,
         sets: Int,
-        restSeconds: Int
+        restSeconds: Int,
+        restBetweenRoundsSeconds: Int = 90
     ) {
         val plan = WorkoutPlan(
             profileId = profile.id,
             name = "$difficultyName Workout",
             description = description,
-            restSeconds = restSeconds
+            restSeconds = restSeconds,
+            restBetweenRoundsSeconds = restBetweenRoundsSeconds
         )
         val planId = workoutPlanRepository.insertWorkoutPlan(plan).toInt()
         Log.d(TAG, "Inserted plan: ${plan.name} with ID: $planId")
@@ -68,19 +70,53 @@ class WorkoutGeneratorService @Inject constructor(
         val planExercises = exercises.mapIndexed { index, exercise ->
             val exerciseName = exercise.name.lowercase()
             val baseValue = when {
-                exerciseName.contains("push") -> 15
-                exerciseName.contains("squat") -> 25
-                exerciseName.contains("pull") -> 8
-                exerciseName.contains("plank") -> 60
-                exerciseName.contains("handstand") -> 20
+                exerciseName.contains("push") -> 12 // Standard Push-ups
+                exerciseName.contains("squat") -> 20 // Standard Squats
+                exerciseName.contains("pull") -> 8  // Increased Pull-ups base
+                exerciseName.contains("plank") -> 45 // Seconds base
+                exerciseName.contains("dead bug") -> 15 // Reps base for Dead Bug
                 else -> 10
             }
 
-            // Adjust based on Age and BMI
-            val bmiAdjustment = calculateBmiAdjustment(profile.bmi)
-            val ageAdjustment = calculateAgeAdjustment(profile.age)
+            // 1. BMI Factor (Impact of Body Composition)
+            // Ideal BMI (18.5-25) gets 100%, higher BMI reduces reps to prevent injury/overload
+            val bmiFactor = when {
+                profile.bmi < 18.5f -> 0.85f // Underweight: likely less muscle mass
+                profile.bmi < 25f -> 1.1f    // Normal: optimal power-to-weight
+                profile.bmi < 30f -> 0.9f    // Overweight: more weight to move
+                else -> 0.7f                 // Obese: high joint load, reduce reps
+            }
+
+            // 2. Age Factor (Physical Peak vs. Recovery)
+            val ageFactor = when {
+                profile.age < 18 -> 0.9f     // Still growing
+                profile.age < 30 -> 1.15f    // Peak physical performance
+                profile.age < 45 -> 1.0f     // Maintaining
+                profile.age < 60 -> 0.8f     // Slower recovery
+                else -> 0.6f                 // Senior: focus on safety
+            }
+
+            // 3. Height Factor (Leverage/Biometrics)
+            // Taller people (>185cm) have longer levers, making push-ups/planks harder
+            val isLeverExercise = exerciseName.contains("push") || exerciseName.contains("plank")
+            val heightFactor = if (isLeverExercise && profile.height > 185f) 0.9f else 1.0f
+
+            // 4. Workout Level Bonus
+            val levelMultiplier = when (profile.workoutLevel) {
+                WorkoutLevel.BEGINNER -> 0.8f
+                WorkoutLevel.INTERMEDIATE -> 1.0f
+                WorkoutLevel.ADVANCED -> 1.3f
+                WorkoutLevel.EXPERT -> 1.6f
+            }
+
+            // Final Calculation
+            val finalMultiplier = multiplier * bmiFactor * ageFactor * heightFactor * levelMultiplier
+            var adjustedValue = (baseValue * finalMultiplier).roundToInt()
             
-            val adjustedValue = (baseValue * multiplier * bmiAdjustment * ageAdjustment).roundToInt()
+            // Special rule: Beginners start with 1 Pull-up as requested
+            if (exerciseName.contains("pull") && profile.workoutLevel == WorkoutLevel.BEGINNER) {
+                adjustedValue = 1
+            }
             
             WorkoutPlanExercise(
                 planId = planId,
@@ -93,24 +129,5 @@ class WorkoutGeneratorService @Inject constructor(
 
         Log.d(TAG, "Adding ${planExercises.size} exercises to plan $planId")
         workoutPlanRepository.insertWorkoutPlanExercises(planExercises)
-    }
-
-    private fun calculateBmiAdjustment(bmi: Float): Float {
-        return when {
-            bmi < 18.5f -> 0.9f // Underweight
-            bmi < 25f -> 1.1f   // Normal
-            bmi < 30f -> 1.0f   // Overweight
-            else -> 0.8f        // Obese
-        }
-    }
-
-    private fun calculateAgeAdjustment(age: Int): Float {
-        return when {
-            age < 18 -> 0.9f
-            age < 35 -> 1.1f
-            age < 50 -> 1.0f
-            age < 65 -> 0.8f
-            else -> 0.6f
-        }
     }
 }

@@ -28,6 +28,7 @@ class PullUpCounterWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        android.util.Log.d("PullUpCounterWidget", "onUpdate triggered for ${appWidgetIds.size} widgets")
         scope.launch {
             for (appWidgetId in appWidgetIds) {
                 updateAppWidget(context, appWidgetManager, appWidgetId)
@@ -93,15 +94,17 @@ class PullUpCounterWidget : AppWidgetProvider() {
 
         // Helper function to allow external classes (like the receiver) to trigger an update
         fun updateAllWidgets(context: Context) {
-            val intent = Intent(context, PullUpCounterWidget::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-            }
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, PullUpCounterWidget::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
 
-            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
-            context.sendBroadcast(intent)
+            if (appWidgetIds.isNotEmpty()) {
+                val intent = Intent(context, PullUpCounterWidget::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
+                }
+                context.sendBroadcast(intent)
+            }
         }
     }
 }

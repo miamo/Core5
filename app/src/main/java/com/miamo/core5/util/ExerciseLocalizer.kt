@@ -9,11 +9,11 @@ object ExerciseLocalizer {
     fun getLocalizedDescription(context: Context, exerciseName: String): String {
         val locale = Locale.getDefault()
         return when (exerciseName.lowercase()) {
-            "handstand" -> {
+            "dead bug", "dead bugs" -> {
                 if (locale.language == "de") {
-                    context.getString(R.string.exercise_handstand_description)
+                    context.getString(R.string.exercise_deadbug_description)
                 } else {
-                    context.getString(R.string.exercise_handstand_description)
+                    context.getString(R.string.exercise_deadbug_description)
                 }
             }
             "pull-ups", "pull ups" -> {
@@ -51,20 +51,20 @@ object ExerciseLocalizer {
     fun getLocalizedTips(context: Context, exerciseName: String): List<String> {
         val locale = Locale.getDefault()
         return when (exerciseName.lowercase()) {
-            "handstand" -> {
+            "dead bug", "dead bugs" -> {
                 if (locale.language == "de") {
                     listOf(
-                        context.getString(R.string.exercise_handstand_tip_1),
-                        context.getString(R.string.exercise_handstand_tip_2),
-                        context.getString(R.string.exercise_handstand_tip_3),
-                        context.getString(R.string.exercise_handstand_tip_4)
+                        context.getString(R.string.exercise_deadbug_tip_1),
+                        context.getString(R.string.exercise_deadbug_tip_2),
+                        context.getString(R.string.exercise_deadbug_tip_3),
+                        context.getString(R.string.exercise_deadbug_tip_4)
                     )
                 } else {
                     listOf(
-                        context.getString(R.string.exercise_handstand_tip_1),
-                        context.getString(R.string.exercise_handstand_tip_2),
-                        context.getString(R.string.exercise_handstand_tip_3),
-                        context.getString(R.string.exercise_handstand_tip_4)
+                        context.getString(R.string.exercise_deadbug_tip_1),
+                        context.getString(R.string.exercise_deadbug_tip_2),
+                        context.getString(R.string.exercise_deadbug_tip_3),
+                        context.getString(R.string.exercise_deadbug_tip_4)
                     )
                 }
             }
@@ -143,20 +143,20 @@ object ExerciseLocalizer {
     fun getLocalizedMistakes(context: Context, exerciseName: String): List<String> {
         val locale = Locale.getDefault()
         return when (exerciseName.lowercase()) {
-            "handstand" -> {
+            "dead bug", "dead bugs" -> {
                 if (locale.language == "de") {
                     listOf(
-                        context.getString(R.string.exercise_handstand_mistake_1),
-                        context.getString(R.string.exercise_handstand_mistake_2),
-                        context.getString(R.string.exercise_handstand_mistake_3),
-                        context.getString(R.string.exercise_handstand_mistake_4)
+                        context.getString(R.string.exercise_deadbug_mistake_1),
+                        context.getString(R.string.exercise_deadbug_mistake_2),
+                        context.getString(R.string.exercise_deadbug_mistake_3),
+                        context.getString(R.string.exercise_deadbug_mistake_4)
                     )
                 } else {
                     listOf(
-                        context.getString(R.string.exercise_handstand_mistake_1),
-                        context.getString(R.string.exercise_handstand_mistake_2),
-                        context.getString(R.string.exercise_handstand_mistake_3),
-                        context.getString(R.string.exercise_handstand_mistake_4)
+                        context.getString(R.string.exercise_deadbug_mistake_1),
+                        context.getString(R.string.exercise_deadbug_mistake_2),
+                        context.getString(R.string.exercise_deadbug_mistake_3),
+                        context.getString(R.string.exercise_deadbug_mistake_4)
                     )
                 }
             }
@@ -246,7 +246,7 @@ object ExerciseLocalizer {
             "pull-ups", "pull ups" -> listOf("5–10", "4–8", "3–6", "2–4", "1–2")
             "squats" -> listOf("40–50", "35–45", "30–40", "25–35", "20–30")
             "plank" -> listOf("90–120s", "75–100s", "60–90s", "45–75s", "30–60s")
-            "handstand" -> listOf("20–30s", "15–25s", "10–20s", "5–15s", "3–10s")
+            "dead bug", "dead bugs" -> listOf("20–30", "15–25", "10–20", "5–15", "3–10")
             else -> return emptyList()
         }
 

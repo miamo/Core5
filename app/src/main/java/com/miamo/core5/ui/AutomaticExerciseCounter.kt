@@ -72,13 +72,16 @@ class AutomaticExerciseCounter(
     fun updateSettings(sensitivity: Float, threshold: Float, exerciseType: MLExerciseDetector.ExerciseType) {
         this.currentExerciseType = exerciseType
         
-        // Exercise-specific intervals
+        // Exercise-specific intervals to prevent double counting
         minRepInterval = when (exerciseType) {
-            MLExerciseDetector.ExerciseType.SQUAT -> 1500L // Squats are slower
-            else -> 800L
+            MLExerciseDetector.ExerciseType.SQUAT -> 1800L // Squats are slow
+            MLExerciseDetector.ExerciseType.PULLUP -> 2000L // Pull-ups take time
+            MLExerciseDetector.ExerciseType.PUSHUP -> 1200L // Standard push-up speed
+            else -> 1000L
         }
         
         // Sensitivity affects the fallback sensor thresholds
+        // 0.5 is default. Higher sensitivity = lower thresholds.
         val factor = 1.0f / (sensitivity * 2.0f).coerceAtLeast(0.1f)
         minAccelerationThreshold = BASE_ACCELERATION_THRESHOLD * factor
         minGyroscopeThreshold = BASE_GYROSCOPE_THRESHOLD * factor
@@ -312,8 +315,8 @@ class AutomaticExerciseCounter(
         val currentTime = System.currentTimeMillis()
         if (currentTime - lastRepTime < minRepInterval) return
         
-        // Use ML detection as priority
-        if (mlDetector != null) {
+        // Use ML detection as priority (if a real model is loaded)
+        if (mlDetector != null && mlDetector!!.isModelValid()) {
             val mlResult = mlDetector!!.detectExercise(accelerometerBuffer, gyroscopeBuffer)
             
             if (mlResult.confidence > minConfidenceThreshold) {
@@ -326,11 +329,84 @@ class AutomaticExerciseCounter(
         }
         
         // Fallback to advanced traditional detection
-        val smoothedMagnitude = accelerometerBuffer.takeLast(5).average().toFloat()
+        val smoothedMagnitude = accelerometerBuffer.takeLast(10).average().toFloat()
         
         when (currentExerciseType) {
             MLExerciseDetector.ExerciseType.SQUAT -> analyzeSquatState(smoothedMagnitude, currentTime)
+            MLExerciseDetector.ExerciseType.PUSHUP -> analyzePushupState(smoothedMagnitude, currentTime)
+            MLExerciseDetector.ExerciseType.PULLUP -> analyzePullupState(smoothedMagnitude, currentTime)
             else -> analyzeGenericState(currentTime)
+        }
+    }
+
+    private fun analyzePushupState(magnitude: Float, currentTime: Long) {
+        val GRAVITY = 9.8f
+        // Push-ups have smaller vertical displacement in the pocket than squats
+        val threshold = minAccelerationThreshold * 0.4f 
+
+        when (currentRepState) {
+            RepState.IDLE -> {
+                if (magnitude < GRAVITY - threshold) {
+                    currentRepState = RepState.DOWN
+                    stateEntryTime = currentTime
+                }
+            }
+            RepState.DOWN -> {
+                if (magnitude > GRAVITY + threshold) {
+                    currentRepState = RepState.BOTTOM
+                    stateEntryTime = currentTime
+                }
+                if (currentTime - stateEntryTime > 1500) currentRepState = RepState.IDLE
+            }
+            RepState.BOTTOM -> {
+                if (magnitude < GRAVITY + (threshold * 0.5f)) {
+                    currentRepState = RepState.UP
+                    stateEntryTime = currentTime
+                }
+                if (currentTime - stateEntryTime > 1000) currentRepState = RepState.IDLE
+            }
+            RepState.UP -> {
+                if (magnitude in (GRAVITY - 0.8f)..(GRAVITY + 0.8f)) {
+                    confidence = 0.85
+                    detectRep()
+                    currentRepState = RepState.IDLE
+                }
+                if (currentTime - stateEntryTime > 1500) currentRepState = RepState.IDLE
+            }
+        }
+    }
+
+    private fun analyzePullupState(magnitude: Float, currentTime: Long) {
+        val GRAVITY = 9.8f
+        // Pull-ups: Body goes UP first, then DOWN
+        val threshold = minAccelerationThreshold * 0.5f
+
+        when (currentRepState) {
+            RepState.IDLE -> {
+                // Body pulls up (Acceleration increases as you pull against gravity)
+                if (magnitude > GRAVITY + threshold) {
+                    currentRepState = RepState.UP
+                    stateEntryTime = currentTime
+                }
+            }
+            RepState.UP -> {
+                // Top of pull-up (Acceleration drops as you slow down/reach peak)
+                if (magnitude < GRAVITY - threshold) {
+                    currentRepState = RepState.BOTTOM
+                    stateEntryTime = currentTime
+                }
+                if (currentTime - stateEntryTime > 2000) currentRepState = RepState.IDLE
+            }
+            RepState.BOTTOM -> {
+                // Descent complete, returning to normal gravity
+                if (magnitude in (GRAVITY - 1f)..(GRAVITY + 1f)) {
+                    confidence = 0.9
+                    detectRep()
+                    currentRepState = RepState.IDLE
+                }
+                if (currentTime - stateEntryTime > 2000) currentRepState = RepState.IDLE
+            }
+            else -> currentRepState = RepState.IDLE
         }
     }
 
@@ -379,13 +455,11 @@ class AutomaticExerciseCounter(
     private fun analyzeGenericState(currentTime: Long) {
         val accelVariance = calculateVariance(accelerometerBuffer)
         val gyroVariance = calculateVariance(gyroscopeBuffer)
-        val isSquatPattern = detectSquatPattern(accelerometerBuffer, gyroscopeBuffer)
         
-        if (isSquatPattern && accelVariance > minAccelerationThreshold && gyroVariance > minGyroscopeThreshold) {
-            confidence = 0.9
+        // Only trigger generic detection if there's significant movement
+        if (accelVariance > minAccelerationThreshold * 2f && gyroVariance > minGyroscopeThreshold * 2f) {
+            confidence = 0.65
             detectRep()
-        } else if (isSquatPattern && (accelVariance > minAccelerationThreshold || gyroVariance > minGyroscopeThreshold)) {
-            confidence = 0.6
         }
     }
     

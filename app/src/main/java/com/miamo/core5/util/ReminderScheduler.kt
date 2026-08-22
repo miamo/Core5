@@ -79,7 +79,7 @@ object ReminderScheduler {
 
         workManager.enqueueUniquePeriodicWork(
             RESET_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP, // Keep existing so we don't reset the timer unnecessarily on every app start
+            ExistingPeriodicWorkPolicy.UPDATE, // Change to UPDATE to ensure fresh scheduling
             workRequest
         )
     }

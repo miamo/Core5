@@ -82,7 +82,7 @@
     <string name="microphone_permission_required">Microphone permission required for voice commands</string>
     <string name="activate_voice_commands">Activate Voice Commands</string>
     <string name="deactivate_voice_commands">Deactivate Voice Commands</string>
-    <string name="voice_commands_active">Voice commands active for handstand</string>
+    <string name="voice_commands_active">Voice commands active for dead bug</string>
     <string name="voice_commands_inactive">Voice commands inactive</string>
     
     <string name="profile_selected">Profile \'%1$s\' selected</string>
@@ -310,17 +310,17 @@
     <string name="manage_profiles">Manage Profiles</string>
     
     <!-- Exercise Descriptions -->
-    <string name="exercise_handstand_description">The handstand is an advanced exercise that trains shoulder strength and balance. It requires strong core muscles, good balance, and body control. In this exercise, you stand on your hands with extended arms and legs while keeping your body in a straight line. This exercise should be learned progressively.</string>
+    <string name="exercise_deadbug_description">The Dead Bug is an effective core exercise that targets the deep abdominal muscles and improves spinal stability. In this exercise, you lie on your back, raise your arms and legs, and move them diagonally in a controlled manner. It is ideal for strengthening the core and preventing back pain.</string>
     <string name="exercise_pullup_description">Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus dorsi muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.</string>
     <string name="exercise_pushup_description">Push-ups are a classic upper body exercise that targets chest, shoulders, and triceps. They strengthen the entire upper body and improve stability. In this exercise, you support yourself on your hands and toes and lower your body in a controlled manner before pushing back up.</string>
     <string name="exercise_squat_description">Squats are a fundamental lower body exercise that targets quadriceps, glutes, and core muscles. They improve leg strength, stability, and mobility. In this exercise, you stand with feet shoulder-width apart and lower your hips in a controlled manner as if sitting back into a chair.</string>
     <string name="exercise_plank_description">The plank is an isometric core exercise that builds stability and endurance. It trains the deep abdominal muscles, lower back, and shoulders. In this exercise, you hold your body in a straight line, supported on your forearms and toes, while actively engaging your core muscles.</string>
     
     <!-- Exercise Tips -->
-    <string name="exercise_handstand_tip_1">Practice against a wall first</string>
-    <string name="exercise_handstand_tip_2">Keep your body straight and tight</string>
-    <string name="exercise_handstand_tip_3">Point your toes</string>
-    <string name="exercise_handstand_tip_4">Focus on a spot on the ground</string>
+    <string name="exercise_deadbug_tip_1">Press your lower back firmly into the floor</string>
+    <string name="exercise_deadbug_tip_2">Move your arm and opposite leg simultaneously</string>
+    <string name="exercise_deadbug_tip_3">Exhale controlled as you extend</string>
+    <string name="exercise_deadbug_tip_4">Keep movements slow and deliberate</string>
     
     <string name="exercise_pullup_tip_1">Hang with arms fully extended</string>
     <string name="exercise_pullup_tip_2">Pull your chin above the bar</string>
@@ -343,10 +343,10 @@
     <string name="exercise_plank_tip_4">Breathe steadily</string>
     
     <!-- Exercise Mistakes -->
-    <string name="exercise_handstand_mistake_1">Bent arms or legs</string>
-    <string name="exercise_handstand_mistake_2">Arching the back</string>
-    <string name="exercise_handstand_mistake_3">Not engaging core muscles</string>
-    <string name="exercise_handstand_mistake_4">Rushing the progression</string>
+    <string name="exercise_deadbug_mistake_1">Arching the back (lower back loses floor contact)</string>
+    <string name="exercise_deadbug_mistake_2">Moving too fast</string>
+    <string name="exercise_deadbug_mistake_3">Holding your breath</string>
+    <string name="exercise_deadbug_mistake_4">Incorrect coordination of arm and leg</string>
     
     <string name="exercise_pullup_mistake_1">Using momentum to swing up</string>
     <string name="exercise_pullup_mistake_2">Not going through full range of motion</string>

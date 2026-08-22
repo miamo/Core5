@@ -28,6 +28,7 @@ import com.miamo.core5.model.UserProfile
 import com.miamo.core5.repository.StatisticsRepository.*
 import com.miamo.core5.util.GamificationUtils
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -38,6 +39,7 @@ fun StatisticsScreen(
     workoutSessionStats: WorkoutSessionStatistics?,
     exerciseStats: ExerciseStatistics?,
     individualExerciseStats: List<IndividualExerciseStats>,
+    workoutDays: List<String>,
     streakData: StreakData?,
     backupStatus: String,
     isForceRestoreVisible: Boolean,
@@ -61,6 +63,9 @@ fun StatisticsScreen(
         if (activeProfile != null) {
             item {
                 LevelProgressCard(totalPoints = activeProfile.totalPoints ?: 0)
+            }
+            item {
+                WorkoutCalendarCard(workoutDays = workoutDays)
             }
             item {
                 ActiveProfileIndicator(profile = activeProfile)
@@ -553,6 +558,103 @@ fun LevelProgressCard(totalPoints: Int) {
                     style = MaterialTheme.typography.labelLarge,
                     color = colorResource(id = R.color.text_secondary)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkoutCalendarCard(workoutDays: List<String>) {
+    val calendar = Calendar.getInstance()
+    val currentMonth = calendar.get(Calendar.MONTH)
+    val currentYear = calendar.get(Calendar.YEAR)
+    val daysInMonth = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
+    
+    // Set to first day of month to find starting day of week
+    calendar.set(Calendar.DAY_OF_MONTH, 1)
+    val firstDayOfWeek = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Align to Monday (0=Mon, 6=Sun)
+    
+    val monthName = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(calendar.time)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "Trainingskalender",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colorResource(id = R.color.text_primary),
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Text(
+                text = monthName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorResource(id = R.color.workout_primary),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+
+            // Days of week header
+            Row(modifier = Modifier.fillMaxWidth()) {
+                listOf("M", "D", "M", "D", "F", "S", "S").forEach { day ->
+                    Text(
+                        text = day,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colorResource(id = R.color.text_secondary)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Calendar grid
+            for (row in 0 until 6) {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    for (col in 0 until 7) {
+                        val dayIndex = row * 7 + col - firstDayOfWeek + 1
+                        val isCurrentMonthDay = dayIndex in 1..daysInMonth
+                        
+                        Box(
+                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isCurrentMonthDay) {
+                                val dateStr = String.format(Locale.US, "%04d-%02d-%02d", currentYear, currentMonth + 1, dayIndex)
+                                val hasWorkout = workoutDays.contains(dateStr)
+                                
+                                if (hasWorkout) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .background(colorResource(id = R.color.workout_primary), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = dayIndex.toString(),
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = dayIndex.toString(),
+                                        color = colorResource(id = R.color.text_primary),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (row * 7 - firstDayOfWeek + 7 >= daysInMonth) break
             }
         }
     }

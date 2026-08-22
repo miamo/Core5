@@ -195,7 +195,7 @@ fun DetailExerciseImage(exercise: Exercise) {
         "pull-ups", "pull ups" -> R.drawable.ic_pullup
         "squats" -> R.drawable.ic_squat
         "plank" -> R.drawable.ic_plank
-        "handstand" -> R.drawable.ic_handstand
+        "dead bug", "dead bugs" -> R.drawable.ic_deadbug
         else -> R.drawable.ic_exercise_placeholder
     }
 

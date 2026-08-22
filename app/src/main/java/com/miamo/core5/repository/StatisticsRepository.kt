@@ -229,6 +229,15 @@ class StatisticsRepository @Inject constructor(
             emptyList()
         }
     }
+
+    suspend fun getWorkoutDays(profileId: Long): List<String> = withContext(Dispatchers.IO) {
+        try {
+            workoutSessionDao.getWorkoutDaysForProfile(profileId)
+        } catch (e: Exception) {
+            Log.e("StatisticsRepository", "Failed to get workout days: ${e.message}", e)
+            emptyList()
+        }
+    }
     
     // Progress Tracking
     suspend fun getProgressData(profileId: Long, metric: String, days: Int = 30): ProgressData = withContext(Dispatchers.IO) {

@@ -82,7 +82,7 @@
     <string name="microphone_permission_required">Mikrofon-Berechtigung für Sprachbefehle erforderlich</string>
     <string name="activate_voice_commands">Sprachbefehle aktivieren</string>
     <string name="deactivate_voice_commands">Sprachbefehle deaktivieren</string>
-    <string name="voice_commands_active">Sprachbefehle aktiv für Handstand</string>
+    <string name="voice_commands_active">Sprachbefehle aktiv für Dead Bug</string>
     <string name="voice_commands_inactive">Sprachbefehle inaktiv</string>
     
     <string name="profile_selected">Profil \'%1$s\' ausgewählt</string>
@@ -321,17 +321,17 @@
     <string name="manage_profiles">Profile verwalten</string>
     
     <!-- Exercise Descriptions -->
-    <string name="exercise_handstand_description">Der Handstand ist eine fortgeschrittene Übung, die Schulterkraft und Gleichgewicht trainiert. Sie erfordert starke Rumpfmuskeln, gutes Gleichgewicht und Körperkontrolle. Bei dieser Übung stehen Sie auf Ihren Händen mit gestreckten Armen und Beinen, während Sie Ihren Körper in einer geraden Linie halten. Diese Übung sollte schrittweise erlernt werden.</string>
+    <string name="exercise_deadbug_description">Der Dead Bug ist eine effektive Rumpfübung, die die tiefen Bauchmuskeln trainiert und die Wirbelsäulenstabilität verbessert. Bei dieser Übung liegen Sie auf dem Rücken, heben Arme und Beine und bewegen sie kontrolliert diagonal. Sie ist ideal zur Stärkung der Körpermitte und Vorbeugung von Rückenschmerzen.</string>
     <string name="exercise_pullup_description">Klimmzüge sind eine ausgezeichnete Rücken- und Bizeps-Übung, die die Oberkörperkraft aufbaut. Sie trainieren hauptsächlich die Latissimus-Muskeln, den Trapezius und den Bizeps. Bei dieser Übung hängen Sie an einer Stange und ziehen Ihren Körper kontrolliert nach oben, bis Ihr Kinn über der Stange ist.</string>
     <string name="exercise_pushup_description">Liegestütze sind eine klassische Oberkörper-Übung, die Brust, Schultern und Trizeps trainiert. Sie stärken den gesamten Oberkörper und verbessern die Stabilität. Bei dieser Übung stützen Sie sich auf Ihren Händen und Zehen ab und senken Ihren Körper kontrolliert, bevor Sie sich wieder nach oben drücken.</string>
     <string name="exercise_squat_description">Kniebeugen sind eine grundlegende Unterkörper-Übung, die Quadrizeps, Gesäßmuskeln und Rumpfmuskeln trainiert. Sie verbessern Beinkraft, Stabilität und Beweglichkeit. Bei dieser Übung stehen Sie mit schulterbreit auseinander stehenden Füßen und senken Ihre Hüften kontrolliert, als würden Sie sich auf einen Stuhl setzen.</string>
     <string name="exercise_plank_description">Das Plank ist eine isometrische Rumpf-Übung, die Stabilität und Ausdauer aufbaut. Sie trainiert die tiefen Bauchmuskeln, den unteren Rücken und die Schultern. Bei dieser Übung halten Sie Ihren Körper in einer geraden Linie, gestützt auf Ihren Unterarmen und Zehen, während Sie aktiv Ihre Rumpfmuskeln anspannen.</string>
     
     <!-- Exercise Tips -->
-    <string name="exercise_handstand_tip_1">Üben Sie zuerst gegen eine Wand</string>
-    <string name="exercise_handstand_tip_2">Halten Sie Ihren Körper gerade und angespannt</string>
-    <string name="exercise_handstand_tip_3">Zeigen Sie mit Ihren Zehen</string>
-    <string name="exercise_handstand_tip_4">Konzentrieren Sie sich auf einen Punkt am Boden</string>
+    <string name="exercise_deadbug_tip_1">Drücken Sie den unteren Rücken fest in den Boden</string>
+    <string name="exercise_deadbug_tip_2">Bewegen Sie Arm und gegenüberliegendes Bein gleichzeitig</string>
+    <string name="exercise_deadbug_tip_3">Atmen Sie beim Ausstrecken kontrolliert aus</string>
+    <string name="exercise_deadbug_tip_4">Halten Sie die Bewegungen langsam und bewusst</string>
     
     <string name="exercise_pullup_tip_1">Hängen Sie mit vollständig gestreckten Armen</string>
     <string name="exercise_pullup_tip_2">Ziehen Sie Ihr Kinn über die Stange</string>
@@ -354,10 +354,10 @@
     <string name="exercise_plank_tip_4">Atmen Sie gleichmäßig</string>
     
     <!-- Exercise Mistakes -->
-    <string name="exercise_handstand_mistake_1">Gebogene Arme oder Beine</string>
-    <string name="exercise_handstand_mistake_2">Hohlkreuz</string>
-    <string name="exercise_handstand_mistake_3">Rumpfmuskeln nicht angespannt</string>
-    <string name="exercise_handstand_mistake_4">Progression überstürzen</string>
+    <string name="exercise_deadbug_mistake_1">Hohlkreuz bilden (unterer Rücken verliert Bodenkontakt)</string>
+    <string name="exercise_deadbug_mistake_2">Zu schnelle Bewegungen</string>
+    <string name="exercise_deadbug_mistake_3">Anhalten des Atems</string>
+    <string name="exercise_deadbug_mistake_4">Falsche Koordination von Arm und Bein</string>
     
     <string name="exercise_pullup_mistake_1">Schwung zum Hochziehen verwenden</string>
     <string name="exercise_pullup_mistake_2">Nicht durch den vollen Bewegungsbereich gehen</string>

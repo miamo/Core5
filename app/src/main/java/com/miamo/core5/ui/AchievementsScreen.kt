@@ -10,11 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -231,6 +233,8 @@ fun AchievementItem(
     achievement: Achievement,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -256,7 +260,17 @@ fun AchievementItem(
                         color = colorResource(id = R.color.secondary_text)
                     )
                 }
+                
                 if (achievement.isCompleted) {
+                    IconButton(onClick = { com.miamo.core5.util.ShareUtils.shareAchievement(context, achievement) }) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Teilen",
+                            tint = colorResource(id = R.color.workout_primary),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Completed",

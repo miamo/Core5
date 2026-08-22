@@ -14,5 +14,6 @@ data class WorkoutPlan(
     val name: String,
     val description: String? = null,
     val restSeconds: Int = 60,
+    val restBetweenRoundsSeconds: Int = 90,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -126,6 +126,46 @@ class TextToSpeechManager(private val context: Context) {
     }
     
     /**
+     * Announces the start of an exercise
+     */
+    fun announceExerciseStart(exerciseName: String, set: Int, totalSets: Int) {
+        val text = "Bereit für $exerciseName? Satz $set von $totalSets."
+        speak(text, "exercise_start")
+    }
+
+    /**
+     * Announces halfway point for timed exercises
+     */
+    fun announceHalfway() {
+        speak("Halbzeit geschafft! Bleib dran.", "halfway")
+    }
+
+    /**
+     * Announces time remaining for timed exercises
+     */
+    fun announceTimeRemaining(seconds: Int) {
+        if (seconds == 10) {
+            speak("Noch zehn Sekunden.", "time_remaining_10")
+        } else if (seconds in 1..5) {
+            speak("$seconds", "countdown_$seconds")
+        }
+    }
+
+    /**
+     * Announces rest period
+     */
+    fun announceRest(seconds: Int) {
+        speak("Pause für $seconds Sekunden. Lockere deine Muskeln.", "rest_start")
+    }
+
+    /**
+     * Announces exercise completion
+     */
+    fun announceExerciseFinished(exerciseName: String) {
+        speak("$exerciseName beendet. Gut gemacht!", "exercise_finished")
+    }
+
+    /**
      * Sagt einen beliebigen Text an
      */
     fun speak(text: String, utteranceId: String = "default") {

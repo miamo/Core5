@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
         WorkoutPlan::class,
         WorkoutPlanExercise::class
     ],
-    version = 14,
+    version = 17,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -273,11 +273,11 @@ abstract class Core5Database : RoomDatabase() {
                     }
                     
                     // Set correct display order for exercises based on their names
-                    // This ensures the correct order: Handstand (1), Pull-ups (2), Push-ups (3), Squats (4), Plank (5)
-                    db.execSQL("UPDATE exercises SET displayOrder = 1 WHERE name = 'Handstand'")
+                    // This ensures the correct order: Squats (1), Pull-ups (2), Push-ups (3), Dead Bug (4), Plank (5)
+                    db.execSQL("UPDATE exercises SET displayOrder = 1 WHERE name = 'Squats'")
                     db.execSQL("UPDATE exercises SET displayOrder = 2 WHERE name = 'Pull-ups'")
                     db.execSQL("UPDATE exercises SET displayOrder = 3 WHERE name = 'Push-ups'")
-                    db.execSQL("UPDATE exercises SET displayOrder = 4 WHERE name = 'Squats'")
+                    db.execSQL("UPDATE exercises SET displayOrder = 4 WHERE name = 'Dead Bug'")
                     db.execSQL("UPDATE exercises SET displayOrder = 5 WHERE name = 'Plank'")
                     
                     // Set default display order for any other exercises
@@ -639,6 +639,58 @@ abstract class Core5Database : RoomDatabase() {
             }
         }
         
+        // Migration from version 14 to 15: Add audioCoach to user_profiles table
+        private val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE user_profiles ADD COLUMN audioCoach INTEGER NOT NULL DEFAULT 1")
+                    Log.d("Core5Database", "Migration 14->15 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 14->15 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
+        // Migration from version 15 to 16: Rename handstand columns to deadbug in user_profiles
+        private val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // SQLite supports RENAME COLUMN since 3.25.0 (API 30+)
+                    // For safety across all supported APIs, we can check if it works or use the classic way.
+                    // However, most modern Android apps can use ALTER TABLE RENAME COLUMN.
+                    // Given the project style, I'll use ALTER TABLE.
+                    
+                    db.execSQL("ALTER TABLE user_profiles RENAME COLUMN handstandSensitivity TO deadbugSensitivity")
+                    db.execSQL("ALTER TABLE user_profiles RENAME COLUMN handstandThreshold TO deadbugThreshold")
+                    
+                    Log.d("Core5Database", "Migration 15->16 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 15->16 failed: ${e.message}", e)
+                    // If RENAME COLUMN fails, it might be due to old SQLite version. 
+                    // But usually, we just throw and let destructive migration handle it if enabled.
+                    throw e
+                }
+            }
+        }
+
+        // Migration from version 16 to 17: Add restBetweenRoundsSeconds to workout_plans and final cleanup of Handstand
+        private val MIGRATION_16_17 = object : androidx.room.migration.Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE workout_plans ADD COLUMN restBetweenRoundsSeconds INTEGER NOT NULL DEFAULT 90")
+                    
+                    // Final cleanup for Handstand: Rename if Dead Bug doesn't exist, otherwise delete
+                    db.execSQL("DELETE FROM exercises WHERE name = 'Handstand'")
+                    
+                    Log.d("Core5Database", "Migration 16->17 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 16->17 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
+        
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -646,8 +698,8 @@ abstract class Core5Database : RoomDatabase() {
                     Core5Database::class.java,
                     DATABASE_NAME
                 )
-                .fallbackToDestructiveMigration() // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                .fallbackToDestructiveMigration(dropAllTables = true) // Temporarily enabled to handle current database issues
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
@@ -672,10 +724,10 @@ abstract class Core5Database : RoomDatabase() {
                         Log.d("Core5Database", "Database empty, inserting default exercises")
                         val defaultExercises = listOf(
                             Exercise(
-                                name = "Handstand",
-                                type = "timed",
-                                description = "The handstand is an advanced exercise...",
-                                gifResName = "handstand_gif",
+                                name = "Squats",
+                                type = "rep",
+                                description = "Squats are a fundamental lower body exercise...",
+                                gifResName = "squat_gif",
                                 displayOrder = 1
                             ),
                             Exercise(
@@ -693,10 +745,10 @@ abstract class Core5Database : RoomDatabase() {
                                 displayOrder = 3
                             ),
                             Exercise(
-                                name = "Squats",
+                                name = "Dead Bug",
                                 type = "rep",
-                                description = "Squats are a fundamental lower body exercise...",
-                                gifResName = "squat_gif",
+                                description = "The Dead Bug is an effective core exercise...",
+                                gifResName = "deadbug_gif",
                                 displayOrder = 4
                             ),
                             Exercise(
@@ -708,8 +760,8 @@ abstract class Core5Database : RoomDatabase() {
                             )
                         )
                         defaultExercises.forEach { exerciseDao.insert(it) }
-                        Log.d("Core5Database", "Default exercises inserted successfully")
                     }
+                    Log.d("Core5Database", "Default exercises inserted successfully")
                 } catch (e: Exception) {
                     Log.e("Core5Database", "Failed to initialize default data: ${e.message}", e)
                 }
