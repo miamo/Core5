@@ -1,5 +1,10 @@
 package com.miamo.core5.ui
 
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -10,12 +15,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,10 +29,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import android.widget.ImageView
 import com.bumptech.glide.Glide
 import com.miamo.core5.R
 import com.miamo.core5.model.ProgressPhoto
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -34,10 +44,52 @@ import java.util.*
 @Composable
 fun PhotosScreen(
     photos: List<ProgressPhoto>,
-    onPhotoClick: (ProgressPhoto) -> Unit,
-    onTakePhotoClick: () -> Unit,
-    onSelectFromGalleryClick: () -> Unit
+    onAddPhoto: (ProgressPhoto) -> Unit
 ) {
+    val context = LocalContext.current
+    var selectedPhoto by remember { mutableStateOf<ProgressPhoto?>(null) }
+    var photoFile by remember { mutableStateOf<File?>(null) }
+
+    // Launchers
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) {
+            photoFile?.let { file ->
+                val newPhoto = ProgressPhoto(
+                    id = 0,
+                    filePath = file.absolutePath,
+                    date = System.currentTimeMillis(),
+                    tag = "",
+                    notes = ""
+                )
+                onAddPhoto(newPhoto)
+            }
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { imageUri ->
+            try {
+                val inputStream = context.contentResolver.openInputStream(imageUri)
+                val file = createImageFile(context)
+                inputStream?.use { input ->
+                    FileOutputStream(file).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                val newPhoto = ProgressPhoto(
+                    id = 0,
+                    filePath = file.absolutePath,
+                    date = System.currentTimeMillis(),
+                    tag = "",
+                    notes = ""
+                )
+                onAddPhoto(newPhoto)
+            } catch (e: Exception) {
+                android.util.Log.e("PhotosScreen", "Failed to load image: ${e.message}")
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -57,8 +109,13 @@ fun PhotosScreen(
         containerColor = colorResource(id = R.color.surface_light),
         bottomBar = {
             PhotoControlButtons(
-                onTakePhotoClick = onTakePhotoClick,
-                onSelectFromGalleryClick = onSelectFromGalleryClick
+                onTakePhotoClick = {
+                    val file = createImageFile(context)
+                    photoFile = file
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    cameraLauncher.launch(uri)
+                },
+                onSelectFromGalleryClick = { galleryLauncher.launch("image/*") }
             )
         }
     ) { paddingValues ->
@@ -77,12 +134,99 @@ fun PhotosScreen(
                 items(photos) { photo ->
                     PhotoItem(
                         photo = photo,
-                        onClick = { onPhotoClick(photo) }
+                        onClick = { selectedPhoto = photo }
                     )
                 }
             }
         }
     }
+
+    selectedPhoto?.let { photo ->
+        PhotoDetailDialog(
+            photo = photo,
+            onDismiss = { selectedPhoto = null }
+        )
+    }
+}
+
+private fun createImageFile(context: Context): File {
+    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    val storageDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+    return File.createTempFile("JPEG_${timeStamp}_", ".jpg", storageDir)
+}
+
+@Composable
+fun PhotoDetailDialog(
+    photo: ProgressPhoto,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.progress_photos),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(240.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                ) {
+                    AndroidView(
+                        factory = { context ->
+                            ImageView(context).apply {
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                            }
+                        },
+                        update = { imageView ->
+                            Glide.with(imageView.context)
+                                .load(photo.filePath)
+                                .placeholder(R.drawable.ic_photos)
+                                .error(R.drawable.ic_photos)
+                                .into(imageView)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                Text(
+                    text = stringResource(R.string.date_format, sdf.format(Date(photo.date))),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+
+                if (!photo.tag.isNullOrEmpty()) {
+                    Text(
+                        text = "Tag: ${photo.tag}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorResource(id = R.color.text_secondary)
+                    )
+                }
+
+                if (!photo.notes.isNullOrEmpty()) {
+                    Text(
+                        text = "Notes: ${photo.notes}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorResource(id = R.color.text_secondary)
+                    )
+                }
+            }
+        },
+        shape = RoundedCornerShape(28.dp)
+    )
 }
 
 @Composable

@@ -36,6 +36,14 @@ import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutPlan
 import java.util.*
 
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
+import com.miamo.core5.service.VoiceCommandManager
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
@@ -58,7 +66,6 @@ fun WorkoutScreen(
     regenerationSeconds: Int,
     isAutomaticCountingEnabled: Boolean,
     isVoiceCommandsEnabled: Boolean,
-    isVoiceListening: Boolean,
     onExerciseSelected: (Exercise) -> Unit,
     onStartClick: () -> Unit,
     onPauseClick: () -> Unit,
@@ -69,11 +76,54 @@ fun WorkoutScreen(
     onToggleWorkoutMode: () -> Unit,
     onMyPlansClick: () -> Unit,
     onNextExerciseClick: () -> Unit,
-    onToggleVoiceCommands: () -> Unit,
-    onCounterTouch: () -> Unit,
     onSkipRegeneration: () -> Unit
 ) {
+    val context = LocalContext.current
+    val view = LocalView.current
     var showPreview by remember { mutableStateOf(false) }
+
+    // Sound and Voice Logic
+    var isVoiceListening by remember { mutableStateOf(false) }
+    val voiceManager = remember { 
+        if (isVoiceCommandsEnabled) {
+            VoiceCommandManager(context).apply {
+                initialize()
+                onVoiceCommand = { _, action ->
+                    when (action) {
+                        "start_workout", "start_timer" -> onStartClick()
+                        "pause_workout", "pause_timer" -> onPauseClick()
+                        "count_rep" -> onIncrementClick()
+                        "next_exercise" -> onNextExerciseClick()
+                    }
+                }
+            }
+        } else null
+    }
+
+    DisposableEffect(voiceManager) {
+        onDispose {
+            voiceManager?.cleanup()
+        }
+    }
+
+    // Automatic Counting
+    val autoCounter = remember {
+        if (isAutomaticCountingEnabled) {
+            AutomaticExerciseCounter(context, { onIncrementClick() }, { })
+        } else null
+    }
+
+    LaunchedEffect(isAutomaticCountingEnabled, selectedExercise) {
+        if (isAutomaticCountingEnabled && selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
+            autoCounter?.start()
+        } else {
+            autoCounter?.stop()
+        }
+    }
+
+    DisposableEffect(autoCounter) {
+        onDispose { autoCounter?.stop() }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -106,7 +156,10 @@ fun WorkoutScreen(
                     isAutomaticCountingEnabled = isAutomaticCountingEnabled,
                     onIncrementClick = onIncrementClick,
                     onDecrementClick = onDecrementClick,
-                    onCounterTouch = onCounterTouch
+                    onCounterTouch = {
+                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onIncrementClick()
+                    }
                 )
             }
 
@@ -147,7 +200,12 @@ fun WorkoutScreen(
                     onStartClick = onStartClick,
                     onPauseClick = onPauseClick,
                     onResetClick = onResetClick,
-                    onToggleVoiceCommands = onToggleVoiceCommands,
+                    onToggleVoiceCommands = {
+                        voiceManager?.let {
+                            if (it.isListening()) it.stopListening() else it.startListening()
+                            isVoiceListening = it.isListening()
+                        }
+                    },
                     onNextExerciseClick = onNextExerciseClick
                 )
             }
