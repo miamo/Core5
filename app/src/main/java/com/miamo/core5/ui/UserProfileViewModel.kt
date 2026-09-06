@@ -1,5 +1,6 @@
 package com.miamo.core5.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miamo.core5.model.UserProfile
@@ -8,7 +9,9 @@ import com.miamo.core5.model.WorkoutLevel
 import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.service.AchievementService
 import com.miamo.core5.service.WorkoutGeneratorService
+import com.miamo.core5.util.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +20,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class UserProfileViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val userProfileRepository: UserProfileRepository,
     private val achievementService: AchievementService,
     private val workoutGeneratorService: WorkoutGeneratorService
@@ -123,6 +127,12 @@ class UserProfileViewModel @Inject constructor(
                 val activeProfile = userProfileRepository.getActiveUserProfile()
                 android.util.Log.d("UserProfileViewModel", "Active profile: ${activeProfile?.name}")
                 _activeProfile.value = activeProfile
+
+                if (activeProfile != null && activeProfile.workoutReminderEnabled) {
+                    ReminderScheduler.scheduleReminder(context, activeProfile.workoutReminderTime)
+                } else {
+                    ReminderScheduler.cancelReminder(context)
+                }
             } catch (e: Exception) {
                 android.util.Log.e("UserProfileViewModel", "Failed to load active profile: ${e.message}", e)
             }
@@ -185,6 +195,14 @@ class UserProfileViewModel @Inject constructor(
                 
                 userProfileRepository.updateUserProfile(updatedProfile)
                 
+                if (updatedProfile.isActive) {
+                    if (updatedProfile.workoutReminderEnabled) {
+                        ReminderScheduler.scheduleReminder(context, updatedProfile.workoutReminderTime)
+                    } else {
+                        ReminderScheduler.cancelReminder(context)
+                    }
+                }
+
                 // Reload profiles
                 loadUserProfiles()
                 
@@ -216,6 +234,7 @@ class UserProfileViewModel @Inject constructor(
                 // Clear active profile if this was the active one
                 if (profile.isActive) {
                     _activeProfile.value = null
+                    ReminderScheduler.cancelReminder(context)
                 }
                 
                 // Show success message
@@ -253,6 +272,13 @@ class UserProfileViewModel @Inject constructor(
                     val activatedProfile = targetProfile.copy(isActive = true)
                     userProfileRepository.updateUserProfile(activatedProfile)
                     
+                    // Sync reminder scheduling for activated profile
+                    if (activatedProfile.workoutReminderEnabled) {
+                        ReminderScheduler.scheduleReminder(context, activatedProfile.workoutReminderTime)
+                    } else {
+                        ReminderScheduler.cancelReminder(context)
+                    }
+
                     // Update the active profile immediately in the ViewModel
                     _activeProfile.value = activatedProfile
                     

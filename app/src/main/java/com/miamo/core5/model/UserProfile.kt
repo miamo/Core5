@@ -151,6 +151,8 @@ data class UserProfile(
         progressPhotos: Boolean = this.progressPhotos,
         achievements: Boolean = this.achievements,
         healthSyncEnabled: Boolean = this.healthSyncEnabled,
+        workoutReminderEnabled: Boolean = this.workoutReminderEnabled,
+        workoutReminderTime: String = this.workoutReminderTime,
         isActive: Boolean = this.isActive
     ): UserProfile {
         return copy(
@@ -164,6 +166,8 @@ data class UserProfile(
             progressPhotos = progressPhotos,
             achievements = achievements,
             healthSyncEnabled = healthSyncEnabled,
+            workoutReminderEnabled = workoutReminderEnabled,
+            workoutReminderTime = workoutReminderTime,
             isActive = isActive,
             lastUpdated = System.currentTimeMillis()
         )

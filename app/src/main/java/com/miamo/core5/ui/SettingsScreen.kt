@@ -203,6 +203,75 @@ fun SettingsScreen(
                                 checked = currentProfile.workoutReminderEnabled,
                                 onCheckedChange = { onProfileChange(currentProfile.copy(workoutReminderEnabled = it)) }
                             )
+
+                            AnimatedVisibility(visible = currentProfile.workoutReminderEnabled) {
+                                val context = androidx.compose.ui.platform.LocalContext.current
+                                val timeParts = remember(currentProfile.workoutReminderTime) {
+                                    val parts = currentProfile.workoutReminderTime.split(":")
+                                    val h = parts.getOrNull(0)?.toIntOrNull() ?: 20
+                                    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                                    Pair(h, m)
+                                }
+
+                                val timePickerDialog = remember(context, currentProfile.workoutReminderTime) {
+                                    android.app.TimePickerDialog(
+                                        context,
+                                        { _, hourOfDay, minute ->
+                                            val formattedTime = String.format(java.util.Locale.getDefault(), "%02d:%02d", hourOfDay, minute)
+                                            onProfileChange(currentProfile.copy(workoutReminderTime = formattedTime))
+                                        },
+                                        timeParts.first,
+                                        timeParts.second,
+                                        true
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp)
+                                        .clickable { timePickerDialog.show() },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Erinnerungszeit",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 15.sp
+                                        )
+                                        Text(
+                                            text = "Tägliche Uhrzeit für die Benachrichtigung",
+                                            color = colorResource(id = R.color.text_secondary),
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { timePickerDialog.show() },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = colorResource(id = R.color.workout_primary).copy(alpha = 0.12f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = "Erinnerungszeit wählen",
+                                                tint = colorResource(id = R.color.workout_primary),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "${currentProfile.workoutReminderTime} Uhr",
+                                                fontWeight = FontWeight.Bold,
+                                                color = colorResource(id = R.color.workout_primary),
+                                                fontSize = 15.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             
                             Spacer(modifier = Modifier.height(16.dp))
                             

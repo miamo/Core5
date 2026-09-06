@@ -1,23 +1,30 @@
 package com.miamo.core5.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,17 +53,12 @@ fun AchievementsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "Achievements",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
+                        text = "Erfolge",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                 },
                 navigationIcon = {
@@ -67,39 +69,41 @@ fun AchievementsScreen(
                             tint = colorResource(id = R.color.workout_primary)
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = colorResource(id = R.color.surface_light)
+                )
             )
-        }
+        },
+        containerColor = colorResource(id = R.color.surface_light)
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 20.dp)
-        ) {
-            if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colorResource(id = R.color.workout_primary))
+            }
+        } else if (error != null) {
+            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(text = error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                item {
+                    AchievementStatsCard(stats = stats)
                 }
-            } else if (error != null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = error, color = MaterialTheme.colorScheme.error)
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 20.dp)
-                ) {
-                    item {
-                        AchievementStatsCard(stats = stats)
-                    }
 
-                    item {
+                item {
+                    Column {
                         Text(
-                            text = "Kategorien",
+                            text = "Filter",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 12.dp)
                         )
                         CategoryFilters(
                             selectedCategory = selectedCategory,
@@ -109,20 +113,25 @@ fun AchievementsScreen(
                             }
                         )
                     }
+                }
 
+                if (achievements.isEmpty()) {
                     item {
-                        Text(
-                            text = "Achievements",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            softWrap = false,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Keine Erfolge in dieser Kategorie gefunden.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorResource(id = R.color.text_secondary)
+                            )
+                        }
                     }
-
-                    items(achievements) { achievement ->
+                } else {
+                    items(achievements, key = { it.id }) { achievement ->
                         AchievementItem(
                             achievement = achievement,
                             onClick = { onAchievementClick(achievement) }
@@ -138,66 +147,59 @@ fun AchievementsScreen(
 fun AchievementStatsCard(stats: AchievementStats) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.surface))
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Fortschritt",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(text = "Gesamtpunkte:", color = colorResource(id = R.color.secondary_text))
+        Row(
+            modifier = Modifier.padding(24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(80.dp)) {
+                val progress = if (stats.totalAchievements > 0) {
+                    stats.completedAchievements.toFloat() / stats.totalAchievements
+                } else 0f
+                
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxSize(),
+                    color = colorResource(id = R.color.workout_primary),
+                    strokeWidth = 8.dp,
+                    trackColor = colorResource(id = R.color.surface_medium),
+                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                )
                 Text(
-                    text = "${stats.totalPoints} Punkte",
-                    fontWeight = FontWeight.Bold,
-                    color = colorResource(id = R.color.primary_text)
+                    text = "${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colorResource(id = R.color.workout_primary)
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.width(24.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column {
                 Text(
-                    text = "Abgeschlossen:",
-                    color = colorResource(id = R.color.secondary_text),
-                    modifier = Modifier.weight(1f)
+                    text = "${stats.totalPoints}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    color = colorResource(id = R.color.text_primary)
                 )
                 Text(
-                    text = "${stats.completedAchievements}",
-                    fontWeight = FontWeight.Bold,
-                    color = colorResource(id = R.color.primary_text)
+                    text = "Gesamtpunkte",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorResource(id = R.color.text_secondary)
                 )
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
                 Text(
-                    text = " / ${stats.totalAchievements}",
-                    color = colorResource(id = R.color.secondary_text)
+                    text = "${stats.completedAchievements} von ${stats.totalAchievements} abgeschlossen",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorResource(id = R.color.text_secondary)
                 )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val progress = if (stats.totalAchievements > 0) {
-                stats.completedAchievements.toFloat() / stats.totalAchievements
-            } else 0f
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
-                color = colorResource(id = R.color.progress_indicator),
-                trackColor = colorResource(id = R.color.progress_track),
-            )
         }
     }
 }
@@ -215,14 +217,34 @@ fun CategoryFilters(
             FilterChip(
                 selected = selectedCategory == null,
                 onClick = { onCategorySelected(null) },
-                label = { Text("Alle") }
+                label = { Text("Alle") },
+                shape = RoundedCornerShape(12.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = colorResource(id = R.color.workout_primary),
+                    selectedLabelColor = Color.White
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedCategory == null,
+                    borderColor = colorResource(id = R.color.surface_medium)
+                )
             )
         }
-        items(AchievementCategory.values()) { category ->
+        items(AchievementCategory.entries.toTypedArray()) { category ->
             FilterChip(
                 selected = selectedCategory == category,
                 onClick = { onCategorySelected(category) },
-                label = { Text(getCategoryDisplayName(category)) }
+                label = { Text(getCategoryDisplayName(category)) },
+                shape = RoundedCornerShape(12.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = colorResource(id = R.color.workout_primary),
+                    selectedLabelColor = Color.White
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedCategory == category,
+                    borderColor = colorResource(id = R.color.surface_medium)
+                )
             )
         }
     }
@@ -234,95 +256,138 @@ fun AchievementItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-
+    val categoryColor = colorResource(id = getCategoryColor(achievement.category))
+    
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.surface))
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (achievement.isCompleted) 4.dp else 0.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (achievement.isCompleted) Color.White else colorResource(id = R.color.surface_medium).copy(alpha = 0.5f)
+        ),
+        border = if (!achievement.isCompleted) BorderStroke(1.dp, colorResource(id = R.color.surface_medium)) else null
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = achievement.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = achievement.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorResource(id = R.color.secondary_text)
-                    )
-                }
-                
-                if (achievement.isCompleted) {
-                    IconButton(onClick = { com.miamo.core5.util.ShareUtils.shareAchievement(context, achievement) }) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            // Category color stripe
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .height(IntrinsicSize.Max)
+                    .fillMaxHeight()
+                    .background(if (achievement.isCompleted) categoryColor else categoryColor.copy(alpha = 0.3f))
+            )
+
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Category Icon
+                    Surface(
+                        color = categoryColor.copy(alpha = if (achievement.isCompleted) 0.1f else 0.05f),
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp)
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Teilen",
-                            tint = colorResource(id = R.color.workout_primary),
-                            modifier = Modifier.size(20.dp)
+                            imageVector = getCategoryIcon(achievement.category),
+                            contentDescription = null,
+                            tint = categoryColor,
+                            modifier = Modifier.padding(8.dp)
                         )
                     }
                     
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Completed",
-                        tint = Color(0xFF4CAF50),
-                        modifier = Modifier.size(24.dp)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = achievement.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (achievement.isCompleted) colorResource(id = R.color.text_primary) else colorResource(id = R.color.text_secondary)
+                        )
+                        Text(
+                            text = achievement.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorResource(id = R.color.text_tertiary),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    
+                    if (achievement.isCompleted) {
+                        IconButton(onClick = { com.miamo.core5.util.ShareUtils.shareAchievement(context, achievement) }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Teilen",
+                                tint = colorResource(id = R.color.workout_primary),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Badge(
+                            text = achievement.level.displayName,
+                            containerColor = colorResource(id = getLevelColor(achievement.level))
+                        )
+                        Text(
+                            text = "+${achievement.points} pts",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = categoryColor
+                        )
+                    }
+
+                    val progressPercent = if (achievement.targetValue > 0) {
+                        (achievement.progress.toFloat() / achievement.targetValue * 100).toInt()
+                    } else 0
+                    
+                    Text(
+                        text = if (achievement.isCompleted) "Abgeschlossen!" else "$progressPercent% Fortschritt",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (achievement.isCompleted) Color(0xFF4CAF50) else colorResource(id = R.color.text_tertiary)
+                    )
+                }
+
+                if (!achievement.isCompleted) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    
+                    val progress = if (achievement.targetValue > 0) {
+                        achievement.progress.toFloat() / achievement.targetValue
+                    } else 0f
+
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = categoryColor,
+                        trackColor = colorResource(id = R.color.surface_medium),
+                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                    
+                    Spacer(modifier = Modifier.height(4.dp))
+                    
+                    Text(
+                        text = "${achievement.progress} / ${achievement.targetValue} ${achievement.unit}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorResource(id = R.color.text_tertiary),
+                        modifier = Modifier.align(Alignment.End)
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Badge(
-                    text = getCategoryShortName(achievement.category),
-                    containerColor = colorResource(id = getCategoryColor(achievement.category))
-                )
-                Badge(
-                    text = achievement.level.displayName,
-                    containerColor = colorResource(id = getLevelColor(achievement.level))
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = "+${achievement.points}",
-                    fontWeight = FontWeight.Bold,
-                    color = colorResource(id = R.color.primary_text)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val progress = if (achievement.targetValue > 0) {
-                achievement.progress.toFloat() / achievement.targetValue
-            } else 0f
-
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp),
-                color = if (achievement.isCompleted) Color(0xFF4CAF50) else colorResource(id = R.color.progress_indicator),
-                trackColor = colorResource(id = R.color.progress_track),
-            )
-
-            Text(
-                text = "${achievement.progress}/${achievement.targetValue} ${achievement.unit}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.align(Alignment.End)
-            )
         }
     }
 }
@@ -330,15 +395,27 @@ fun AchievementItem(
 @Composable
 fun Badge(text: String, containerColor: Color) {
     Surface(
-        color = containerColor,
-        shape = RoundedCornerShape(16.dp)
+        color = containerColor.copy(alpha = 0.15f),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, containerColor.copy(alpha = 0.5f))
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White
+            fontWeight = FontWeight.Bold,
+            color = containerColor
         )
+    }
+}
+
+private fun getCategoryIcon(category: AchievementCategory): ImageVector {
+    return when (category) {
+        AchievementCategory.MILESTONE -> Icons.Default.Flag
+        AchievementCategory.STREAK -> Icons.Default.Whatshot
+        AchievementCategory.CHALLENGE -> Icons.Default.EmojiEvents
+        AchievementCategory.LEVEL -> Icons.AutoMirrored.Filled.TrendingUp
+        AchievementCategory.SOCIAL -> Icons.Default.Groups
     }
 }
 
@@ -349,16 +426,6 @@ private fun getCategoryDisplayName(category: AchievementCategory): String {
         AchievementCategory.CHALLENGE -> "Herausforderungen"
         AchievementCategory.LEVEL -> "Level"
         AchievementCategory.SOCIAL -> "Sozial"
-    }
-}
-
-private fun getCategoryShortName(category: AchievementCategory): String {
-    return when (category) {
-        AchievementCategory.MILESTONE -> "MS"
-        AchievementCategory.STREAK -> "ST"
-        AchievementCategory.CHALLENGE -> "CH"
-        AchievementCategory.LEVEL -> "LV"
-        AchievementCategory.SOCIAL -> "SO"
     }
 }
 

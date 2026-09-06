@@ -126,7 +126,6 @@ dependencies {
     
     // TensorFlow Lite for machine learning exercise detection
     implementation(libs.tensorflow.lite)
-    implementation(libs.tensorflow.lite.api)
     implementation(libs.tensorflow.lite.metadata)
     
     // Add memory management libraries

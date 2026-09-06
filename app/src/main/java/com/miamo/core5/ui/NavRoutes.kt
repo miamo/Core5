@@ -1,13 +1,14 @@
 package com.miamo.core5.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.miamo.core5.R
 
 sealed class NavRoute(val route: String, val labelId: Int = 0, val icon: ImageVector? = null) {
     // Main Tabs
-    object Library : NavRoute("library", R.string.nav_library, Icons.Default.LibraryBooks)
+    object Library : NavRoute("library", R.string.nav_library, Icons.AutoMirrored.Filled.LibraryBooks)
     object Workout : NavRoute("workout", R.string.nav_workout, Icons.Default.FitnessCenter)
     object Statistics : NavRoute("statistics", R.string.nav_statistics, Icons.Default.BarChart)
     object Photos : NavRoute("photos", R.string.nav_photos, Icons.Default.PhotoLibrary)

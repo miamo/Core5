@@ -20,20 +20,24 @@ object ReminderScheduler {
         val workManager = WorkManager.getInstance(context)
         
         // Parse the reminder time (format HH:mm)
-        val timeParts = reminderTime.split(":")
-        val hour = timeParts[0].toInt()
-        val minute = timeParts[1].toInt()
+        val timeParts = try {
+            reminderTime.split(":")
+        } catch (_: Exception) {
+            listOf("20", "00")
+        }
+        val hour = timeParts.getOrNull(0)?.toIntOrNull() ?: 20
+        val minute = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
         
         val now = LocalDateTime.now()
         var scheduledTime = LocalDateTime.of(now.toLocalDate(), LocalTime.of(hour, minute))
         
-        // If the time has already passed today, schedule for tomorrow
-        if (scheduledTime.isBefore(now)) {
+        // If the time has already passed today or is right now, schedule for tomorrow
+        if (!scheduledTime.isAfter(now)) {
             scheduledTime = scheduledTime.plusDays(1)
         }
         
         val delay = Duration.between(now, scheduledTime).toMillis()
-        Log.d("ReminderScheduler", "Delay until first reminder: ${delay / 1000} seconds")
+        Log.d("ReminderScheduler", "Delay until first reminder: ${delay / 1000} seconds ($scheduledTime)")
 
         val workRequest = PeriodicWorkRequestBuilder<WorkoutReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
@@ -43,7 +47,7 @@ object ReminderScheduler {
 
         workManager.enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
             workRequest
         )
     }
