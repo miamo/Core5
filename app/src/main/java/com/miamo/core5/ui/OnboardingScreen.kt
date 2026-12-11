@@ -42,7 +42,11 @@ fun OnboardingScreen(
         modifier = Modifier.fillMaxSize(),
         color = colorResource(id = R.color.surface_light)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+        ) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),

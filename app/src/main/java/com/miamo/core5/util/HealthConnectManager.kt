@@ -2,13 +2,16 @@ package com.miamo.core5.util
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.util.Log
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Energy
 import com.miamo.core5.model.WorkoutSession
 import com.miamo.core5.model.Exercise
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +28,6 @@ class HealthConnectManager @Inject constructor(
 
     val permissions = setOf(
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
-        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class)
     )
 
@@ -33,10 +35,19 @@ class HealthConnectManager @Inject constructor(
         return HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
     }
 
+    fun createRequestPermissionContract(): ActivityResultContract<Set<String>, Set<String>> {
+        return PermissionController.createRequestPermissionResultContract()
+    }
+
     suspend fun hasAllPermissions(): Boolean {
         if (!isHealthConnectAvailable()) return false
-        val granted = healthConnectClient.permissionController.getGrantedPermissions()
-        return granted.containsAll(permissions)
+        return try {
+            val granted = healthConnectClient.permissionController.getGrantedPermissions()
+            granted.containsAll(permissions)
+        } catch (e: Exception) {
+            Log.e("HealthConnect", "Failed to check permissions: ${e.message}")
+            false
+        }
     }
 
     suspend fun writeWorkoutSession(session: WorkoutSession, exercise: Exercise) {
@@ -45,20 +56,22 @@ class HealthConnectManager @Inject constructor(
 
         try {
             val startTime = Instant.ofEpochMilli(session.timestamp)
-            val durationSeconds = session.durationSeconds?.toLong() ?: ((session.reps ?: 0).toLong() * 5L)
+            val rawDurationSeconds = session.durationSeconds?.toLong() ?: ((session.reps ?: 0).toLong() * 5L)
+            // Health Connect requires endTime > startTime
+            val durationSeconds = rawDurationSeconds.coerceAtLeast(1L)
             val endTime = startTime.plusSeconds(durationSeconds)
 
             val exerciseType = when (exercise.name.lowercase()) {
-                "push-ups", "push ups" -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
-                "pull-ups", "pull ups" -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
-                "squats" -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
-                "plank" -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+                "push-ups", "push ups" -> ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS
+                "pull-ups", "pull ups" -> ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS
+                "squats" -> ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS
+                "plank" -> ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS
                 else -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
             }
 
             val zoneOffset = ZoneOffset.systemDefault().rules.getOffset(startTime)
 
-            val record = ExerciseSessionRecord(
+            val sessionRecord = ExerciseSessionRecord(
                 startTime = startTime,
                 startZoneOffset = zoneOffset,
                 endTime = endTime,
@@ -66,20 +79,33 @@ class HealthConnectManager @Inject constructor(
                 exerciseType = exerciseType,
                 title = "Core5: ${exercise.name}",
                 notes = session.notes ?: "Completed with Core5 App",
-                metadata = Metadata(clientRecordId = "core5_session_${session.id}")
+                metadata = Metadata.manualEntry(clientRecordId = "core5_session_${session.id}_${session.timestamp}")
             )
 
-            healthConnectClient.insertRecords(listOf(record))
-            Log.d("HealthConnect", "Workout session written successfully: ${exercise.name}")
+            // Estimate calories (~6 kcal/min for bodyweight strength training)
+            val estimatedKcal = ((durationSeconds / 60.0) * 6.0).coerceAtLeast(0.5)
+            val caloriesRecord = TotalCaloriesBurnedRecord(
+                startTime = startTime,
+                startZoneOffset = zoneOffset,
+                endTime = endTime,
+                endZoneOffset = zoneOffset,
+                energy = Energy.kilocalories(estimatedKcal),
+                metadata = Metadata.manualEntry(clientRecordId = "core5_cal_${session.id}_${session.timestamp}")
+            )
+
+            healthConnectClient.insertRecords(
+                listOf<androidx.health.connect.client.records.Record>(sessionRecord, caloriesRecord)
+            )
+            Log.d("HealthConnect", "Workout session & calories written successfully: ${exercise.name}")
 
         } catch (e: Exception) {
             Log.e("HealthConnect", "Failed to write workout session: ${e.message}")
         }
     }
-    
+
     fun getInstallIntent(): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("market://details?id=com.google.android.apps.healthdata")
+            data = "market://details?id=com.google.android.apps.healthdata".toUri()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }

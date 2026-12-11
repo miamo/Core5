@@ -25,6 +25,12 @@
     <color name="onSurfaceVariant">@color/md_theme_dark_onSurfaceVariant</color>
     <color name="outline">@color/md_theme_dark_outline</color>
 
-    <!-- Legacy override -->
-    <color name="colorBackground">@color/md_theme_dark_background</color>
+    <!-- App Surface & Text Overrides for Dark Mode -->
+    <color name="surface_light">#FF121212</color>
+    <color name="surface_medium">#FF1E1E24</color>
+    <color name="surface_dark">#FF2A2A32</color>
+    <color name="text_primary">#FFF1F3F4</color>
+    <color name="text_secondary">#FFBDC1C6</color>
+    <color name="text_tertiary">#FF80868B</color>
+    <color name="progress_track">#FF3C4043</color>
 </resources>

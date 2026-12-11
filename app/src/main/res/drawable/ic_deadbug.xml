@@ -1,26 +1,83 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Floor -->
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Head (hollow circle matching Squat / Pull-up / Push-up / Plank) -->
     <path
-        android:fillColor="#CCCCCC"
-        android:pathData="M2,21h20v1H2z" />
-    <!-- Torso (lying) -->
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M86.2,64.0 A7.5,7.5 0 1,1 86.19,64.0 Z" />
+
+    <!-- Main body silhouette: shoulder, raised arm, torso, 90° tabletop leg, hovering extended leg, flat back -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M7,18h10v2H7z" />
-    <!-- Head -->
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="
+            M71.5,66.2
+            L71.2,29.0
+            C71.2,25.2 65.2,25.2 65.2,29.0
+            L65.2,64.8
+            C65.2,66.2 64.0,67.0 62.4,67.0
+            L46.5,67.0
+            C45.0,67.0 44.2,66.0 44.2,64.4
+            L44.2,42.5
+            C44.2,37.4 41.2,35.6 36.2,35.6
+            L21.5,35.6
+            L20.4,30.8
+            C19.8,28.0 15.8,28.6 16.2,31.6
+            L17.4,39.8
+            C17.8,42.2 19.4,43.0 21.8,43.0
+            L33.2,43.0
+            C34.8,43.0 35.6,43.8 35.6,45.4
+            L35.6,66.5
+            C35.6,67.8 34.8,68.4 33.4,68.3
+            L15.4,66.8
+            L14.4,62.0
+            C13.8,59.2 9.8,59.8 10.2,62.8
+            L11.6,71.2
+            C12.0,73.5 13.6,74.4 16.2,74.8
+            C23.5,76.0 30.8,77.6 37.5,78.6
+            C39.2,78.9 41.0,79.0 42.8,79.0
+            L67.8,79.0
+            C71.8,79.0 74.0,76.4 74.0,72.4
+            C74.0,69.6 73.0,67.6 71.5,66.2
+            Z" />
+
+    <!-- Extended opposite arm reaching overhead cleanly from shoulder -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M5,18a1.5,1.5 0 1,0 0,3 1.5,1.5 0 1,0 0,-3z" />
-    <!-- Arms (up) -->
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.65"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="
+            M71.5,60.6
+            L87.4,44.8
+            C90.0,42.2 93.8,45.8 91.2,48.6
+            L73.5,67.2" />
+
+    <!-- Waist / shorts dividing line (matching Push-up & Plank) -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M10,18v-6h2v6z" />
-    <!-- Legs (up) -->
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.65"
+        android:strokeLineCap="round"
+        android:pathData="M45.5,67.0 L45.5,79.0" />
+
+    <!-- Subtle inner armpit crease (matching Push-up & Squat) -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M14,18v-8h2v8z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.65"
+        android:strokeLineCap="round"
+        android:pathData="M65.2,65.2 L65.2,70.2" />
+
 </vector>

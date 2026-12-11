@@ -28,23 +28,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.ImageView
-import com.bumptech.glide.Glide
 import com.miamo.core5.R
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutPlan
 import java.util.*
 
-import android.media.AudioAttributes
-import android.media.SoundPool
 import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import android.Manifest
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.miamo.core5.ml.MLExerciseDetector
 import com.miamo.core5.service.VoiceCommandManager
+import com.miamo.core5.util.PermissionManager
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkoutScreen(
     exercises: List<Exercise>,
@@ -76,46 +75,87 @@ fun WorkoutScreen(
     onToggleWorkoutMode: () -> Unit,
     onMyPlansClick: () -> Unit,
     onNextExerciseClick: () -> Unit,
-    onSkipRegeneration: () -> Unit
+    onSkipRegeneration: () -> Unit,
+    onAdjustRegeneration: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     var showPreview by remember { mutableStateOf(false) }
 
+    val shouldKeepScreenOn = isTimerRunning || isWorkoutMode || isCountdownActive || isRegenerationActive
+    DisposableEffect(view, shouldKeepScreenOn) {
+        view.keepScreenOn = shouldKeepScreenOn
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
+
+    val currentOnStartClick by rememberUpdatedState(onStartClick)
+    val currentOnPauseClick by rememberUpdatedState(onPauseClick)
+    val currentOnIncrementClick by rememberUpdatedState(onIncrementClick)
+    val currentOnNextExerciseClick by rememberUpdatedState(onNextExerciseClick)
+
     // Sound and Voice Logic
     var isVoiceListening by remember { mutableStateOf(false) }
-    val voiceManager = remember { 
+    val voiceManager = remember(isVoiceCommandsEnabled) { 
         if (isVoiceCommandsEnabled) {
             VoiceCommandManager(context).apply {
                 initialize()
                 onVoiceCommand = { _, action ->
                     when (action) {
-                        "start_workout", "start_timer" -> onStartClick()
-                        "pause_workout", "pause_timer" -> onPauseClick()
-                        "count_rep" -> onIncrementClick()
-                        "next_exercise" -> onNextExerciseClick()
+                        "start_workout", "start_timer" -> currentOnStartClick()
+                        "pause_workout", "pause_timer" -> currentOnPauseClick()
+                        "count_rep" -> currentOnIncrementClick()
+                        "next_exercise" -> currentOnNextExerciseClick()
                     }
                 }
             }
-        } else null
+        } else {
+            isVoiceListening = false
+            null
+        }
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voiceManager?.let {
+                it.startListening()
+                isVoiceListening = it.isListening()
+            }
+        } else {
+            isVoiceListening = false
+        }
     }
 
     DisposableEffect(voiceManager) {
         onDispose {
             voiceManager?.cleanup()
+            isVoiceListening = false
         }
     }
 
     // Automatic Counting
-    val autoCounter = remember {
+    val autoCounter = remember(isAutomaticCountingEnabled) {
         if (isAutomaticCountingEnabled) {
-            AutomaticExerciseCounter(context, { onIncrementClick() }, { })
+            AutomaticExerciseCounter(context, { currentOnIncrementClick() }, { })
         } else null
     }
 
-    LaunchedEffect(isAutomaticCountingEnabled, selectedExercise) {
-        if (isAutomaticCountingEnabled && selectedExercise?.name?.lowercase() in listOf("squats", "push-ups", "pull-ups")) {
-            autoCounter?.start()
+    LaunchedEffect(isAutomaticCountingEnabled, selectedExercise, autoCounter) {
+        val exerciseType = when (selectedExercise?.name?.lowercase()) {
+            "squats" -> MLExerciseDetector.ExerciseType.SQUAT
+            "push-ups", "push ups" -> MLExerciseDetector.ExerciseType.PUSHUP
+            "pull-ups", "pull ups" -> MLExerciseDetector.ExerciseType.PULLUP
+            else -> null
+        }
+        if (isAutomaticCountingEnabled && exerciseType != null && autoCounter != null) {
+            val prefs = context.getSharedPreferences("calibration_prefs", android.content.Context.MODE_PRIVATE)
+            val sensitivity = prefs.getFloat("${exerciseType.name}_sensitivity", 0.5f)
+            val threshold = prefs.getFloat("${exerciseType.name}_threshold", 0.7f)
+            autoCounter.updateSettings(sensitivity, threshold, exerciseType)
+            autoCounter.start()
         } else {
             autoCounter?.stop()
         }
@@ -130,7 +170,7 @@ fun WorkoutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colorResource(id = R.color.surface_light)),
-            contentPadding = PaddingValues(top = 48.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             item {
@@ -201,9 +241,16 @@ fun WorkoutScreen(
                     onPauseClick = onPauseClick,
                     onResetClick = onResetClick,
                     onToggleVoiceCommands = {
-                        voiceManager?.let {
-                            if (it.isListening()) it.stopListening() else it.startListening()
-                            isVoiceListening = it.isListening()
+                        voiceManager?.let { manager ->
+                            if (manager.isListening()) {
+                                manager.stopListening()
+                                isVoiceListening = manager.isListening()
+                            } else if (PermissionManager.hasRecordAudioPermission(context)) {
+                                manager.startListening()
+                                isVoiceListening = manager.isListening()
+                            } else {
+                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         }
                     },
                     onNextExerciseClick = onNextExerciseClick
@@ -244,7 +291,8 @@ fun WorkoutScreen(
         if (isRegenerationActive) {
             RegenerationOverlay(
                 seconds = regenerationSeconds,
-                onSkipClick = onSkipRegeneration
+                onSkipClick = onSkipRegeneration,
+                onAdjustSeconds = onAdjustRegeneration
             )
         }
 
@@ -318,7 +366,7 @@ fun ExerciseSelectionCard(
                     enabled = isEnabled,
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                     modifier = Modifier
-                        .menuAnchor()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -797,7 +845,11 @@ fun CountdownOverlay(seconds: Int, exerciseName: String) {
 }
 
 @Composable
-fun RegenerationOverlay(seconds: Int, onSkipClick: () -> Unit) {
+fun RegenerationOverlay(
+    seconds: Int,
+    onSkipClick: () -> Unit,
+    onAdjustSeconds: (Int) -> Unit = {}
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -829,7 +881,26 @@ fun RegenerationOverlay(seconds: Int, onSkipClick: () -> Unit) {
                 modifier = Modifier.padding(top = 24.dp)
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedButton(
+                    onClick = { onAdjustSeconds(-15) },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text("-15s", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { onAdjustSeconds(15) },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text("+15s", fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             Button(
                 onClick = onSkipClick,

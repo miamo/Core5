@@ -2,6 +2,7 @@ package com.miamo.core5.util
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.core.content.edit
 import java.util.Locale
 
 object LanguageManager {
@@ -43,7 +44,7 @@ object LanguageManager {
     
     fun saveLanguage(context: Context, languageCode: String) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(PREF_LANGUAGE_CODE, languageCode).apply()
+        prefs.edit { putString(PREF_LANGUAGE_CODE, languageCode) }
     }
     
     private fun getLocaleFromCode(languageCode: String): Locale {
@@ -59,20 +60,5 @@ object LanguageManager {
             "ko" -> Locale.KOREAN
             else -> Locale.ENGLISH
         }
-    }
-    
-    fun getSupportedLanguages(): List<Pair<String, String>> {
-        return listOf(
-            "en" to "English",
-            "de" to "Deutsch",
-            "es" to "Español", 
-            "fr" to "Français",
-            "it" to "Italiano",
-            "pt" to "Português",
-            "ru" to "Русский",
-            "zh" to "中文",
-            "ja" to "日本語",
-            "ko" to "한국어"
-        )
     }
 }

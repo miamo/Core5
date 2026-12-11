@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
@@ -18,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,8 @@ import com.miamo.core5.R
 import com.miamo.core5.model.UserProfile
 import com.miamo.core5.repository.StatisticsRepository.*
 import com.miamo.core5.util.GamificationUtils
+import com.miamo.core5.util.OverloadSuggestion
+import com.miamo.core5.util.PersonalRecord
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -41,6 +45,8 @@ fun StatisticsScreen(
     individualExerciseStats: List<IndividualExerciseStats>,
     workoutDays: List<String>,
     streakData: StreakData?,
+    personalRecords: List<PersonalRecord> = emptyList(),
+    overloadSuggestions: List<OverloadSuggestion> = emptyList(),
     backupStatus: String,
     isForceRestoreVisible: Boolean,
     onViewAchievements: () -> Unit,
@@ -53,7 +59,7 @@ fun StatisticsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 48.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
@@ -92,6 +98,18 @@ fun StatisticsScreen(
             if (userProfileStats != null) {
                 item {
                     ProfileStatsCard(stats = userProfileStats)
+                }
+            }
+
+            if (personalRecords.isNotEmpty()) {
+                item {
+                    PersonalRecordsCard(records = personalRecords)
+                }
+            }
+
+            if (overloadSuggestions.isNotEmpty()) {
+                item {
+                    ProgressiveOverloadCard(suggestions = overloadSuggestions)
                 }
             }
 
@@ -300,7 +318,7 @@ fun WorkoutSessionStatsCard(stats: WorkoutSessionStatistics) {
             "Gesamt Sessions: ${stats.totalSessions}",
             "Gesamt Dauer: ${formatDuration(stats.totalDuration, false)}",
             "Durchschn. Dauer: ${formatDuration(stats.averageDuration, false)}",
-            "Sessions pro Tag: ${String.format("%.1f", stats.sessionsPerDay)}",
+            "Sessions pro Tag: ${String.format(Locale.getDefault(), "%.1f", stats.sessionsPerDay)}",
             "Aktivster Tag: ${stats.mostActiveDay}"
         )
     )
@@ -314,8 +332,8 @@ fun ExerciseStatsCard(stats: ExerciseStatistics) {
             "Gesamt Übungen: ${stats.totalExercises}",
             "Gesamt Sätze: ${stats.totalSets}",
             "Gesamt Reps: ${stats.totalReps}",
-            "Meist genutzt: ${stats.mostUsedExercise ?: "-"}",
-            "Avg Sätze/Session: ${String.format("%.1f", stats.averageSetsPerSession)}"
+            "Meist genutzt: ${stats.mostUsedExercise}",
+            "Avg Sätze/Session: ${String.format(Locale.getDefault(), "%.1f", stats.averageSetsPerSession)}"
         )
     )
 }
@@ -380,16 +398,25 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
                     if (stat.exerciseType.lowercase() == "timed") {
                         StatRow(label = "Avg Zeit", value = formatDuration(stat.averageDuration.toLong(), false), color = colorResource(id = R.color.text_secondary))
                     } else {
-                        StatRow(label = "Durchschn. Reps", value = String.format("%.1f", stat.averageReps), color = colorResource(id = R.color.text_secondary))
+                        StatRow(label = "Durchschn. Reps", value = String.format(Locale.getDefault(), "%.1f", stat.averageReps), color = colorResource(id = R.color.text_secondary))
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text("Fortschritt", style = MaterialTheme.typography.bodySmall, color = colorResource(id = R.color.text_secondary))
+            Text(
+                text = if (stat.personalBest > 0) {
+                    val prUnit = if (stat.exerciseType.lowercase() == "timed") "${stat.personalBest}s" else "${stat.personalBest}"
+                    "Fortschritt (Ø vs. PR $prUnit)"
+                } else {
+                    "Fortschritt"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colorResource(id = R.color.text_secondary)
+            )
             LinearProgressIndicator(
-                progress = { 1f },
+                progress = { stat.progressRatio },
                 modifier = Modifier.fillMaxWidth().height(8.dp).padding(top = 8.dp),
                 color = colorResource(id = R.color.workout_primary),
                 trackColor = colorResource(id = R.color.surface_light)
@@ -403,6 +430,143 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
                     color = colorResource(id = R.color.text_secondary),
                     modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun PersonalRecordsCard(records: List<PersonalRecord>) {
+    val dateFormat = remember { SimpleDateFormat("dd. MMM yyyy", Locale.getDefault()) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.EmojiEvents,
+                    contentDescription = null,
+                    tint = colorResource(id = R.color.workout_secondary),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.stats_personal_records),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colorResource(id = R.color.text_primary)
+                )
+            }
+            records.forEachIndexed { index, pr ->
+                if (index > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = pr.exerciseName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorResource(id = R.color.text_primary)
+                        )
+                        Text(
+                            text = dateFormat.format(Date(pr.achievedAt)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorResource(id = R.color.text_secondary)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorResource(id = R.color.surface_light)
+                    ) {
+                        Text(
+                            text = if (pr.isTimed) {
+                                stringResource(R.string.stats_pr_duration, pr.bestValue)
+                            } else {
+                                stringResource(R.string.stats_pr_reps, pr.bestValue)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = colorResource(id = R.color.workout_primary),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressiveOverloadCard(suggestions: List<OverloadSuggestion>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                    contentDescription = null,
+                    tint = colorResource(id = R.color.workout_accent),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.stats_progressive_overload),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colorResource(id = R.color.text_primary)
+                )
+            }
+            suggestions.forEachIndexed { index, suggestion ->
+                if (index > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = suggestion.exerciseName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorResource(id = R.color.text_primary)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (suggestion.isTimed) {
+                            stringResource(
+                                R.string.stats_overload_time_suggestion,
+                                suggestion.suggestedTarget,
+                                suggestion.increment,
+                                suggestion.recentAverage
+                            )
+                        } else {
+                            stringResource(
+                                R.string.stats_overload_reps_suggestion,
+                                suggestion.suggestedTarget,
+                                suggestion.increment,
+                                suggestion.recentAverage
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorResource(id = R.color.workout_accent),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
     }

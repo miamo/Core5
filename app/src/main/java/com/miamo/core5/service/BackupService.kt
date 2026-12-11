@@ -1,15 +1,11 @@
 package com.miamo.core5.service
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.model.WorkoutSession
 import com.miamo.core5.repository.ExerciseRepository
@@ -18,9 +14,6 @@ import com.miamo.core5.repository.UserProfileRepository
 import com.miamo.core5.util.StoragePermissionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.io.FileReader
 import java.io.FileWriter
@@ -59,40 +52,26 @@ class BackupService @Inject constructor(
      */
     private fun getBackupLocations(context: Context): List<BackupLocation> {
         return listOf(
-            // Root external storage (most likely to have old backups from previous installations)
-            BackupLocation(
-                name = "Root External Storage",
-                directory = File(Environment.getExternalStorageDirectory(), BACKUP_DIR_NAME),
-                priority = 1,
-                description = "persistent across reinstalls"
-            ),
-            // MediaStore (persistent across reinstalls)
+            // MediaStore Downloads/Core5Backups (API 29+, zero permissions, persists across reinstalls)
             BackupLocation(
                 name = "MediaStore",
-                directory = File(""), // MediaStore doesn't use File directly
-                priority = 2,
-                description = "persistent across reinstalls"
+                directory = File(""),
+                priority = 1,
+                description = "persistent across reinstalls via MediaStore"
             ),
-            // Downloads directory (persists across reinstalls)
-            BackupLocation(
-                name = "Downloads",
-                directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), BACKUP_DIR_NAME),
-                priority = 3,
-                description = "persistent across reinstalls"
-            ),
-            // Documents directory (persists across reinstalls)
-            BackupLocation(
-                name = "Documents",
-                directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), BACKUP_DIR_NAME),
-                priority = 4,
-                description = "persistent across reinstalls"
-            ),
-            // App's external files directory (may not persist across reinstalls)
+            // App-specific external files directory (zero permissions)
             BackupLocation(
                 name = "App External Files",
                 directory = getBackupDirectory(context),
-                priority = 5,
-                description = "may not persist across reinstalls"
+                priority = 2,
+                description = "app-specific external storage"
+            ),
+            // App internal files directory fallback (zero permissions)
+            BackupLocation(
+                name = "App Internal Files",
+                directory = File(context.filesDir, BACKUP_DIR_NAME),
+                priority = 3,
+                description = "app-internal storage"
             )
         )
     }
@@ -108,13 +87,13 @@ class BackupService @Inject constructor(
      * Generate backup filename with timestamp
      */
     private fun generateBackupFilename(timestamp: String = dateFormat.format(Date())): String {
-        return "${BACKUP_FILE_PREFIX}${timestamp}${BACKUP_FILE_EXTENSION}"
+        return "$BACKUP_FILE_PREFIX$timestamp$BACKUP_FILE_EXTENSION"
     }
-    
+
     /**
      * Search for backup files in all locations and return the latest one
      */
-    private suspend fun findLatestBackupInAllLocations(context: Context): String? {
+    private fun findLatestBackupInAllLocations(context: Context): String? {
         val locations = getBackupLocations(context)
         
         // Try each location in priority order
@@ -239,13 +218,41 @@ class BackupService @Inject constructor(
         }
     }
 
+    /**
+     * Exports a backup JSON directly to a user-selected Storage Access Framework (SAF) Uri.
+     * Requires zero storage permissions.
+     */
+    suspend fun exportBackupToUri(context: Context, uri: android.net.Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val exercises = exerciseRepository.getAllExercises()
+            val activeProfile = userProfileRepository.getActiveUserProfile()
+                ?: return@withContext Result.failure(Exception("Kein aktives Profil gefunden"))
+            val workoutSessions = workoutSessionRepository.getSessionsForProfile(activeProfile.id)
+            val backupData = BackupData(
+                exercises = exercises,
+                workoutSessions = workoutSessions,
+                backupDate = dateFormat.format(Date())
+            )
+            val json = gson.toJson(backupData)
+            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                outputStream.write(json.toByteArray(Charsets.UTF_8))
+                outputStream.flush()
+            } ?: return@withContext Result.failure(Exception("Ziel-Datei konnte nicht geöffnet werden"))
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("BackupService", "Error exporting backup to SAF URI", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Generates a suggested filename for SAF CreateDocument export.
+     */
+    fun getSuggestedExportFilename(): String = generateBackupFilename()
+
     suspend fun restoreBackup(context: Context, backupFilePath: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Log.d("BackupService", "Starting restore from: $backupFilePath")
-            
-            // Log current database state before restore
-            Log.d("BackupService", "Database state BEFORE restore:")
-            logCurrentDatabaseState()
             
             val json = if (backupFilePath.startsWith("content://")) {
                 // Handle MediaStore URI
@@ -339,10 +346,6 @@ class BackupService @Inject constructor(
                 }
             }
 
-            // Log database state after restore
-            Log.d("BackupService", "Database state AFTER restore:")
-            logCurrentDatabaseState()
-
             Log.d("BackupService", "Backup restored successfully from: $backupFilePath")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -351,7 +354,7 @@ class BackupService @Inject constructor(
         }
     }
 
-    suspend fun getLatestBackup(context: Context): String? = withContext<String?>(Dispatchers.IO) {
+    suspend fun getLatestBackup(context: Context): String? = withContext(Dispatchers.IO) {
         try {
             Log.d("BackupService", "Searching for latest backup in all locations...")
             findLatestBackupInAllLocations(context)
@@ -419,76 +422,6 @@ class BackupService @Inject constructor(
         }
     }
 
-    suspend fun autoBackup(context: Context): Result<String> = withContext(Dispatchers.IO) {
-        try {
-            Log.d("BackupService", "Starting auto backup process")
-            
-            // Check if there's data to backup
-            val hasData = hasCurrentData()
-            if (!hasData) {
-                Log.d("BackupService", "No data to backup, skipping auto backup")
-                return@withContext Result.success("No data to backup")
-            }
-            
-            // Check if we already have a recent backup (within last hour)
-            val latestBackupPath = getLatestBackup(context)
-            if (latestBackupPath != null) {
-                val latestBackupFile = File(latestBackupPath)
-                if (latestBackupFile.exists()) {
-                    val backupAge = System.currentTimeMillis() - latestBackupFile.lastModified()
-                    val oneHour = 60 * 60 * 1000L
-                    if (backupAge < oneHour) {
-                        Log.d("BackupService", "Recent backup exists (${backupAge / 1000 / 60} minutes old), skipping auto backup")
-                        return@withContext Result.success("Recent backup exists")
-                    }
-                }
-            }
-            
-            Log.d("BackupService", "Starting auto backup")
-            
-            // Keep only the 5 most recent backups
-            val backupDir = getBackupDirectory(context)
-            if (backupDir.exists()) {
-                val backupFiles = backupDir.listFiles { file ->
-                    isValidBackupFile(file)
-                } ?: emptyArray()
-
-                if (backupFiles.size >= 5) {
-                    val sortedFiles = backupFiles.sortedBy { it.lastModified() }
-                    // Delete oldest backups, keep only 5 most recent
-                    for (i in 0 until sortedFiles.size - 4) {
-                        sortedFiles[i].delete()
-                    }
-                }
-            }
-
-            val result = createBackup(context)
-            Log.d("BackupService", "Auto backup completed: ${result.isSuccess}")
-            result
-        } catch (e: Exception) {
-            Log.e("BackupService", "Error in auto backup", e)
-            Result.failure(e)
-        }
-    }
-    
-    // Non-suspending version for use in non-coroutine contexts
-    fun autoBackupAsync(context: Context) {
-        // Use a more robust coroutine scope that won't be cancelled prematurely
-        val backupScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        backupScope.launch {
-            try {
-                Log.d("BackupService", "Starting async auto backup")
-                val result = autoBackup(context)
-                Log.d("BackupService", "Async auto backup completed: ${result.isSuccess}")
-            } catch (e: Exception) {
-                Log.e("BackupService", "Error in async auto backup", e)
-            } finally {
-                // The scope will be cleaned up automatically when the job completes
-                // No need to explicitly cancel since it's a SupervisorJob
-            }
-        }
-    }
-
     suspend fun hasBackupData(context: Context): Boolean = withContext(Dispatchers.IO) {
         try {
             // Check multiple backup locations for better persistence across reinstalls
@@ -547,180 +480,46 @@ class BackupService @Inject constructor(
         }
     }
 
-    /**
-     * Get all backup storage locations for user information
-     */
-    suspend fun getBackupStorageLocations(context: Context): List<String> = withContext(Dispatchers.IO) {
-        try {
-            val locations = mutableListOf<String>()
-            val backupLocations = getBackupLocations(context)
-            
-            for (location in backupLocations) {
-                when (location.name) {
-                    "MediaStore" -> {
-                        locations.add("MediaStore (${location.description})")
-                    }
-                    else -> {
-                        if (location.directory.exists()) {
-                            locations.add("${location.name} (${location.description})")
-                        } else {
-                            locations.add("${location.name} (not created yet)")
-                        }
-                    }
-                }
-            }
-            
-            locations
-        } catch (e: Exception) {
-            Log.e("BackupService", "Error getting backup storage locations", e)
-            listOf("Error getting locations")
-        }
-    }
-
-    suspend fun listAllBackups(context: Context): List<File> = withContext(Dispatchers.IO) {
-        try {
-            val backupDir = getBackupDirectory(context)
-            Log.d("BackupService", "Backup directory path: ${backupDir.absolutePath}")
-            Log.d("BackupService", "Backup directory exists: ${backupDir.exists()}")
-            Log.d("BackupService", "Backup directory can read: ${backupDir.canRead()}")
-            
-            if (!backupDir.exists()) {
-                Log.d("BackupService", "Backup directory does not exist: ${backupDir.absolutePath}")
-                return@withContext emptyList()
-            }
-
-            // List ALL files in the directory for debugging
-            val allFiles = backupDir.listFiles()
-            Log.d("BackupService", "All files in backup directory (${allFiles?.size ?: 0}):")
-            allFiles?.forEach { file ->
-                Log.d("BackupService", "  - ${file.name} (${file.length()} bytes, modified: ${Date(file.lastModified())})")
-            }
-
-            val backupFiles = backupDir.listFiles { file ->
-                isValidBackupFile(file)
-            }?.toList() ?: emptyList()
-
-            Log.d("BackupService", "Found ${backupFiles.size} backup files:")
-            backupFiles.forEach { file ->
-                Log.d("BackupService", "  - ${file.name} (${file.length()} bytes, modified: ${Date(file.lastModified())})")
-            }
-
-            backupFiles
-        } catch (e: Exception) {
-            Log.e("BackupService", "Error listing backups", e)
-            emptyList()
-        }
-    }
-
-    suspend fun logCurrentDatabaseState() {
-        try {
-            val activeProfile = userProfileRepository.getActiveUserProfile()
-            if (activeProfile == null) {
-                Log.d("BackupService", "No active profile found, cannot log database state")
-                return
-            }
-            
-            val sessions = workoutSessionRepository.getSessionsForProfile(activeProfile.id)
-            Log.d("BackupService", "Current database state for profile ${activeProfile.id}: ${sessions.size} sessions")
-            sessions.forEach { session ->
-                Log.d("BackupService", "  - exerciseId=${session.exerciseId}: ${session.reps} reps, ${session.durationSeconds} durationSeconds, timestamp=${session.timestamp}")
-            }
-        } catch (e: Exception) {
-            Log.e("BackupService", "Error logging database state", e)
-        }
-    }
-
     private fun getBackupDirectory(context: Context): File {
-        // Get the recommended directory based on Android version and permissions
-        val recommendedDir = getRecommendedBackupDirectory(context)
-        Log.d("BackupService", "Recommended backup directory: ${recommendedDir.absolutePath}")
-        
-        // Try to create the directory if it doesn't exist
+        val recommendedDir = StoragePermissionManager.getAppBackupDirectory(context)
         if (!recommendedDir.exists()) {
-            val created = recommendedDir.mkdirs()
-            Log.d("BackupService", "Created backup directory: $created")
-            if (!created) {
-                Log.w("BackupService", "Failed to create recommended directory, trying fallback")
-            }
+            recommendedDir.mkdirs()
         }
-        
-        // If recommended directory works, use it
         if (recommendedDir.exists() && recommendedDir.canWrite()) {
-            Log.d("BackupService", "Using recommended backup directory: ${recommendedDir.absolutePath}")
             return recommendedDir
         }
-        
-        // Fallback to app's external files directory
-        val appExternalDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.miamo.core5/files/backups")
-        Log.d("BackupService", "Trying app external directory: ${appExternalDir.absolutePath}")
-        if (appExternalDir.exists() || appExternalDir.mkdirs()) {
-            Log.d("BackupService", "Using app external directory: ${appExternalDir.absolutePath}")
-            return appExternalDir
+
+        val internalDir = File(context.filesDir, BACKUP_DIR_NAME)
+        if (!internalDir.exists()) {
+            internalDir.mkdirs()
         }
-        
-        // Last resort: app's internal files directory (will be deleted on uninstall)
-                    val internalDir = File(Environment.getDataDirectory(), BACKUP_DIR_NAME)
-        Log.d("BackupService", "Using internal directory: ${internalDir.absolutePath}")
         return internalDir
-    }
-    
-    /**
-     * Check if the app has storage permissions
-     */
-    private fun hasStoragePermission(context: Context): Boolean {
-        return StoragePermissionManager.hasStoragePermission(context)
-    }
-    
-    /**
-     * Check if storage permissions are needed for the current Android version
-     */
-    private fun needsStoragePermission(): Boolean {
-        return StoragePermissionManager.needsStoragePermission()
-    }
-    
-    /**
-     * Get recommended backup directory based on Android version and permissions
-     */
-    private fun getRecommendedBackupDirectory(context: Context): File {
-        return if (StoragePermissionManager.canAccessExternalStorage(context)) {
-            // For Android 10+ (API 29+), use app-specific directories
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                File(Environment.getExternalStorageDirectory(), "Android/data/com.miamo.core5/files/backups")
-            } else {
-                // For older versions, use Downloads directory if we have permissions
-                File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), BACKUP_DIR_NAME)
-            }
-        } else {
-            // Fallback to app-specific directory
-            File(Environment.getExternalStorageDirectory(), "Android/data/com.miamo.core5/files/backups")
-        }
     }
 
     private fun createBackupFileUsingMediaStore(context: Context, fileName: String, content: String): Result<String> {
         return try {
-            // Check if MediaStore.Downloads is available (API 29+)
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 return Result.failure(Exception("MediaStore.Downloads requires API level 29"))
             }
 
             val contentValues = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
-                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.IS_PENDING, 1)
             }
 
             val resolver = context.contentResolver
-            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-            
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+
             if (uri != null) {
                 resolver.openOutputStream(uri)?.use { outputStream ->
                     outputStream.write(content.toByteArray())
                 }
-                
+
                 contentValues.clear()
-                contentValues.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
                 resolver.update(uri, contentValues, null, null)
-                
+
                 Log.d("BackupService", "Backup created using MediaStore: $uri")
                 Result.success(uri.toString())
             } else {
@@ -734,30 +533,17 @@ class BackupService @Inject constructor(
     }
 
     private fun readBackupFileUsingMediaStore(context: Context, uri: String): Result<String> {
-        try {
-            // Check if MediaStore.Downloads is available (API 29+)
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-                return Result.failure(Exception("MediaStore.Downloads requires API level 29"))
-            }
-
+        return try {
             val contentUri = uri.toUri()
-            val resolver = context.contentResolver
-            
-            val inputStream = resolver.openInputStream(contentUri)
-            if (inputStream != null) {
-                try {
-                    val content = inputStream.bufferedReader().readText()
-                    Log.d("BackupService", "Successfully read backup using MediaStore: $uri")
-                    return Result.success(content)
-                } finally {
-                    inputStream.close()
-                }
-            } else {
-                return Result.failure(Exception("Failed to open input stream"))
-            }
+            val inputStream = context.contentResolver.openInputStream(contentUri)
+                ?: return Result.failure(Exception("Failed to open input stream"))
+
+            val content = inputStream.use { it.bufferedReader().readText() }
+            Log.d("BackupService", "Successfully read backup from content URI: $uri")
+            Result.success(content)
         } catch (e: Exception) {
-            Log.e("BackupService", "Error reading backup using MediaStore", e)
-            return Result.failure(e)
+            Log.e("BackupService", "Error reading backup from content URI", e)
+            Result.failure(e)
         }
     }
 

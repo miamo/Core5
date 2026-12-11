@@ -14,6 +14,7 @@ import android.util.Log
 import kotlinx.coroutines.*
 import kotlin.math.*
 import com.miamo.core5.ml.MLExerciseDetector
+import com.miamo.core5.util.PermissionManager
 
 class AutomaticExerciseCounter(
     private val context: Context,
@@ -35,6 +36,8 @@ class AutomaticExerciseCounter(
     // Sensor data buffers
     private val accelerometerBuffer = mutableListOf<Float>()
     private val gyroscopeBuffer = mutableListOf<Float>()
+    private val accelerometer3AxisBuffer = mutableListOf<FloatArray>()
+    private val gyroscope3AxisBuffer = mutableListOf<FloatArray>()
     private val audioBuffer = mutableListOf<Float>()
     
     // Detection parameters
@@ -109,22 +112,24 @@ class AutomaticExerciseCounter(
             event?.let { sensorEvent ->
                 when (sensorEvent.sensor.type) {
                     Sensor.TYPE_ACCELEROMETER -> {
-                        val magnitude = sqrt(
-                            sensorEvent.values[0].pow(2) + 
-                            sensorEvent.values[1].pow(2) + 
-                            sensorEvent.values[2].pow(2)
-                        )
+                        val x = sensorEvent.values[0]
+                        val y = sensorEvent.values[1]
+                        val z = sensorEvent.values[2]
+                        val magnitude = sqrt(x.pow(2) + y.pow(2) + z.pow(2))
                         accelerometerBuffer.add(magnitude)
                         if (accelerometerBuffer.size > 50) accelerometerBuffer.removeAt(0)
+                        accelerometer3AxisBuffer.add(floatArrayOf(x, y, z))
+                        if (accelerometer3AxisBuffer.size > 150) accelerometer3AxisBuffer.removeAt(0)
                     }
                     Sensor.TYPE_GYROSCOPE -> {
-                        val magnitude = sqrt(
-                            sensorEvent.values[0].pow(2) + 
-                            sensorEvent.values[1].pow(2) + 
-                            sensorEvent.values[2].pow(2)
-                        )
+                        val x = sensorEvent.values[0]
+                        val y = sensorEvent.values[1]
+                        val z = sensorEvent.values[2]
+                        val magnitude = sqrt(x.pow(2) + y.pow(2) + z.pow(2))
                         gyroscopeBuffer.add(magnitude)
                         if (gyroscopeBuffer.size > 50) gyroscopeBuffer.removeAt(0)
+                        gyroscope3AxisBuffer.add(floatArrayOf(x, y, z))
+                        if (gyroscope3AxisBuffer.size > 150) gyroscope3AxisBuffer.removeAt(0)
                     }
                 }
                 
@@ -203,6 +208,12 @@ class AutomaticExerciseCounter(
             // Release ML detector
             mlDetector?.release()
             mlDetector = null
+
+            accelerometerBuffer.clear()
+            gyroscopeBuffer.clear()
+            accelerometer3AxisBuffer.clear()
+            gyroscope3AxisBuffer.clear()
+            audioBuffer.clear()
             
             isActive = false
             Log.d("AutomaticCounter", "Stopped automatic exercise counting")
@@ -237,6 +248,10 @@ class AutomaticExerciseCounter(
     }
     
     private fun startAudioRecording() {
+        if (!PermissionManager.hasRecordAudioPermission(context)) {
+            Log.i("AutomaticCounter", "Microphone permission not granted; using accelerometer & gyroscope only")
+            return
+        }
         try {
             val bufferSize = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
@@ -317,7 +332,7 @@ class AutomaticExerciseCounter(
         
         // Use ML detection as priority (if a real model is loaded)
         if (mlDetector != null && mlDetector!!.isModelValid()) {
-            val mlResult = mlDetector!!.detectExercise(accelerometerBuffer, gyroscopeBuffer)
+            val mlResult = mlDetector!!.detectExercise3Axis(accelerometer3AxisBuffer, gyroscope3AxisBuffer)
             
             if (mlResult.confidence > minConfidenceThreshold) {
                 confidence = mlResult.confidence
@@ -335,7 +350,7 @@ class AutomaticExerciseCounter(
             MLExerciseDetector.ExerciseType.SQUAT -> analyzeSquatState(smoothedMagnitude, currentTime)
             MLExerciseDetector.ExerciseType.PUSHUP -> analyzePushupState(smoothedMagnitude, currentTime)
             MLExerciseDetector.ExerciseType.PULLUP -> analyzePullupState(smoothedMagnitude, currentTime)
-            else -> analyzeGenericState(currentTime)
+            else -> analyzeGenericState()
         }
     }
 
@@ -452,75 +467,52 @@ class AutomaticExerciseCounter(
         }
     }
 
-    private fun analyzeGenericState(currentTime: Long) {
+    private fun analyzeGenericState() {
         val accelVariance = calculateVariance(accelerometerBuffer)
         val gyroVariance = calculateVariance(gyroscopeBuffer)
-        
-        // Only trigger generic detection if there's significant movement
+
         if (accelVariance > minAccelerationThreshold * 2f && gyroVariance > minGyroscopeThreshold * 2f) {
             confidence = 0.65
             detectRep()
         }
     }
-    
+
     private fun analyzeAudioData() {
         if (audioBuffer.size < 50) return
-        
-        // Calculate audio variance (indicates movement sounds)
+
         val audioVariance = calculateVariance(audioBuffer)
-        
-        // If we have medium confidence from sensors and audio confirms movement
+
         if (confidence > 0.5 && audioVariance > minAudioThreshold) {
             confidence = 0.8
             detectRep()
         }
     }
-    
-    private fun detectSquatPattern(accelData: List<Float>, gyroData: List<Float>): Boolean {
-        if (accelData.size < 30 || gyroData.size < 30) return false
-        
-        // Look for characteristic squat pattern: down (decreasing acceleration) then up (increasing acceleration)
-        val recentAccel = accelData.takeLast(30)
-        val midPoint = recentAccel.size / 2
-        
-        val firstHalf = recentAccel.take(midPoint)
-        val secondHalf = recentAccel.takeLast(midPoint)
-        
-        val firstHalfAvg = firstHalf.average()
-        val secondHalfAvg = secondHalf.average()
-        
-        // Down then up pattern
-        return firstHalfAvg < secondHalfAvg && (secondHalfAvg - firstHalfAvg) > 1.0
-    }
-    
+
     private fun calculateVariance(data: List<Float>): Float {
         if (data.isEmpty()) return 0f
-        
+
         val mean = data.average()
         val variance = data.map { (it - mean).pow(2) }.average()
         return variance.toFloat()
     }
-    
+
     private fun detectRep() {
         val currentTime = System.currentTimeMillis()
-        
-        // Apply Kalman filter to reduce false positives
         val filteredConfidence = kalmanFilter.update(confidence)
-        
+
         if (filteredConfidence > 0.7) {
             repCount++
             lastRepTime = currentTime
             confidence = 0.0
-            
-            // Notify UI on main thread
+
             Handler(Looper.getMainLooper()).post {
                 onRepDetected(repCount)
             }
-            
+
             Log.d("AutomaticCounter", "Rep detected! Total: $repCount, Confidence: $filteredConfidence")
         }
     }
-    
+
     fun reset() {
         repCount = 0
         confidence = 0.0
@@ -529,40 +521,30 @@ class AutomaticExerciseCounter(
         gyroscopeBuffer.clear()
         audioBuffer.clear()
         kalmanFilter.reset()
-        
-        // Cancel any running audio job
+
         audioJob?.cancel()
         audioJob = null
     }
-    
-    fun getCurrentCount(): Int = repCount
-    
-    fun getConfidence(): Double = confidence
-    
+
     companion object {
-        private const val SAMPLE_RATE = 22050  // Lower sample rate for better performance
-        private const val BUFFER_SIZE = 512    // Smaller buffer for faster processing
+        private const val SAMPLE_RATE = 22050
+        private const val BUFFER_SIZE = 512
     }
-    
-    // Simple Kalman filter for sensor fusion
-    private inner class KalmanFilter {
+
+    private class KalmanFilter {
         private var estimate = 0.0
         private var errorCovariance = 1.0
         private val processNoise = 0.01
         private val measurementNoise = 0.1
-        
+
         fun update(measurement: Double): Double {
-            // Prediction step
             val predictionErrorCovariance = errorCovariance + processNoise
-            
-            // Update step
             val kalmanGain = predictionErrorCovariance / (predictionErrorCovariance + measurementNoise)
-            estimate = estimate + kalmanGain * (measurement - estimate)
+            estimate += kalmanGain * (measurement - estimate)
             errorCovariance = (1 - kalmanGain) * predictionErrorCovariance
-            
             return estimate
         }
-        
+
         fun reset() {
             estimate = 0.0
             errorCovariance = 1.0

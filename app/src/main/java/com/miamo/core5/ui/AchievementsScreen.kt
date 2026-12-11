@@ -56,7 +56,7 @@ fun AchievementsScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = "Erfolge",
+                        text = stringResource(R.string.achievements_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -100,7 +100,7 @@ fun AchievementsScreen(
                 item {
                     Column {
                         Text(
-                            text = "Filter",
+                            text = stringResource(R.string.achievements_filter),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(bottom = 12.dp)

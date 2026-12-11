@@ -19,9 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.ImageView
-import com.bumptech.glide.Glide
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import coil3.compose.AsyncImage
 import com.miamo.core5.R
 import com.miamo.core5.model.Exercise
 import com.miamo.core5.util.ExerciseLocalizer
@@ -207,25 +207,17 @@ fun DetailExerciseImage(exercise: Exercise) {
     }
 
     if (gifResId != 0) {
-        AndroidView(
-            factory = { context ->
-                ImageView(context).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }
-            },
-            update = { imageView ->
-                Glide.with(imageView.context)
-                    .asGif()
-                    .load(gifResId)
-                    .placeholder(staticIcon)
-                    .error(staticIcon)
-                    .into(imageView)
-            },
+        AsyncImage(
+            model = gifResId,
+            contentDescription = exercise.name,
+            placeholder = painterResource(id = staticIcon),
+            error = painterResource(id = staticIcon),
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
     } else {
         Icon(
-            painter = androidx.compose.ui.res.painterResource(id = staticIcon),
+            painter = painterResource(id = staticIcon),
             contentDescription = null,
             modifier = Modifier.size(120.dp),
             tint = colorResource(id = R.color.workout_primary)

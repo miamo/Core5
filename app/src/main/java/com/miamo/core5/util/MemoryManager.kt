@@ -2,9 +2,7 @@ package com.miamo.core5.util
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import java.io.File
 
 /**

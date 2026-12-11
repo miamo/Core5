@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
         WorkoutPlan::class,
         WorkoutPlanExercise::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -690,6 +690,18 @@ abstract class Core5Database : RoomDatabase() {
                 }
             }
         }
+
+        private val MIGRATION_17_18 = object : androidx.room.migration.Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE progress_photos ADD COLUMN profileId INTEGER NOT NULL DEFAULT 0")
+                    Log.d("Core5Database", "Migration 17->18 completed successfully")
+                } catch (e: Exception) {
+                    Log.e("Core5Database", "Migration 17->18 failed: ${e.message}", e)
+                    throw e
+                }
+            }
+        }
         
         fun getDatabase(context: Context): Core5Database {
             return INSTANCE ?: synchronized(this) {
@@ -698,8 +710,8 @@ abstract class Core5Database : RoomDatabase() {
                     Core5Database::class.java,
                     DATABASE_NAME
                 )
-                .fallbackToDestructiveMigration(dropAllTables = true) // Temporarily enabled to handle current database issues
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

@@ -9,14 +9,39 @@
     android:padding="16dp"
     android:background="@drawable/widget_background">
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/widget_header_row"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Pull-up Counter"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="18sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Pull-ups"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/widget_button_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="↻"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:contentDescription="Switch exercise" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_reps_today_label"
@@ -46,8 +71,7 @@
         android:layout_marginTop="16dp"
         android:background="@drawable/widget_button_background"
         android:src="@drawable/ic_add"
-        android:contentDescription="Add one pull-up rep"
+        android:contentDescription="Log exercise rep or duration"
         app:tint="?android:attr/textColorPrimaryInverse" />
 
 </LinearLayout>
-

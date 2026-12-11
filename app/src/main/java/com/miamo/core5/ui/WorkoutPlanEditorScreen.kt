@@ -65,7 +65,7 @@ fun WorkoutPlanEditorScreen(
                         Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         containerColor = colorResource(id = R.color.surface_light)
@@ -74,6 +74,8 @@ fun WorkoutPlanEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .consumeWindowInsets(paddingValues)
+                .imePadding()
                 .padding(16.dp)
         ) {
             OutlinedTextField(

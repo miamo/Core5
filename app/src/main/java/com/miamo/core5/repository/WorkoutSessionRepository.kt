@@ -37,6 +37,10 @@ class WorkoutSessionRepository(private val workoutSessionDao: WorkoutSessionDao)
         return workoutSessionDao.getTotalRepsForExerciseSince(profileId, exerciseId, sinceTimestamp)
     }
 
+    suspend fun getTotalDurationForExerciseSince(profileId: Long, exerciseId: Int, sinceTimestamp: Long): Int {
+        return workoutSessionDao.getTotalDurationForExerciseSince(profileId, exerciseId, sinceTimestamp)
+    }
+
     suspend fun getPullUpRepsForProfileSince(profileId: Long, sinceTimestamp: Long): Int {
         return workoutSessionDao.getPullUpRepsForProfileSince(profileId, sinceTimestamp)
     }

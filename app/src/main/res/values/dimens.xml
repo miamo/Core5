@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Button stroke widths for Material Design buttons -->
-    <dimen name="button_stroke_width">1dp</dimen>
-    <dimen name="button_stroke_width_active">2dp</dimen>
-</resources>
-
-
-

@@ -29,6 +29,7 @@ sealed class NavRoute(val route: String, val labelId: Int = 0, val icon: ImageVe
     object Calibration : NavRoute("calibration")
 
     companion object {
-        val bottomNavItems = listOf(Library, Workout, Statistics, Photos, Settings)
+        val bottomNavItems: List<NavRoute>
+            get() = listOf(Library, Workout, Statistics, Photos, Settings)
     }
 }

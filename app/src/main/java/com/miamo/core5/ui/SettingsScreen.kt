@@ -15,15 +15,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.core.content.edit
 import com.miamo.core5.R
 import com.miamo.core5.model.UserProfile
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     currentProfile: UserProfile?,
+    isDarkTheme: Boolean,
+    currentLanguage: String,
+    onDarkThemeChange: (Boolean) -> Unit,
+    onHealthSyncToggle: (Boolean) -> Unit,
+    onVoiceCommandsToggle: (Boolean) -> Unit,
+    onWorkoutReminderToggle: (Boolean) -> Unit,
     onProfileChange: (UserProfile) -> Unit,
     onCalibrateSensors: () -> Unit,
     onCreateProfile: () -> Unit,
@@ -42,7 +54,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 48.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         if (currentProfile == null) {
@@ -55,7 +67,7 @@ fun SettingsScreen(
         } else {
             item {
                 ExpandableSettingsCard(
-                    title = "Systemeinstellungen",
+                    title = stringResource(R.string.settings_system),
                     icon = Icons.Default.Settings,
                     content = {
                         Button(
@@ -66,7 +78,7 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
                         ) {
-                            Text("Sensoren kalibrieren", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_calibrate_sensors), fontWeight = FontWeight.Bold)
                         }
                     }
                 )
@@ -74,18 +86,18 @@ fun SettingsScreen(
 
             item {
                 ExpandableSettingsCard(
-                    title = "Profilverwaltung",
+                    title = stringResource(R.string.settings_profile_management),
                     icon = Icons.Default.Person,
                     content = {
                         Column {
                             Text(
-                                text = "Profil: ${currentProfile.name}",
+                                text = stringResource(R.string.settings_profile_label, currentProfile.name),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 16.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = TextAlign.Center
                             )
                             Button(
                                 onClick = onManageProfiles,
@@ -96,7 +108,7 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
                             ) {
-                                Text("Profile verwalten", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_manage_profiles), fontWeight = FontWeight.Bold)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 OutlinedButton(
@@ -107,7 +119,7 @@ fun SettingsScreen(
                                     shape = RoundedCornerShape(16.dp),
                                     border = androidx.compose.foundation.BorderStroke(2.dp, colorResource(id = R.color.workout_primary))
                                 ) {
-                                    Text("Profil bearbeiten", color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_edit_profile), color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
                                 }
                                 Button(
                                     onClick = onDeleteProfile,
@@ -117,7 +129,7 @@ fun SettingsScreen(
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                                 ) {
-                                    Text("Profil löschen", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_delete_profile), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -127,48 +139,83 @@ fun SettingsScreen(
 
             item {
                 ExpandableSettingsCard(
-                    title = "Workout-Einstellungen",
+                    title = stringResource(R.string.settings_workout),
                     icon = Icons.Default.FitnessCenter,
                     content = {
                         Column {
                             SwitchSetting(
-                                title = "Pocket Counting",
-                                description = "Zählt Wiederholungen in der Tasche",
+                                title = stringResource(R.string.settings_pocket_counting),
+                                description = stringResource(R.string.settings_pocket_counting_desc),
                                 checked = currentProfile.pocketCounting,
                                 onCheckedChange = { onProfileChange(currentProfile.copy(pocketCounting = it)) }
                             )
                             SwitchSetting(
-                                title = "Sprachbefehle",
-                                description = "Steuerung per Stimme",
+                                title = stringResource(R.string.settings_voice_commands),
+                                description = stringResource(R.string.settings_voice_commands_desc),
                                 checked = currentProfile.voiceCommands,
-                                onCheckedChange = { onProfileChange(currentProfile.copy(voiceCommands = it)) }
+                                onCheckedChange = onVoiceCommandsToggle
                             )
                             SwitchSetting(
-                                title = "Audio-Coach",
-                                description = "Sprachansagen während des Trainings",
+                                title = stringResource(R.string.settings_audio_coach),
+                                description = stringResource(R.string.settings_audio_coach_desc),
                                 checked = currentProfile.audioCoach,
                                 onCheckedChange = { onProfileChange(currentProfile.copy(audioCoach = it)) }
                             )
                             SwitchSetting(
-                                title = "Fortschrittsfotos",
-                                description = "Fotos nach dem Workout",
+                                title = stringResource(R.string.settings_progress_photos),
+                                description = stringResource(R.string.settings_progress_photos_desc),
                                 checked = currentProfile.progressPhotos,
                                 onCheckedChange = { onProfileChange(currentProfile.copy(progressPhotos = it)) }
                             )
                             SwitchSetting(
-                                title = "Achievements",
-                                description = "Erfolge freischalten",
+                                title = stringResource(R.string.settings_achievements),
+                                description = stringResource(R.string.settings_achievements_desc),
                                 checked = currentProfile.achievements,
                                 onCheckedChange = { onProfileChange(currentProfile.copy(achievements = it)) }
                             )
                             SwitchSetting(
-                                title = "Health Sync",
-                                description = "Synchronisierung mit Health Connect",
+                                title = stringResource(R.string.settings_health_sync),
+                                description = stringResource(R.string.settings_health_sync_desc),
                                 checked = currentProfile.healthSyncEnabled,
-                                onCheckedChange = { onProfileChange(currentProfile.copy(healthSyncEnabled = it)) }
+                                onCheckedChange = onHealthSyncToggle
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Configurable default rest duration (30s to 240s)
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val restPrefs = remember { context.getSharedPreferences("app_settings", android.content.Context.MODE_PRIVATE) }
+                            var defaultRestSeconds by remember {
+                                mutableIntStateOf(restPrefs.getInt("default_rest_seconds", 120))
+                            }
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_rest_duration),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_rest_duration_desc, defaultRestSeconds),
+                                    color = colorResource(id = R.color.text_secondary),
+                                    fontSize = 13.sp
+                                )
+                                Slider(
+                                    value = defaultRestSeconds.toFloat(),
+                                    onValueChange = { value ->
+                                        val snapped = ((value / 15f).toInt() * 15).coerceIn(30, 240)
+                                        defaultRestSeconds = snapped
+                                        restPrefs.edit { putInt("default_rest_seconds", snapped) }
+                                    },
+                                    valueRange = 30f..240f,
+                                    steps = 13,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = colorResource(id = R.color.workout_primary),
+                                        activeTrackColor = colorResource(id = R.color.workout_primary)
+                                    )
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             Button(
                                 onClick = onRegenerateWorkouts,
@@ -178,7 +225,7 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_secondary))
                             ) {
-                                Text("Workouts automatisch generieren", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_generate_workouts), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -187,21 +234,21 @@ fun SettingsScreen(
 
             item {
                 ExpandableSettingsCard(
-                    title = "App-Einstellungen",
+                    title = stringResource(R.string.settings_app),
                     icon = Icons.Default.SettingsApplications,
                     content = {
                         Column {
                             SwitchSetting(
-                                title = "Dunkles Design",
-                                description = "Aktiviert den Dunkelmodus",
-                                checked = false, // Placeholder
-                                onCheckedChange = { /* Handle dark theme */ }
+                                title = stringResource(R.string.settings_dark_theme),
+                                description = stringResource(R.string.settings_dark_theme_desc),
+                                checked = isDarkTheme,
+                                onCheckedChange = onDarkThemeChange
                             )
                             SwitchSetting(
-                                title = "Workout-Erinnerung",
-                                description = "Erinnerungen an das Training",
+                                title = stringResource(R.string.settings_workout_reminder),
+                                description = stringResource(R.string.settings_workout_reminder_desc),
                                 checked = currentProfile.workoutReminderEnabled,
-                                onCheckedChange = { onProfileChange(currentProfile.copy(workoutReminderEnabled = it)) }
+                                onCheckedChange = onWorkoutReminderToggle
                             )
 
                             AnimatedVisibility(visible = currentProfile.workoutReminderEnabled) {
@@ -236,12 +283,12 @@ fun SettingsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Erinnerungszeit",
+                                            text = stringResource(R.string.settings_reminder_time),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp
                                         )
                                         Text(
-                                            text = "Tägliche Uhrzeit für die Benachrichtigung",
+                                            text = stringResource(R.string.settings_reminder_time_desc),
                                             color = colorResource(id = R.color.text_secondary),
                                             fontSize = 13.sp
                                         )
@@ -257,13 +304,13 @@ fun SettingsScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Schedule,
-                                                contentDescription = "Erinnerungszeit wählen",
+                                                contentDescription = stringResource(R.string.settings_reminder_time),
                                                 tint = colorResource(id = R.color.workout_primary),
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = "${currentProfile.workoutReminderTime} Uhr",
+                                                text = stringResource(R.string.settings_reminder_time_format, currentProfile.workoutReminderTime),
                                                 fontWeight = FontWeight.Bold,
                                                 color = colorResource(id = R.color.workout_primary),
                                                 fontSize = 15.sp
@@ -275,16 +322,54 @@ fun SettingsScreen(
                             
                             Spacer(modifier = Modifier.height(16.dp))
                             
-                            Text("Sprache auswählen", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            // Language Spinner Placeholder - In a real app this would be a DropdownMenu
-                            Text("Aktuell: Deutsch", modifier = Modifier.padding(vertical = 8.dp))
+                            Text(stringResource(R.string.settings_select_language), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val availableLanguages = remember {
+                                listOf("de" to "Deutsch", "en" to "English")
+                            }
+                            var languageDropdownExpanded by remember { mutableStateOf(false) }
+                            val selectedLanguageLabel = availableLanguages.find { it.first == currentLanguage }?.second ?: "English"
+
+                            ExposedDropdownMenuBox(
+                                expanded = languageDropdownExpanded,
+                                onExpandedChange = { languageDropdownExpanded = !languageDropdownExpanded },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedLanguageLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageDropdownExpanded) },
+                                    modifier = Modifier
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                        .fillMaxWidth()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = languageDropdownExpanded,
+                                    onDismissRequest = { languageDropdownExpanded = false }
+                                ) {
+                                    availableLanguages.forEach { (code, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label) },
+                                            onClick = {
+                                                languageDropdownExpanded = false
+                                                if (code != currentLanguage) {
+                                                    onLanguageChange(code)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                             
                             Button(
                                 onClick = onRestartApp,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("App neu starten")
+                                Text(stringResource(R.string.settings_restart_app))
                             }
                             
                             Button(
@@ -293,7 +378,7 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Datenbank zurücksetzen")
+                                Text(stringResource(R.string.settings_reset_database))
                             }
                         }
                     }
@@ -302,7 +387,7 @@ fun SettingsScreen(
 
             item {
                 ExpandableSettingsCard(
-                    title = "Datenverwaltung",
+                    title = stringResource(R.string.settings_data_management),
                     icon = Icons.Default.DataUsage,
                     content = {
                         Column {
@@ -313,7 +398,7 @@ fun SettingsScreen(
                                     .height(72.dp),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
-                                Text("Daten exportieren", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_export_data), fontWeight = FontWeight.Bold)
                             }
                             Button(
                                 onClick = onClearData,
@@ -324,12 +409,56 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Daten löschen", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_clear_data), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 )
             }
+        }
+
+        // Privacy Policy & App Info (always accessible, even without a profile)
+        item {
+            val context = LocalContext.current
+            val appVersion = remember(context) {
+                try {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.5.0"
+                } catch (_: Exception) {
+                    "1.5.0"
+                }
+            }
+            ExpandableSettingsCard(
+                title = stringResource(R.string.settings_privacy_and_info),
+                icon = Icons.Default.PrivacyTip,
+                content = {
+                    Column {
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(Intent(context, HealthConnectRationaleActivity::class.java))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, colorResource(id = R.color.workout_primary))
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_privacy_policy),
+                                color = colorResource(id = R.color.workout_primary),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.settings_app_version, appVersion),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorResource(id = R.color.text_secondary),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            )
         }
     }
 }

@@ -15,6 +15,7 @@ import com.miamo.core5.repository.WorkoutSessionRepository
 import com.miamo.core5.repository.WorkoutPlanRepository
 import com.miamo.core5.util.HealthConnectManager
 import com.miamo.core5.service.AchievementService
+import com.miamo.core5.service.TextToSpeechManager
 import com.miamo.core5.util.NotificationHelper
 import com.miamo.core5.widget.PullUpCounterWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,7 +56,6 @@ class WorkoutViewModel @Inject constructor(
 
     // Exercise-specific rep counts
     private val _exerciseRepCounts = MutableStateFlow<Map<Int, Int>>(emptyMap())
-    val exerciseRepCounts: StateFlow<Map<Int, Int>> = _exerciseRepCounts
     
     // Current rep count for the selected exercise
     private val _currentRepCount = MutableStateFlow(0)
@@ -71,9 +71,6 @@ class WorkoutViewModel @Inject constructor(
             }
         }
     }
-
-    private val _logSuccess = MutableStateFlow(false)
-    val logSuccess: StateFlow<Boolean> = _logSuccess
     
     // Workout completion event for fanfare
     private val _workoutCompleted = MutableStateFlow(false)
@@ -102,7 +99,6 @@ class WorkoutViewModel @Inject constructor(
     val currentPlan: StateFlow<WorkoutPlan?> = _currentPlan
 
     private val _planExercises = MutableStateFlow<List<WorkoutPlanExercise>>(emptyList())
-    val planExercises: StateFlow<List<WorkoutPlanExercise>> = _planExercises
     
     private val _workoutProgress = MutableStateFlow(0f) // 0.0 to 1.0
     val workoutProgress: StateFlow<Float> = _workoutProgress
@@ -117,12 +113,23 @@ class WorkoutViewModel @Inject constructor(
     
     // Profile ID for workout sessions
     private val _currentProfileId = MutableStateFlow<Long?>(null)
-    val currentProfileId: StateFlow<Long?> = _currentProfileId
     
+    // Audio-Coach Text-to-Speech
+    private val ttsManager = TextToSpeechManager(context).apply {
+        initialize()
+    }
+
     // Set the profile ID for workout sessions
     fun setProfileId(profileId: Long) {
         _currentProfileId.value = profileId
         Log.d("WorkoutViewModel", "Profile ID set to: $profileId")
+    }
+
+    fun setAudioCoachEnabled(enabled: Boolean) {
+        ttsManager.setEnabled(enabled)
+        if (!enabled) {
+            ttsManager.stop()
+        }
     }
 
     // Countdown state
@@ -136,8 +143,14 @@ class WorkoutViewModel @Inject constructor(
     // Regeneration timer state
     private val _isRegenerationActive = MutableStateFlow(false)
     val isRegenerationActive: StateFlow<Boolean> = _isRegenerationActive
-    
-    private val _regenerationSeconds = MutableStateFlow(120) // 2 minutes
+
+    private fun getDefaultRestSeconds(): Int {
+        return context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            .getInt("default_rest_seconds", 120)
+            .coerceIn(15, 300)
+    }
+
+    private val _regenerationSeconds = MutableStateFlow(getDefaultRestSeconds())
     val regenerationSeconds: StateFlow<Int> = _regenerationSeconds
     private var regenerationJob: Job? = null
 
@@ -201,22 +214,16 @@ class WorkoutViewModel @Inject constructor(
                 } else {
                     logWorkoutInternal(resetTimer = false)
                 }
-            } else {
-                
             }
         }
-        
+
         _selectedExercise.value = exercise
-        
+
         // Initialize rep count for new exercise if it doesn't exist
         if (!_exerciseRepCounts.value.containsKey(exercise.id)) {
             _exerciseRepCounts.value = _exerciseRepCounts.value.toMutableMap().apply {
                 this[exercise.id] = 0
             }
-            
-        } else {
-            // Current reps are already initialized for this exercise
-            // val currentReps = _exerciseRepCounts.value[exercise.id] ?: 0
         }
         
         // For timed exercises, reset the timer to 0
@@ -237,8 +244,10 @@ class WorkoutViewModel @Inject constructor(
         if (_isCountdownActive.value) return
         _isCountdownActive.value = true
         _countdownSeconds.value = 5
+        countdownJob?.cancel()
         countdownJob = viewModelScope.launch {
             while (_countdownSeconds.value > 0) {
+                ttsManager.announceTimeRemaining(_countdownSeconds.value)
                 delay(1000)
                 _countdownSeconds.value = _countdownSeconds.value - 1
             }
@@ -320,6 +329,7 @@ class WorkoutViewModel @Inject constructor(
                 _currentSet.value = 1
             }
             selectExercise(exercise)
+            ttsManager.announceExerciseStart(exercise.name, _currentSet.value, _totalSets.value)
         }
     }
 
@@ -449,17 +459,32 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
-    private fun startRegenerationTimer(restTimeSeconds: Int = 120) {
+    private fun startRegenerationTimer(restTimeSeconds: Int = getDefaultRestSeconds()) {
         if (_isRegenerationActive.value) return
         _isRegenerationActive.value = true
         _regenerationSeconds.value = restTimeSeconds
+        ttsManager.announceRest(restTimeSeconds)
+        regenerationJob?.cancel()
         regenerationJob = viewModelScope.launch {
             while (_regenerationSeconds.value > 0) {
                 delay(1000)
-                _regenerationSeconds.value = _regenerationSeconds.value - 1
+                _regenerationSeconds.value = (_regenerationSeconds.value - 1).coerceAtLeast(0)
+                if (_regenerationSeconds.value in 1..5 || _regenerationSeconds.value == 10) {
+                    ttsManager.announceTimeRemaining(_regenerationSeconds.value)
+                }
             }
             _isRegenerationActive.value = false
             onRegenerationFinished()
+        }
+    }
+
+    fun adjustRegenerationTime(deltaSeconds: Int) {
+        if (!_isRegenerationActive.value) return
+        val updated = (_regenerationSeconds.value + deltaSeconds).coerceIn(0, 600)
+        if (updated == 0) {
+            skipRegeneration()
+        } else {
+            _regenerationSeconds.value = updated
         }
     }
 
@@ -524,15 +549,16 @@ class WorkoutViewModel @Inject constructor(
         
         _isWorkoutMode.value = false
         _isRegenerationActive.value = false
-        pauseTimer()
+        stopTimer()
         _currentExerciseIndex.value = 0
         _currentRound.value = 1
         _workoutProgress.value = 0f
         regenerationJob?.cancel()
+        ttsManager.announceExerciseFinished(_currentPlan.value?.name ?: "Workout")
         
         // Reset workout completion event after a delay
         viewModelScope.launch {
-            kotlinx.coroutines.delay(3000) // Reset after 3 seconds
+            delay(3000) // Reset after 3 seconds
             _workoutCompleted.value = false
         }
     }
@@ -540,13 +566,7 @@ class WorkoutViewModel @Inject constructor(
     // Timer logic
     fun startTimer() {
         if (_isTimerRunning.value) return
-        _isTimerRunning.value = true
-        timerJob = viewModelScope.launch {
-            while (_isTimerRunning.value) {
-                delay(1000)
-                _timerSeconds.value = _timerSeconds.value + 1
-            }
-        }
+        runTimerLoop()
     }
 
     private fun stopTimer() {
@@ -556,30 +576,46 @@ class WorkoutViewModel @Inject constructor(
 
     fun pauseTimer() {
         if (_isTimerRunning.value) {
-            // Timer is running, so pause it
-            _isTimerRunning.value = false
-            timerJob?.cancel()
+            stopTimer()
         } else {
-            // Timer is paused, so resume it
             resumeTimer()
         }
     }
 
     fun resumeTimer() {
         if (!_isTimerRunning.value) {
-            _isTimerRunning.value = true
-            timerJob = viewModelScope.launch {
-                while (_isTimerRunning.value) {
-                    delay(1000)
-                    _timerSeconds.value = _timerSeconds.value + 1
-                    
+            runTimerLoop()
+        }
+    }
+
+    private fun runTimerLoop() {
+        _isTimerRunning.value = true
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (_isTimerRunning.value) {
+                delay(1000)
+                val newSeconds = _timerSeconds.value + 1
+                _timerSeconds.value = newSeconds
+
+                val exercise = _selectedExercise.value
+                if (exercise?.name?.lowercase()?.contains("plank") == true) {
+                    ttsManager.announcePlankTime(newSeconds)
+                }
+
+                val target = _targetValue.value
+                if (exercise?.type == "timed" && target > 0) {
+                    if (newSeconds == target / 2 && target >= 20) {
+                        ttsManager.announceHalfway()
+                    }
+                    val remaining = target - newSeconds
+                    if (remaining == 10 || remaining in 1..5) {
+                        ttsManager.announceTimeRemaining(remaining)
+                    }
                     // Auto-next for timed exercises in workout mode
-                    if (_isWorkoutMode.value && _selectedExercise.value?.type == "timed") {
-                        val target = _targetValue.value
-                        if (target > 0 && _timerSeconds.value >= target) {
-                            _isTimerRunning.value = false
-                            nextExercise()
-                        }
+                    if (_isWorkoutMode.value && newSeconds >= target) {
+                        _isTimerRunning.value = false
+                        ttsManager.announceExerciseFinished(exercise.name)
+                        nextExercise()
                     }
                 }
             }
@@ -587,11 +623,7 @@ class WorkoutViewModel @Inject constructor(
     }
 
     fun reset() {
-        
-        
-        
-        
-        pauseTimer()
+        stopTimer()
         _timerSeconds.value = 0
         
         // Clear rep count for current exercise only
@@ -630,22 +662,6 @@ class WorkoutViewModel @Inject constructor(
             }
         }
     }
-    
-    fun clearCurrentExerciseReps() {
-        val exerciseId = _selectedExercise.value?.id ?: return
-        _exerciseRepCounts.value = _exerciseRepCounts.value.toMutableMap().apply {
-            this[exerciseId] = 0
-        }
-    }
-    
-    fun clearAllReps() {
-        _exerciseRepCounts.value = emptyMap()
-    }
-    
-    fun getCurrentExerciseRepCount(): Int {
-        val exerciseId = _selectedExercise.value?.id ?: return 0
-        return _exerciseRepCounts.value[exerciseId] ?: 0
-    }
 
     // Internal workout logging (uses stored profileId)
     private fun logWorkoutInternal(notes: String? = null, resetTimer: Boolean = false) {
@@ -670,6 +686,11 @@ class WorkoutViewModel @Inject constructor(
             Log.d("WorkoutViewModel", "PLANK LOGGING: timerSeconds=${_timerSeconds.value}, exerciseId=${exercise.id}, type=${exercise.type}")
         }
         
+        // Add to session tracking synchronously before async DB save so endWorkoutMode summary has all sets
+        if (_isWorkoutMode.value) {
+            sessionExercises.getOrPut(exercise.id) { mutableListOf() }.add(reps to duration)
+        }
+
         viewModelScope.launch {
             try {
                 val session = WorkoutSession(
@@ -715,29 +736,14 @@ class WorkoutViewModel @Inject constructor(
                 if (exercise.name.lowercase().contains("pull")) {
                     PullUpCounterWidget.updateAllWidgets(context)
                 }
-
-                // Add to session tracking for summary
-                if (_isWorkoutMode.value) {
-                    sessionExercises.getOrPut(exercise.id) { mutableListOf() }.add(reps to duration)
-                    // points are updated when achievementService checks progress, but here we can approximate
-                    // For now, let's just track the exercises. Points are tricky because they come from achievementService.
-                    // We might need to listen to total points changes or calculate them here.
-                    // A simple way: track completed sets.
-                }
                 
                 Log.d("WorkoutViewModel", "Workout session saved successfully")
-                _logSuccess.value = true
-                
+
                 if (resetTimer) {
                     reset()
                 }
-                
-                // Reset log success after a short delay so UI can observe again
-                kotlinx.coroutines.delay(500)
-                _logSuccess.value = false
             } catch (e: Exception) {
                 Log.e("WorkoutViewModel", "Failed to save workout session", e)
-                _logSuccess.value = false
             }
         }
     }
@@ -746,124 +752,12 @@ class WorkoutViewModel @Inject constructor(
     fun logCurrentWorkout(profileId: Long, notes: String? = null) {
         logWorkout(profileId, notes, resetTimer = false)
     }
-    
-    // Log and reset current workout
-    fun logAndResetWorkout(profileId: Long, notes: String? = null) {
-        logWorkout(profileId, notes, resetTimer = true)
-    }
-    
-    // Log all active exercises and reset everything
-    fun logAllActiveExercises(profileId: Long, notes: String? = null) {
-        viewModelScope.launch {
-            try {
-                Log.d("WorkoutViewModel", "Logging all active exercises for profile: $profileId")
-                
-                val exercisesToLog = mutableListOf<WorkoutSession>()
-                val currentTime = System.currentTimeMillis()
-                
-                // Log all exercises that have data
-                _exerciseRepCounts.value.forEach { (exerciseId, repCount) ->
-                    if (repCount > 0) {
-                        val exercise = _exercises.value.find { it.id == exerciseId }
-                        if (exercise != null) {
-                            Log.d("WorkoutViewModel", "Adding exercise: ${exercise.name} with $repCount reps")
-                            exercisesToLog.add(
-                                WorkoutSession(
-                                    profileId = profileId,
-                                    exerciseId = exerciseId,
-                                    reps = repCount,
-                                    durationSeconds = null,
-                                    timestamp = currentTime,
-                                    notes = notes
-                                )
-                            )
-                        }
-                    }
-                }
-            
-                // Log current timed exercise if it has duration
-                val currentExercise = _selectedExercise.value
-                if (currentExercise?.type == "timed" && _timerSeconds.value > 0) {
-                    Log.d("WorkoutViewModel", "Adding timed exercise: ${currentExercise.name} (ID: ${currentExercise.id}) with ${_timerSeconds.value}s duration")
-                    
-                    // Additional debug for plank exercises
-                    if (currentExercise.name.lowercase() == "plank") {
-                        Log.d("WorkoutViewModel", "BATCH PLANK LOGGING: timerSeconds=${_timerSeconds.value}, exerciseId=${currentExercise.id}")
-                    }
-                    
-                    exercisesToLog.add(
-                        WorkoutSession(
-                            profileId = profileId,
-                            exerciseId = currentExercise.id,
-                            reps = null,
-                            durationSeconds = _timerSeconds.value,
-                            timestamp = currentTime,
-                            notes = notes
-                        )
-                    )
-                } else if (currentExercise?.type == "timed") {
-                    Log.d("WorkoutViewModel", "Skipping timed exercise: ${currentExercise.name} - no duration (${_timerSeconds.value}s)")
-                    
-                    // Additional debug for plank exercises
-                    if (currentExercise.name.lowercase() == "plank") {
-                        Log.d("WorkoutViewModel", "BATCH PLANK SKIPPED: timerSeconds=${_timerSeconds.value}, exerciseId=${currentExercise.id}")
-                    }
-                }
-                
-                Log.d("WorkoutViewModel", "Logging ${exercisesToLog.size} exercises total")
-                
-                // Insert all sessions
-                exercisesToLog.forEach { session ->
-                    workoutSessionRepository.insertSession(session)
-                }
-                
-                if (exercisesToLog.isNotEmpty()) {
-                    // Get old streak for notification check
-                    val profile = userProfileRepository.getUserProfileById(profileId)
-                    val oldStreak = profile?.currentStreak ?: 0
-                    val userName = profile?.name ?: "User"
-
-                    // Update streak for the profile
-                    val newStreak = userProfileRepository.calculateAndUpdateStreak(profileId)
-                    
-                    // Show notification if streak started, restarted, or increased
-                    if (newStreak > oldStreak || (newStreak == 1 && oldStreak != 1)) {
-                        NotificationHelper(context).showStreakNotification(userName, newStreak)
-                    }
-
-                    // Check streak achievements
-                    achievementService.checkStreakAchievements(profileId, newStreak)
-
-                    // Sync to Health Connect if enabled
-                    if (profile?.healthSyncEnabled == true) {
-                        exercisesToLog.forEach { session ->
-                            val exercise = _exercises.value.find { it.id == session.exerciseId }
-                            if (exercise != null) {
-                                healthConnectManager.writeWorkoutSession(session, exercise)
-                            }
-                        }
-                    }
-                    
-                    Log.d("WorkoutViewModel", "All exercises logged successfully")
-                    _logSuccess.value = true
-                    
-                    // Reset log success after a short delay
-                    kotlinx.coroutines.delay(500)
-                    _logSuccess.value = false
-                } else {
-                    Log.w("WorkoutViewModel", "No exercises to log")
-                }
-            } catch (e: Exception) {
-                Log.e("WorkoutViewModel", "Failed to log all active exercises", e)
-                _logSuccess.value = false
-            }
-        }
-    }
 
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
         countdownJob?.cancel()
         regenerationJob?.cancel()
+        ttsManager.cleanup()
     }
 }

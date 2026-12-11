@@ -1,11 +1,23 @@
 package com.miamo.core5.ui
 
+import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -16,20 +28,54 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.miamo.core5.R
+import com.miamo.core5.ml.MLExerciseDetector
+import com.miamo.core5.model.Achievement
+import com.miamo.core5.model.UserProfile
+import com.miamo.core5.model.WorkoutLevel
 
 @Composable
 fun MainAppScaffold(
-    onLanguageChange: (String) -> Unit
+    isDarkTheme: Boolean,
+    currentLanguage: String,
+    onDarkThemeChange: (Boolean) -> Unit,
+    onLanguageChange: (String) -> Unit,
+    onRequestHealthPermissions: ((Boolean) -> Unit) -> Unit,
+    onRequestAudioPermission: ((Boolean) -> Unit) -> Unit,
+    onRequestNotificationPermission: ((Boolean) -> Unit) -> Unit,
+    onRestartApp: () -> Unit,
+    onResetDatabase: () -> Unit,
+    onExportData: () -> Unit,
+    onClearData: () -> Unit
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    
+
     val userProfileViewModel: UserProfileViewModel = hiltViewModel()
     val workoutViewModel: WorkoutViewModel = hiltViewModel()
-    
+
     val activeProfile by userProfileViewModel.activeProfile.collectAsState()
-    val startRoute = remember(activeProfile) {
+    val isInitialLoadComplete by userProfileViewModel.isInitialLoadComplete.collectAsState()
+
+    // Always keep WorkoutViewModel synced with active profile ID and Audio-Coach setting
+    LaunchedEffect(activeProfile?.id, activeProfile?.audioCoach) {
+        activeProfile?.let { profile ->
+            workoutViewModel.setProfileId(profile.id)
+            workoutViewModel.setAudioCoachEnabled(profile.audioCoach)
+        }
+    }
+
+    if (!isInitialLoadComplete) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = colorResource(id = R.color.workout_primary))
+        }
+        return
+    }
+
+    val startRoute = remember {
         if (activeProfile == null) NavRoute.Onboarding.route else NavRoute.Library.route
     }
 
@@ -70,12 +116,21 @@ fun MainAppScaffold(
         NavHost(
             navController = navController,
             startDestination = startRoute,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             composable(NavRoute.Onboarding.route) {
                 OnboardingScreen(
                     onFinished = { name, age, weight, height, level ->
-                        userProfileViewModel.createProfile(name, age, weight, height, level)
+                        userProfileViewModel.createProfile(
+                            name = name,
+                            age = age,
+                            weight = weight,
+                            height = height,
+                            workoutLevel = level,
+                            makeActive = true
+                        )
                         navController.navigate(NavRoute.Library.route) {
                             popUpTo(NavRoute.Onboarding.route) { inclusive = true }
                         }
@@ -155,16 +210,21 @@ fun MainAppScaffold(
                     onResetClick = { workoutViewModel.reset() },
                     onIncrementClick = { workoutViewModel.incrementRep() },
                     onDecrementClick = { workoutViewModel.decrementRep() },
-                    onLogClick = { workoutViewModel.logCurrentWorkout(activeProfile?.id ?: 0, "Manual log") },
-                    onToggleWorkoutMode = { 
-                        if (workoutViewModel.isWorkoutMode.value) workoutViewModel.endWorkoutMode() 
-                        else workoutViewModel.startWorkoutMode() 
+                    onLogClick = {
+                        activeProfile?.let { profile ->
+                            workoutViewModel.logCurrentWorkout(profile.id, "Manual log")
+                        }
+                    },
+                    onToggleWorkoutMode = {
+                        if (workoutViewModel.isWorkoutMode.value) workoutViewModel.endWorkoutMode()
+                        else workoutViewModel.startWorkoutMode()
                     },
                     onMyPlansClick = { navController.navigate(NavRoute.PlanList.route) },
                     onNextExerciseClick = { workoutViewModel.nextExercise() },
-                    onSkipRegeneration = { workoutViewModel.skipRegeneration() }
+                    onSkipRegeneration = { workoutViewModel.skipRegeneration() },
+                    onAdjustRegeneration = { workoutViewModel.adjustRegenerationTime(it) }
                 )
-                
+
                 val completed by workoutViewModel.workoutCompleted.collectAsState()
                 if (completed) {
                     LaunchedEffect(Unit) {
@@ -188,7 +248,7 @@ fun MainAppScaffold(
             composable(NavRoute.PlanList.route) {
                 val planViewModel: WorkoutPlanViewModel = hiltViewModel()
                 val plans by planViewModel.workoutPlans.collectAsState(initial = emptyList())
-                
+
                 LaunchedEffect(activeProfile) {
                     activeProfile?.let { planViewModel.setProfileId(it.id) }
                 }
@@ -229,8 +289,8 @@ fun MainAppScaffold(
                     availableExercises = availableExercises,
                     isEditMode = planId != -1,
                     onBackClick = { navController.popBackStack() },
-                    onSaveClick = { 
-                        planViewModel.saveCurrentPlan { navController.popBackStack() } 
+                    onSaveClick = {
+                        planViewModel.saveCurrentPlan { navController.popBackStack() }
                     },
                     onNameChange = { planViewModel.updatePlanName(it) },
                     onAddExercise = { exercise, sets, value -> planViewModel.addExercise(exercise.id, sets, value) },
@@ -248,6 +308,10 @@ fun MainAppScaffold(
                 val individualStats by statsViewModel.individualExerciseStats.collectAsState()
                 val workoutDays by statsViewModel.workoutDays.collectAsState()
                 val streakData by statsViewModel.streakData.collectAsState()
+                val personalRecords by statsViewModel.personalRecords.collectAsState()
+                val overloadSuggestions by statsViewModel.overloadSuggestions.collectAsState()
+                val backupStatus by statsViewModel.backupStatus.collectAsState()
+                val isForceRestoreVisible by statsViewModel.isForceRestoreVisible.collectAsState()
 
                 LaunchedEffect(activeProfile) {
                     activeProfile?.let { statsViewModel.loadStatistics(it.id) }
@@ -261,13 +325,25 @@ fun MainAppScaffold(
                     individualExerciseStats = individualStats,
                     workoutDays = workoutDays,
                     streakData = streakData,
-                    backupStatus = "Ready", // Placeholder
-                    isForceRestoreVisible = false, // Placeholder
+                    personalRecords = personalRecords,
+                    overloadSuggestions = overloadSuggestions,
+                    backupStatus = backupStatus,
+                    isForceRestoreVisible = isForceRestoreVisible,
                     onViewAchievements = { navController.navigate(NavRoute.Achievements.route) },
-                    onCreateBackup = { /* TODO */ },
-                    onRestoreBackup = { /* TODO */ },
-                    onForceRestore = { /* TODO */ },
-                    onCreateSampleBackup = { /* TODO */ }
+                    onCreateBackup = { statsViewModel.createBackup() },
+                    onRestoreBackup = {
+                        statsViewModel.restoreBackup(activeProfile?.id) {
+                            userProfileViewModel.loadUserProfiles()
+                            userProfileViewModel.loadActiveProfile()
+                        }
+                    },
+                    onForceRestore = {
+                        statsViewModel.forceRestore(activeProfile?.id) {
+                            userProfileViewModel.loadUserProfiles()
+                            userProfileViewModel.loadActiveProfile()
+                        }
+                    },
+                    onCreateSampleBackup = { statsViewModel.createSampleBackup() }
                 )
             }
 
@@ -277,6 +353,7 @@ fun MainAppScaffold(
                 val stats by achViewModel.achievementStats.collectAsState()
                 val isLoading by achViewModel.isLoading.collectAsState()
                 val error by achViewModel.error.collectAsState()
+                var selectedAchievement by remember { mutableStateOf<Achievement?>(null) }
 
                 LaunchedEffect(activeProfile) {
                     activeProfile?.let { achViewModel.loadAllAchievements(it.id) }
@@ -288,47 +365,210 @@ fun MainAppScaffold(
                     isLoading = isLoading,
                     error = error,
                     onBackClick = { navController.popBackStack() },
-                    onCategorySelected = { /* TODO */ },
-                    onAchievementClick = { /* TODO */ }
+                    onCategorySelected = { category ->
+                        val profileId = activeProfile?.id ?: return@AchievementsScreen
+                        if (category == null) {
+                            achViewModel.loadAllAchievements(profileId)
+                        } else {
+                            achViewModel.loadAchievementsByCategory(profileId, category)
+                        }
+                    },
+                    onAchievementClick = { achievement ->
+                        selectedAchievement = achievement
+                    }
                 )
+
+                selectedAchievement?.let { ach ->
+                    AlertDialog(
+                        onDismissRequest = { selectedAchievement = null },
+                        title = { Text(ach.name, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column {
+                                Text(ach.description)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "Fortschritt: ${ach.progress} / ${ach.targetValue} ${ach.unit}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Belohnung: ${ach.points} Punkte",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = if (ach.isCompleted) "Status: Freigeschaltet" else "Status: Noch gesperrt",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (ach.isCompleted) {
+                                        colorResource(id = R.color.workout_success)
+                                    } else {
+                                        colorResource(id = R.color.text_secondary)
+                                    }
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { selectedAchievement = null }) {
+                                Text("OK")
+                            }
+                        }
+                    )
+                }
             }
 
             composable(NavRoute.Photos.route) {
                 val photosViewModel: PhotosViewModel = hiltViewModel()
                 val photos by photosViewModel.photos.collectAsState()
-                
-                LaunchedEffect(Unit) {
-                    photosViewModel.loadPhotos()
+
+                LaunchedEffect(activeProfile?.id) {
+                    photosViewModel.loadPhotos(activeProfile?.id)
                 }
 
                 PhotosScreen(
                     photos = photos,
-                    onAddPhoto = { photosViewModel.addPhoto(it) }
+                    profileId = activeProfile?.id ?: 0L,
+                    onAddPhoto = { photosViewModel.addPhoto(it) },
+                    onUpdatePhoto = { photosViewModel.updatePhoto(it) },
+                    onDeletePhoto = { photosViewModel.deletePhoto(it) }
                 )
             }
 
             composable(NavRoute.Settings.route) {
+                var showDeleteProfileConfirm by remember { mutableStateOf(false) }
+                var showResetDbConfirm by remember { mutableStateOf(false) }
+                var showClearDataConfirm by remember { mutableStateOf(false) }
+
                 SettingsScreen(
                     currentProfile = activeProfile,
+                    isDarkTheme = isDarkTheme,
+                    currentLanguage = currentLanguage,
+                    onDarkThemeChange = onDarkThemeChange,
+                    onHealthSyncToggle = { enabled ->
+                        val profile = activeProfile ?: return@SettingsScreen
+                        if (enabled) {
+                            onRequestHealthPermissions { granted ->
+                                userProfileViewModel.updateProfile(profile.copy(healthSyncEnabled = granted))
+                            }
+                        } else {
+                            userProfileViewModel.updateProfile(profile.copy(healthSyncEnabled = false))
+                        }
+                    },
+                    onVoiceCommandsToggle = { enabled ->
+                        val profile = activeProfile ?: return@SettingsScreen
+                        if (enabled) {
+                            onRequestAudioPermission { granted ->
+                                userProfileViewModel.updateProfile(profile.copy(voiceCommands = granted))
+                            }
+                        } else {
+                            userProfileViewModel.updateProfile(profile.copy(voiceCommands = false))
+                        }
+                    },
+                    onWorkoutReminderToggle = { enabled ->
+                        val profile = activeProfile ?: return@SettingsScreen
+                        if (enabled) {
+                            onRequestNotificationPermission { granted ->
+                                userProfileViewModel.updateProfile(profile.copy(workoutReminderEnabled = granted))
+                            }
+                        } else {
+                            userProfileViewModel.updateProfile(profile.copy(workoutReminderEnabled = false))
+                        }
+                    },
                     onProfileChange = { userProfileViewModel.updateProfile(it) },
                     onCalibrateSensors = { navController.navigate(NavRoute.Calibration.route) },
                     onCreateProfile = { navController.navigate(NavRoute.UserProfile.route) },
-                    onRefresh = { userProfileViewModel.loadUserProfiles() },
+                    onRefresh = {
+                        userProfileViewModel.loadUserProfiles()
+                        userProfileViewModel.loadActiveProfile()
+                    },
                     onEditProfile = { navController.navigate(NavRoute.UserProfile.route) },
-                    onDeleteProfile = { /* TODO */ },
+                    onDeleteProfile = { showDeleteProfileConfirm = true },
                     onManageProfiles = { navController.navigate(NavRoute.UserProfile.route) },
-                    onRestartApp = { /* TODO */ },
-                    onResetDatabase = { /* TODO */ },
-                    onExportData = { /* TODO */ },
-                    onClearData = { /* TODO */ },
+                    onRestartApp = onRestartApp,
+                    onResetDatabase = { showResetDbConfirm = true },
+                    onExportData = onExportData,
+                    onClearData = { showClearDataConfirm = true },
                     onLanguageChange = onLanguageChange,
                     onRegenerateWorkouts = { userProfileViewModel.generateWorkoutsForActiveProfile() }
                 )
+
+                if (showDeleteProfileConfirm && activeProfile != null) {
+                    AlertDialog(
+                        onDismissRequest = { showDeleteProfileConfirm = false },
+                        title = { Text("Profil löschen?") },
+                        text = { Text("Möchtest du das Profil '${activeProfile?.name}' wirklich unwiderruflich löschen?") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    activeProfile?.let { userProfileViewModel.deleteProfile(it) }
+                                    showDeleteProfileConfirm = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
+                            ) {
+                                Text("Löschen")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDeleteProfileConfirm = false }) {
+                                Text("Abbrechen")
+                            }
+                        }
+                    )
+                }
+
+                if (showResetDbConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showResetDbConfirm = false },
+                        title = { Text("Datenbank zurücksetzen?") },
+                        text = { Text("Alle Profile, Workouts, Pläne und Erfolge werden gelöscht. Fortfahren?") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showResetDbConfirm = false
+                                    onResetDatabase()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
+                            ) {
+                                Text("Zurücksetzen")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showResetDbConfirm = false }) {
+                                Text("Abbrechen")
+                            }
+                        }
+                    )
+                }
+
+                if (showClearDataConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showClearDataConfirm = false },
+                        title = { Text("Alle Daten löschen?") },
+                        text = { Text("Alle gespeicherten Workouts, Profile und Kalibrierungen werden entfernt.") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showClearDataConfirm = false
+                                    onClearData()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
+                            ) {
+                                Text("Alles löschen")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showClearDataConfirm = false }) {
+                                Text("Abbrechen")
+                            }
+                        }
+                    )
+                }
             }
 
             composable(NavRoute.UserProfile.route) {
                 val profiles by userProfileViewModel.userProfiles.collectAsState()
                 val isLoading by userProfileViewModel.isLoading.collectAsState()
+                var showAddDialog by remember { mutableStateOf(false) }
+                var editingProfile by remember { mutableStateOf<UserProfile?>(null) }
+                var deletingProfile by remember { mutableStateOf<UserProfile?>(null) }
 
                 UserProfileScreen(
                     profiles = profiles,
@@ -336,16 +576,171 @@ fun MainAppScaffold(
                     isLoading = isLoading,
                     onBackClick = { navController.popBackStack() },
                     onProfileClick = { userProfileViewModel.switchToProfile(it.id) },
-                    onAddProfileClick = { /* TODO: Show Dialog */ },
-                    onEditProfileClick = { /* TODO: Show Dialog */ },
-                    onDeleteProfileClick = { userProfileViewModel.deleteProfile(it) }
+                    onAddProfileClick = { showAddDialog = true },
+                    onEditProfileClick = { profile -> editingProfile = profile },
+                    onDeleteProfileClick = { profile -> deletingProfile = profile }
                 )
+
+                if (showAddDialog) {
+                    ProfileDialog(
+                        profile = null,
+                        workoutLevels = WorkoutLevel.entries,
+                        onDismiss = { showAddDialog = false },
+                        onConfirm = { name, age, weight, height, level ->
+                            userProfileViewModel.createProfile(name, age, weight, height, level)
+                            showAddDialog = false
+                        }
+                    )
+                }
+
+                editingProfile?.let { profile ->
+                    ProfileDialog(
+                        profile = profile,
+                        workoutLevels = WorkoutLevel.entries,
+                        onDismiss = { editingProfile = null },
+                        onConfirm = { name, age, weight, height, level ->
+                            userProfileViewModel.updateProfile(
+                                profile.copy(
+                                    name = name.trim().ifBlank { profile.name },
+                                    age = age,
+                                    weight = weight,
+                                    height = height,
+                                    workoutLevel = level,
+                                    lastUpdated = System.currentTimeMillis()
+                                )
+                            )
+                            editingProfile = null
+                        }
+                    )
+                }
+
+                deletingProfile?.let { profile ->
+                    AlertDialog(
+                        onDismissRequest = { deletingProfile = null },
+                        title = { Text("Profil löschen?") },
+                        text = { Text("Soll das Profil '${profile.name}' wirklich gelöscht werden?") },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    userProfileViewModel.deleteProfile(profile)
+                                    deletingProfile = null
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
+                            ) {
+                                Text("Löschen")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { deletingProfile = null }) {
+                                Text("Abbrechen")
+                            }
+                        }
+                    )
+                }
             }
 
             composable(NavRoute.Calibration.route) {
-                // We'll call the CalibrationScreen directly if we can
-                // or just leave it for a moment.
-                Text("Calibration Screen - Coming Soon in Pure Compose")
+                val context = LocalContext.current
+                val prefs = remember { context.getSharedPreferences("calibration_prefs", Context.MODE_PRIVATE) }
+                var selectedExercise by remember { mutableStateOf(MLExerciseDetector.ExerciseType.SQUAT) }
+                var sensitivity by remember(selectedExercise) {
+                    mutableFloatStateOf(prefs.getFloat("${selectedExercise.name}_sensitivity", 0.5f))
+                }
+                var threshold by remember(selectedExercise) {
+                    mutableFloatStateOf(prefs.getFloat("${selectedExercise.name}_threshold", 0.7f))
+                }
+                var isCalibrating by remember { mutableStateOf(false) }
+                var detectedReps by remember { mutableIntStateOf(0) }
+                var statusText by remember { mutableStateOf("Bereit zur Kalibrierung. Wähle eine Übung und starte den Test.") }
+
+                val calibrationCounter = remember {
+                    AutomaticExerciseCounter(
+                        context = context,
+                        onRepDetected = {
+                            detectedReps += 1
+                            statusText = "Wiederholung erkannt! Gesamt im Test: $detectedReps"
+                        },
+                        onError = { err ->
+                            statusText = "Fehler: $err"
+                            isCalibrating = false
+                        }
+                    )
+                }
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        calibrationCounter.stop()
+                    }
+                }
+
+                CalibrationScreen(
+                    currentExercise = selectedExercise,
+                    sensitivity = sensitivity,
+                    threshold = threshold,
+                    isCalibrating = isCalibrating,
+                    statusText = statusText,
+                    statusColor = if (isCalibrating) {
+                        colorResource(id = R.color.workout_primary)
+                    } else {
+                        colorResource(id = R.color.text_secondary)
+                    },
+                    onBackClick = {
+                        calibrationCounter.stop()
+                        navController.popBackStack()
+                    },
+                    onExerciseSelected = { exerciseType ->
+                        if (isCalibrating) {
+                            calibrationCounter.stop()
+                            isCalibrating = false
+                        }
+                        selectedExercise = exerciseType
+                        detectedReps = 0
+                        statusText = "Übung gewählt: ${exerciseType.name}. Einstellungen geladen."
+                    },
+                    onSensitivityChange = { newValue ->
+                        sensitivity = newValue
+                        prefs.edit { putFloat("${selectedExercise.name}_sensitivity", newValue) }
+                        if (isCalibrating) {
+                            calibrationCounter.updateSettings(newValue, threshold, selectedExercise)
+                        }
+                    },
+                    onThresholdChange = { newValue ->
+                        threshold = newValue
+                        prefs.edit { putFloat("${selectedExercise.name}_threshold", newValue) }
+                        if (isCalibrating) {
+                            calibrationCounter.updateSettings(sensitivity, newValue, selectedExercise)
+                        }
+                    },
+                    onCalibrateClick = {
+                        if (isCalibrating) {
+                            calibrationCounter.stop()
+                            isCalibrating = false
+                            prefs.edit {
+                                putFloat("${selectedExercise.name}_sensitivity", sensitivity)
+                                putFloat("${selectedExercise.name}_threshold", threshold)
+                            }
+                            statusText = "Kalibrierung gespeichert ($detectedReps Wiederholungen erkannt)."
+                        } else {
+                            detectedReps = 0
+                            calibrationCounter.updateSettings(sensitivity, threshold, selectedExercise)
+                            calibrationCounter.start()
+                            isCalibrating = true
+                            statusText = "Kalibrierung läuft... Führe 3–5 Wiederholungen aus."
+                        }
+                    },
+                    onResetClick = {
+                        calibrationCounter.stop()
+                        isCalibrating = false
+                        detectedReps = 0
+                        sensitivity = 0.5f
+                        threshold = 0.7f
+                        prefs.edit {
+                            remove("${selectedExercise.name}_sensitivity")
+                            remove("${selectedExercise.name}_threshold")
+                        }
+                        statusText = "Standardwerte wiederhergestellt."
+                    }
+                )
             }
         }
     }

@@ -7,10 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import androidx.core.content.edit
 import com.miamo.core5.R
-import com.miamo.core5.repository.UserProfileRepository
-import com.miamo.core5.repository.WorkoutSessionRepository
-import com.miamo.core5.repository.ExerciseRepository
 import dagger.hilt.EntryPoints
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +20,6 @@ class PullUpCounterWidget : AppWidgetProvider() {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    // Called when the widget is created and at every updatePeriodMillis
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -41,20 +38,34 @@ class PullUpCounterWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int
     ) {
-        // Use Hilt EntryPoint to get dependencies
         val hiltEntryPoint = EntryPoints.get(
             context.applicationContext,
             ExtendedWidgetEntryPoint::class.java
         )
         val workoutSessionRepository = hiltEntryPoint.workoutSessionRepository()
         val userProfileRepository = hiltEntryPoint.userProfileRepository()
+        val exerciseRepository = hiltEntryPoint.exerciseRepository()
 
         val remoteViews = RemoteViews(context.packageName, R.layout.widget_pullup_counter)
 
-        // 1. Get today's pull-up count for the active user
+        // Ensure default exercises exist and resolve the currently selected widget exercise
+        exerciseRepository.ensureDefaultExercises()
+        val allExercises = exerciseRepository.getAllExercises().sortedBy { it.displayOrder }
+        val selectedName = getSelectedExerciseName(context)
+        val selectedExercise = allExercises.find { it.name.equals(selectedName, ignoreCase = true) }
+            ?: allExercises.find { it.name.equals(DEFAULT_EXERCISE_NAME, ignoreCase = true) }
+            ?: allExercises.firstOrNull()
+
+        val isTimed = selectedExercise?.type.equals("timed", ignoreCase = true)
+        val title = selectedExercise?.name ?: DEFAULT_EXERCISE_NAME
+        remoteViews.setTextViewText(R.id.widget_title, title)
+        remoteViews.setTextViewText(
+            R.id.widget_reps_today_label,
+            if (isTimed) "Sek. heute (+10s)" else "Wdh. heute (+1)"
+        )
+
         val activeProfile = userProfileRepository.getActiveUserProfile()
-        val repsToday = if (activeProfile != null) {
-            // Get start of today in milliseconds
+        val valueToday = if (activeProfile != null && selectedExercise != null) {
             val calendar = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, 0)
                 set(Calendar.MINUTE, 0)
@@ -63,36 +74,76 @@ class PullUpCounterWidget : AppWidgetProvider() {
             }
             val startOfToday = calendar.timeInMillis
 
-            // Use the dedicated method that finds Pull-ups via subquery
-            workoutSessionRepository.getPullUpRepsForProfileSince(
-                activeProfile.id,
-                startOfToday
-            )
+            if (isTimed) {
+                workoutSessionRepository.getTotalDurationForExerciseSince(
+                    activeProfile.id,
+                    selectedExercise.id,
+                    startOfToday
+                )
+            } else {
+                workoutSessionRepository.getTotalRepsForExerciseSince(
+                    activeProfile.id,
+                    selectedExercise.id,
+                    startOfToday
+                )
+            }
         } else {
             0
         }
-        remoteViews.setTextViewText(R.id.widget_rep_count, repsToday.toString())
 
-        // 2. Set up the PendingIntent for the button click
+        remoteViews.setTextViewText(
+            R.id.widget_rep_count,
+            if (isTimed) "${valueToday}s" else valueToday.toString()
+        )
+
+        // PendingIntent for adding rep / +10s
         val addRepIntent = Intent(context, PullUpWidgetReceiver::class.java).apply {
             action = ACTION_ADD_REP
         }
         val addRepPendingIntent = PendingIntent.getBroadcast(
             context,
-            0, // requestCode
+            0,
             addRepIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         remoteViews.setOnClickPendingIntent(R.id.widget_button_add_rep, addRepPendingIntent)
 
-        // Instruct the widget manager to update the widget
+        // PendingIntent for switching exercise (title or cycle button)
+        val switchIntent = Intent(context, PullUpWidgetReceiver::class.java).apply {
+            action = ACTION_SWITCH_EXERCISE
+        }
+        val switchPendingIntent = PendingIntent.getBroadcast(
+            context,
+            1,
+            switchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        remoteViews.setOnClickPendingIntent(R.id.widget_button_switch, switchPendingIntent)
+        remoteViews.setOnClickPendingIntent(R.id.widget_title, switchPendingIntent)
+
         appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
     }
 
     companion object {
         const val ACTION_ADD_REP = "com.miamo.core5.widget.ACTION_ADD_REP"
+        const val ACTION_SWITCH_EXERCISE = "com.miamo.core5.widget.ACTION_SWITCH_EXERCISE"
+        private const val WIDGET_PREFS = "core5_widget_prefs"
+        private const val KEY_SELECTED_EXERCISE = "selected_exercise_name"
+        const val DEFAULT_EXERCISE_NAME = "Pull-ups"
+        const val TIMED_INCREMENT_SECONDS = 10
 
-        // Helper function to allow external classes (like the receiver) to trigger an update
+        fun getSelectedExerciseName(context: Context): String {
+            return context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_SELECTED_EXERCISE, DEFAULT_EXERCISE_NAME)
+                ?: DEFAULT_EXERCISE_NAME
+        }
+
+        fun setSelectedExerciseName(context: Context, exerciseName: String) {
+            context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE).edit {
+                putString(KEY_SELECTED_EXERCISE, exerciseName)
+            }
+        }
+
         fun updateAllWidgets(context: Context) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, PullUpCounterWidget::class.java)
@@ -108,4 +159,3 @@ class PullUpCounterWidget : AppWidgetProvider() {
         }
     }
 }
-

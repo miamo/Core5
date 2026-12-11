@@ -2,39 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Camera and Storage Permissions -->
-    <uses-permission android:name="android.permission.CAMERA" />
-    
-    <!-- Storage permissions for different Android versions -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" 
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" 
-        android:maxSdkVersion="28" />
-    
-    <!-- Android 13+ (API 33+) media permissions -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-
-    <!-- Android 11+ (API 30+) all files access -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" 
-        tools:ignore="ScopedStorage" />
-    
-    <!-- Other permissions -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Runtime Permissions (requested Just-in-Time only when the user enables the feature) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Health Connect Permissions -->
+    <!-- Normal Permissions -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Health Connect Permissions (write-only, matching actual app usage) -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
-    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED" />
 
-
-
-    <!-- Hardware Features -->
+    <!-- Hardware Features (all optional) -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
@@ -69,6 +48,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Core5">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -92,6 +72,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.miamo.core5.widget.ACTION_ADD_REP" />
+                <action android:name="com.miamo.core5.widget.ACTION_SWITCH_EXERCISE" />
             </intent-filter>
         </receiver>
 

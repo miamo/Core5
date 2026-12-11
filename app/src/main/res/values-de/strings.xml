@@ -409,5 +409,79 @@
     <string name="health_sync_enabled">Health Sync aktiviert</string>
     <string name="health_sync_disabled">Health Sync deaktiviert</string>
     <string name="health_connect_not_installed">Health Connect App nicht gefunden. Bitte installiere sie aus dem Play Store.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_system">Systemeinstellungen</string>
+    <string name="settings_calibrate_sensors">Sensoren kalibrieren</string>
+    <string name="settings_profile_management">Profilverwaltung</string>
+    <string name="settings_profile_label">Profil: %1$s</string>
+    <string name="settings_manage_profiles">Profile verwalten</string>
+    <string name="settings_edit_profile">Profil bearbeiten</string>
+    <string name="settings_delete_profile">Profil löschen</string>
+    <string name="settings_workout">Workout-Einstellungen</string>
+    <string name="settings_pocket_counting">Pocket Counting</string>
+    <string name="settings_pocket_counting_desc">Zählt Wiederholungen in der Tasche</string>
+    <string name="settings_voice_commands">Sprachbefehle</string>
+    <string name="settings_voice_commands_desc">Steuerung per Stimme</string>
+    <string name="settings_audio_coach">Audio-Coach</string>
+    <string name="settings_audio_coach_desc">Sprachansagen während des Trainings</string>
+    <string name="settings_progress_photos">Fortschrittsfotos</string>
+    <string name="settings_progress_photos_desc">Fotos nach dem Workout</string>
+    <string name="settings_achievements">Achievements</string>
+    <string name="settings_achievements_desc">Erfolge freischalten</string>
+    <string name="settings_health_sync">Health Sync</string>
+    <string name="settings_health_sync_desc">Synchronisierung mit Health Connect</string>
+    <string name="settings_generate_workouts">Workouts automatisch generieren</string>
+    <string name="settings_rest_duration">Standard-Pausenzeit</string>
+    <string name="settings_rest_duration_desc">Pause zwischen Runden (%1$d Sek.)</string>
+    <string name="settings_app">App-Einstellungen</string>
+    <string name="settings_dark_theme">Dunkles Design</string>
+    <string name="settings_dark_theme_desc">Aktiviert den Dunkelmodus</string>
+    <string name="settings_workout_reminder">Workout-Erinnerung</string>
+    <string name="settings_workout_reminder_desc">Erinnerungen an das Training</string>
+    <string name="settings_reminder_time">Erinnerungszeit</string>
+    <string name="settings_reminder_time_desc">Tägliche Uhrzeit für die Benachrichtigung</string>
+    <string name="settings_reminder_time_format">%1$s Uhr</string>
+    <string name="settings_select_language">Sprache auswählen</string>
+    <string name="settings_restart_app">App neu starten</string>
+    <string name="settings_reset_database">Datenbank zurücksetzen</string>
+    <string name="settings_data_management">Datenverwaltung</string>
+    <string name="settings_export_data">Daten exportieren</string>
+    <string name="settings_clear_data">Daten löschen</string>
+
+    <!-- Progress Photos Enhanced -->
+    <string name="photos_compare">Vergleichen</string>
+    <string name="photos_before">Vorher</string>
+    <string name="photos_after">Nachher</string>
+    <string name="photos_edit_details">Details bearbeiten</string>
+    <string name="photos_tag_label">Tag (z. B. Woche 4, Front)</string>
+    <string name="photos_notes_label">Notizen</string>
+    <string name="photos_delete_confirm">Möchtest du dieses Fortschrittsfoto wirklich löschen?</string>
+    <string name="photos_empty_title">Noch keine Fotos</string>
+    <string name="photos_empty_subtitle">Dokumentiere deinen Fortschritt mit Fotos.</string>
+
+    <!-- Personal Records & Progressive Overload -->
+    <string name="stats_personal_records">Persönliche Bestleistungen (PRs)</string>
+    <string name="stats_pr_reps">Bestwert: %1$d Wdh.</string>
+    <string name="stats_pr_duration">Bestwert: %1$d Sek.</string>
+    <string name="stats_progressive_overload">Progressive-Overload-Tipps</string>
+    <string name="stats_overload_reps_suggestion">Nächstes Ziel: %1$d Wdh. (+%2$d vs. Ø %3$d)</string>
+    <string name="stats_overload_time_suggestion">Nächstes Ziel: %1$d Sek. (+%2$d Sek. vs. Ø %3$d Sek.)</string>
+
+    <!-- Achievements -->
+    <string name="achievements_title">Erfolge</string>
+    <string name="achievements_filter">Filter</string>
+
+    <!-- Privacy Policy & Health Connect Rationale -->
+    <string name="privacy_local_title">100 % lokale Datenspeicherung</string>
+    <string name="privacy_local_desc">Deine Profile, Workouts, Statistiken und Fortschrittsfotos werden ausschließlich lokal auf deinem Gerät gespeichert. Core5 nutzt keine Server, keine Benutzerkonten, keine Werbung und kein Tracking.</string>
+    <string name="privacy_health_title">Health Connect (nur Schreibzugriff)</string>
+    <string name="privacy_health_desc">Wenn du Health Sync aktivierst, schreibt Core5 ausschließlich abgeschlossene Trainings-Sessions und geschätzte Kalorien in Health Connect. Core5 liest keine Gesundheitsdaten anderer Apps aus. Du kannst den Zugriff jederzeit in Health Connect widerrufen.</string>
+    <string name="privacy_permissions_title">Optionale Berechtigungen</string>
+    <string name="privacy_permissions_desc">Mikrofonzugriff wird nur bei aktivierten Sprachbefehlen angefragt. Benachrichtigungen nur für tägliche Trainingserinnerungen. Fortschrittsfotos nutzen den Android Photo Picker ohne generellen Galerie-Zugriff.</string>
+    <string name="privacy_close">Verstanden</string>
+    <string name="settings_privacy_and_info">Datenschutz &amp; Info</string>
+    <string name="settings_privacy_policy">Datenschutz &amp; Health Connect</string>
+    <string name="settings_app_version">Version %1$s</string>
 </resources>
 

@@ -38,61 +38,38 @@ class UserProfileViewModel @Inject constructor(
     
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _isInitialLoadComplete = MutableStateFlow(false)
+    val isInitialLoadComplete: StateFlow<Boolean> = _isInitialLoadComplete.asStateFlow()
     
     init {
-        loadUserProfiles()
-        loadActiveProfile()
-        
-        // Create a default profile if none exists
         viewModelScope.launch {
             try {
+                _isLoading.value = true
                 val profiles = userProfileRepository.getAllUserProfiles()
-                if (profiles.isEmpty()) {
-                    android.util.Log.d("UserProfileViewModel", "No profiles found, creating default profile")
-                    createDefaultProfile()
+                _userProfiles.value = profiles
+                var active = userProfileRepository.getActiveUserProfile()
+                if (active == null && profiles.isNotEmpty()) {
+                    val firstActive = profiles.first().copy(isActive = true)
+                    userProfileRepository.updateUserProfile(firstActive)
+                    active = firstActive
+                    _userProfiles.value = profiles.map {
+                        if (it.id == firstActive.id) firstActive else it
+                    }
+                }
+                _activeProfile.value = active
+                if (active != null && active.workoutReminderEnabled) {
+                    ReminderScheduler.scheduleReminder(context, active.workoutReminderTime)
+                } else {
+                    ReminderScheduler.cancelReminder(context)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("UserProfileViewModel", "Failed to check/create default profile: ${e.message}", e)
+                android.util.Log.e("UserProfileViewModel", "Failed to initialize profiles: ${e.message}", e)
+                _errorMessage.value = "Failed to load profiles: ${e.message}"
+            } finally {
+                _isLoading.value = false
+                _isInitialLoadComplete.value = true
             }
-        }
-    }
-    
-    // Create a default profile for new users
-    private suspend fun createDefaultProfile() {
-        try {
-            android.util.Log.d("UserProfileViewModel", "Creating default profile")
-            
-            val defaultProfile = UserProfile(
-                id = 0, // Will be set by Room
-                name = "Default User",
-                age = 25,
-                weight = 70.0f,
-                height = 170.0f,
-                workoutLevel = WorkoutLevel.BEGINNER,
-                isActive = true,
-                currentStreak = 0,
-                longestStreak = 0,
-                totalWorkouts = 0,
-                totalWorkoutTime = 0L,
-                createdAt = System.currentTimeMillis(),
-                lastUpdated = System.currentTimeMillis()
-            )
-            
-            val profileId = userProfileRepository.createUserProfile(defaultProfile)
-            android.util.Log.d("UserProfileViewModel", "Created default profile with ID: $profileId")
-            
-            // Initialize achievements for the new profile
-            achievementService.initializeAchievementsForUser(profileId)
-            
-            // Generate automatic workout plans
-            workoutGeneratorService.generateAutomaticWorkouts(defaultProfile.copy(id = profileId))
-            
-            // Reload profiles and set as active
-            loadUserProfiles()
-            loadActiveProfile()
-            
-        } catch (e: Exception) {
-            android.util.Log.e("UserProfileViewModel", "Failed to create default profile: ${e.message}", e)
         }
     }
     
@@ -144,20 +121,28 @@ class UserProfileViewModel @Inject constructor(
         age: Int,
         weight: Float,
         height: Float,
-        workoutLevel: WorkoutLevel
+        workoutLevel: WorkoutLevel,
+        makeActive: Boolean = false
     ) {
         viewModelScope.launch {
             try {
-                android.util.Log.d("UserProfileViewModel", "Creating new profile: $name")
-                
+                val sanitizedName = name.trim().ifBlank { "Core5 Athlet" }
+                android.util.Log.d("UserProfileViewModel", "Creating new profile: $sanitizedName")
+                val shouldActivate = makeActive || _activeProfile.value == null
+                if (shouldActivate) {
+                    _userProfiles.value.filter { it.isActive }.forEach { existing ->
+                        userProfileRepository.updateUserProfile(existing.copy(isActive = false))
+                    }
+                }
+
                 val newProfile = UserProfile(
                     id = 0, // Will be set by Room
-                    name = name,
+                    name = sanitizedName,
                     age = age,
                     weight = weight,
                     height = height,
                     workoutLevel = workoutLevel,
-                    isActive = false,
+                    isActive = shouldActivate,
                     currentStreak = 0,
                     longestStreak = 0,
                     totalWorkouts = 0,
@@ -167,19 +152,24 @@ class UserProfileViewModel @Inject constructor(
                 )
                 
                 val profileId = userProfileRepository.createUserProfile(newProfile)
+                val savedProfile = newProfile.copy(id = profileId)
                 android.util.Log.d("UserProfileViewModel", "Created profile with ID: $profileId")
                 
                 // Initialize achievements for the new profile
                 achievementService.initializeAchievementsForUser(profileId)
 
                 // Generate automatic workout plans
-                workoutGeneratorService.generateAutomaticWorkouts(newProfile.copy(id = profileId))
+                workoutGeneratorService.generateAutomaticWorkouts(savedProfile)
+
+                if (shouldActivate) {
+                    _activeProfile.value = savedProfile
+                }
 
                 // Reload profiles
                 loadUserProfiles()
                 
                 // Show success message
-                _errorMessage.value = "Profile '$name' created successfully!"
+                _errorMessage.value = "Profile '$sanitizedName' created successfully!"
                 
             } catch (e: Exception) {
                 android.util.Log.e("UserProfileViewModel", "Failed to create profile: ${e.message}", e)
@@ -228,13 +218,28 @@ class UserProfileViewModel @Inject constructor(
                 
                 userProfileRepository.deleteUserProfile(profile)
                 
-                // Reload profiles
-                loadUserProfiles()
-                
-                // Clear active profile if this was the active one
+                // Reload remaining profiles
+                val remaining = userProfileRepository.getAllUserProfiles()
                 if (profile.isActive) {
-                    _activeProfile.value = null
-                    ReminderScheduler.cancelReminder(context)
+                    val nextActive = remaining.firstOrNull()?.copy(isActive = true)
+                    if (nextActive != null) {
+                        userProfileRepository.updateUserProfile(nextActive)
+                        _activeProfile.value = nextActive
+                        _userProfiles.value = remaining.map {
+                            if (it.id == nextActive.id) nextActive else it
+                        }
+                        if (nextActive.workoutReminderEnabled) {
+                            ReminderScheduler.scheduleReminder(context, nextActive.workoutReminderTime)
+                        } else {
+                            ReminderScheduler.cancelReminder(context)
+                        }
+                    } else {
+                        _activeProfile.value = null
+                        _userProfiles.value = emptyList()
+                        ReminderScheduler.cancelReminder(context)
+                    }
+                } else {
+                    _userProfiles.value = remaining
                 }
                 
                 // Show success message
@@ -301,10 +306,6 @@ class UserProfileViewModel @Inject constructor(
         }
     }
     
-    fun clearError() {
-        _errorMessage.value = null
-    }
-
     fun generateWorkoutsForActiveProfile() {
         viewModelScope.launch {
             val profile = userProfileRepository.getActiveUserProfile() ?: return@launch
@@ -319,55 +320,4 @@ class UserProfileViewModel @Inject constructor(
             }
         }
     }
-    
-    // Utility functions
-    fun getWorkoutLevels(): List<WorkoutLevel> {
-        return WorkoutLevel.values().toList()
-    }
-    
-
-    
-    fun getProfileById(profileId: Long): UserProfile? {
-        return _userProfiles.value.find { it.id == profileId }
-    }
-    
-    fun getActiveProfileName(): String {
-        return _activeProfile.value?.name ?: "No Active Profile"
-    }
-    
-    fun isProfileActive(profileId: Long): Boolean {
-        return _activeProfile.value?.id == profileId
-    }
-    
-    fun getProfileCount(): Int {
-        return _userProfiles.value.size
-    }
-    
-    fun hasProfiles(): Boolean {
-        return _userProfiles.value.isNotEmpty()
-    }
-    
-    fun getProfileStats(profileId: Long): ProfileStats? {
-        val profile = getProfileById(profileId) ?: return null
-        
-        return ProfileStats(
-            name = profile.name,
-            currentStreak = profile.currentStreak,
-            longestStreak = profile.longestStreak,
-            totalWorkouts = profile.totalWorkouts,
-            totalWorkoutTime = profile.totalWorkoutTime,
-            workoutLevel = profile.workoutLevel.name,
-
-        )
-    }
-    
-    data class ProfileStats(
-        val name: String,
-        val currentStreak: Int,
-        val longestStreak: Int,
-        val totalWorkouts: Int,
-        val totalWorkoutTime: Long,
-        val workoutLevel: String,
-
-    )
 }
