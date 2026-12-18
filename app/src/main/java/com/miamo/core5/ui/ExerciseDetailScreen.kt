@@ -40,7 +40,7 @@ fun ExerciseDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = exercise?.name ?: "Übungsdetails") },
+                title = { Text(text = exercise?.name ?: stringResource(R.string.exercise_details)) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
@@ -91,7 +91,7 @@ fun ExerciseDetailScreen(
                         .fillMaxWidth()
                         .height(240.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(colorResource(id = R.color.white))
+                        .background(MaterialTheme.colorScheme.surface)
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -120,24 +120,24 @@ fun ExerciseDetailScreen(
 
                 // Description
                 val localizedDescription = ExerciseLocalizer.getLocalizedDescription(context, exercise.name)
-                InfoSection(title = "Beschreibung", content = localizedDescription)
+                InfoSection(title = stringResource(R.string.exercise_description), content = localizedDescription)
 
                 // Tips
                 val localizedTips = ExerciseLocalizer.getLocalizedTips(context, exercise.name)
                 if (localizedTips.isNotEmpty()) {
-                    ListSection(title = "Tipps", items = localizedTips, icon = "💡")
+                    ListSection(title = stringResource(R.string.form_tips), items = localizedTips, icon = "💡")
                 }
 
                 // Mistakes
                 val localizedMistakes = ExerciseLocalizer.getLocalizedMistakes(context, exercise.name)
                 if (localizedMistakes.isNotEmpty()) {
-                    ListSection(title = "Häufige Fehler", items = localizedMistakes, icon = "⚠️")
+                    ListSection(title = stringResource(R.string.common_mistakes), items = localizedMistakes, icon = "⚠️")
                 }
 
                 // Benchmarks
                 val ageBenchmarks = ExerciseLocalizer.getAgeBenchmarks(context, exercise.name)
                 if (ageBenchmarks.isNotEmpty()) {
-                    ListSection(title = "Alters-Benchmarks", items = ageBenchmarks, icon = "📊")
+                    ListSection(title = stringResource(R.string.age_benchmarks), items = ageBenchmarks, icon = "📊")
                 }
                 
                 Spacer(modifier = Modifier.height(100.dp)) // Extra space for bottom bar

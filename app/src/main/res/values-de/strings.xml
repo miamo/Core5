@@ -483,5 +483,135 @@
     <string name="settings_privacy_and_info">Datenschutz &amp; Info</string>
     <string name="settings_privacy_policy">Datenschutz &amp; Health Connect</string>
     <string name="settings_app_version">Version %1$s</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_start">Starten</string>
+    <string name="onboarding_next">Weiter</string>
+    <string name="onboarding_welcome_title">Willkommen bei Core5</string>
+    <string name="onboarding_welcome_desc">Dein intelligenter Begleiter für Eigengewichtsübungen. Erreiche deine Ziele mit personalisierten Workouts und automatischer Erkennung.</string>
+    <string name="onboarding_profile_title">Wer bist du?</string>
+    <string name="onboarding_measurements_title">Deine Maße</string>
+    <string name="onboarding_level_title">Dein Fitness-Level</string>
+    <string name="onboarding_finish_title">Alles bereit!</string>
+    <string name="onboarding_finish_desc">Wir generieren jetzt deine ersten Workouts basierend auf deinen Daten. Du kannst jederzeit in den Einstellungen deine Sensoren kalibrieren.</string>
+
+    <!-- Common Actions & Labels -->
+    <string name="share">Teilen</string>
+    <string name="done">Fertig</string>
+    <string name="create">Erstellen</string>
+    <string name="details">Details</string>
+    <string name="active_profile">Aktives Profil</string>
+    <string name="exercise_details">Übungsdetails</string>
+    <string name="skip_rest">Pause überspringen</string>
+
+    <!-- Workout Summary & Plans -->
+    <string name="workout_summary_title">Training abgeschlossen!</string>
+    <string name="summary_duration">Dauer</string>
+    <string name="summary_xp">XP</string>
+    <string name="no_workout_plans">Keine Trainingspläne vorhanden.</string>
+    <string name="plan_rest_format">Pause: %1$ds</string>
+
+    <!-- Achievements Enhanced -->
+    <string name="achievements_empty_category">Keine Erfolge in dieser Kategorie gefunden.</string>
+    <string name="achievements_total_points">Gesamtpunkte</string>
+    <string name="achievements_completed_count">%1$d von %2$d abgeschlossen</string>
+    <string name="achievements_filter_all">Alle</string>
+    <string name="achievements_points_short">+%1$d Pkt.</string>
+    <string name="achievements_completed_label">Abgeschlossen!</string>
+    <string name="achievements_progress_percent">%1$d%% Fortschritt</string>
+    <string name="achievement_category_milestone">Meilensteine</string>
+    <string name="achievement_category_streak">Streaks</string>
+    <string name="achievement_category_challenge">Herausforderungen</string>
+    <string name="achievement_category_level">Level</string>
+    <string name="achievement_category_social">Sozial</string>
+    <string name="achievement_dialog_progress">Fortschritt: %1$d / %2$d %3$s</string>
+    <string name="achievement_dialog_reward">Belohnung: %1$d Punkte</string>
+    <string name="achievement_status_unlocked">Status: Freigeschaltet</string>
+    <string name="achievement_status_locked">Status: Noch gesperrt</string>
+
+    <!-- Confirmation Dialogs & Calibration Status -->
+    <string name="dialog_delete_profile_title">Profil löschen?</string>
+    <string name="dialog_delete_profile_message">Möchtest du das Profil \'%1$s\' wirklich unwiderruflich löschen?</string>
+    <string name="dialog_reset_db_title">Datenbank zurücksetzen?</string>
+    <string name="dialog_reset_db_message">Alle Profile, Workouts, Pläne und Erfolge werden gelöscht. Fortfahren?</string>
+    <string name="dialog_clear_data_title">Alle Daten löschen?</string>
+    <string name="dialog_clear_data_message">Alle gespeicherten Workouts, Profile und Kalibrierungen werden entfernt.</string>
+    <string name="dialog_clear_data_confirm">Alles löschen</string>
+    <string name="calibration_status_ready">Bereit zur Kalibrierung. Wähle eine Übung und starte den Test.</string>
+    <string name="calibration_status_rep_detected">Wiederholung erkannt! Gesamt im Test: %1$d</string>
+    <string name="calibration_status_error">Fehler: %1$s</string>
+    <string name="calibration_status_exercise_selected">Übung gewählt: %1$s. Einstellungen geladen.</string>
+    <string name="calibration_status_saved">Kalibrierung gespeichert (%1$d Wiederholungen erkannt).</string>
+    <string name="calibration_status_running">Kalibrierung läuft… Führe 3–5 Wiederholungen aus.</string>
+    <string name="calibration_status_reset">Standardwerte wiederhergestellt.</string>
+
+    <!-- Statistics & Backup -->
+    <string name="stats_subtitle">Dein Trainingsfortschritt auf einen Blick</string>
+    <string name="stats_backup_short">Backup</string>
+    <string name="stats_sample_short">Beispiel</string>
+    <string name="stats_restore_short">Laden</string>
+    <string name="stats_force_restore">Wiederherstellung erzwingen (nach Neuinstallation)</string>
+    <string name="stats_profile_title">Profil-Statistiken</string>
+    <string name="stats_total_workouts_value">Gesamt Workouts: %1$d</string>
+    <string name="stats_current_streak_value">Aktuelle Streak: %1$d</string>
+    <string name="stats_longest_streak_value">Längste Streak: %1$d</string>
+    <string name="stats_total_workout_time_value">Gesamte Trainingszeit: %1$s</string>
+    <string name="stats_sessions_title">Workout-Sessions</string>
+    <string name="stats_total_sessions_value">Gesamt Sessions: %1$d</string>
+    <string name="stats_total_duration_value">Gesamtdauer: %1$s</string>
+    <string name="stats_avg_duration_value">Durchschn. Dauer: %1$s</string>
+    <string name="stats_sessions_per_day_value">Sessions pro Tag: %1$s</string>
+    <string name="stats_most_active_day_value">Aktivster Tag: %1$s</string>
+    <string name="stats_exercises_title">Übungsstatistiken</string>
+    <string name="stats_total_exercises_value">Gesamt Übungen: %1$d</string>
+    <string name="stats_total_sets_value">Gesamt Sätze: %1$d</string>
+    <string name="stats_total_reps_value">Gesamt Reps: %1$d</string>
+    <string name="stats_most_used_value">Meist genutzt: %1$s</string>
+    <string name="stats_avg_sets_per_session_value">Ø Sätze/Session: %1$s</string>
+    <string name="stats_streak_title">Streak-Informationen</string>
+    <string name="stats_weekly_workouts_value">Wöchentliche Workouts: %1$d</string>
+    <string name="stats_on_fire_value">On Fire: %1$s</string>
+    <string name="stats_exercise_type_timed">Zeitbasierte Übung</string>
+    <string name="stats_exercise_type_rep">Wiederholungsbasierte Übung</string>
+    <string name="stats_label_sessions">Sessions</string>
+    <string name="stats_label_total_reps">Gesamt Reps</string>
+    <string name="stats_label_avg_time">Ø Zeit</string>
+    <string name="stats_label_avg_reps">Ø Reps</string>
+    <string name="stats_progress_vs_pr">Fortschritt (Ø vs. PR %1$s)</string>
+    <string name="stats_progress_label">Fortschritt</string>
+    <string name="stats_last_workout">Letztes Training: %1$s</string>
+    <string name="stats_volume_title">Übungsvolumen</string>
+    <string name="stats_volume_subtitle">Reps / Min (Top 5 Übungen)</string>
+    <string name="stats_level_format">Level %1$d</string>
+    <string name="stats_total_xp_format">Gesamt: %1$d XP</string>
+    <string name="stats_calendar_title">Trainingskalender</string>
+    <string name="weekday_mon">M</string>
+    <string name="weekday_tue">D</string>
+    <string name="weekday_wed">M</string>
+    <string name="weekday_thu">D</string>
+    <string name="weekday_fri">F</string>
+    <string name="weekday_sat">S</string>
+    <string name="weekday_sun">S</string>
+    <string name="stats_no_profile_msg1">Bitte erstelle ein Benutzerprofil, um deine Workout-Statistiken zu sehen.</string>
+    <string name="stats_no_profile_msg2">Gehe zur Profilverwaltung, um dein erstes Profil zu erstellen.</string>
+    <string name="backup_status_ready">Bereit</string>
+    <string name="backup_status_available">Backup verfügbar</string>
+    <string name="backup_status_none">Kein Backup vorhanden</string>
+    <string name="backup_status_creating">Erstelle Backup…</string>
+    <string name="backup_status_restoring">Stelle Backup wieder her…</string>
+    <string name="backup_status_force_restoring">Erzwinge Wiederherstellung…</string>
+    <string name="backup_status_force_restore_success">Wiederherstellung erfolgreich</string>
+    <string name="backup_status_force_restore_failed">Erzwungene Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="backup_status_creating_sample">Erstelle Beispiel-Backup…</string>
+    <string name="backup_status_sample_created">Beispiel-Backup erstellt</string>
+
+    <!-- System Snackbars -->
+    <string name="snackbar_notification_permission_needed">Benachrichtigungs-Berechtigung wird für Workout-Erinnerungen benötigt.</string>
+    <string name="snackbar_backup_export_success">Backup erfolgreich exportiert.</string>
+    <string name="snackbar_backup_export_failed">Export fehlgeschlagen: %1$s</string>
+    <string name="snackbar_health_permissions_incomplete">Health Connect Berechtigungen nicht vollständig erteilt.</string>
+    <string name="snackbar_health_connect_unavailable">Health Connect ist auf diesem Gerät nicht installiert.</string>
+    <string name="snackbar_restoring_history">Stelle Trainingsverlauf wieder her…</string>
+    <string name="snackbar_clear_data_success">Alle App-Daten wurden gelöscht. App wird neu gestartet…</string>
 </resources>
 

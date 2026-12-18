@@ -478,7 +478,7 @@ fun ExpandableSettingsCard(
             .clickable { expanded = !expanded },
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Row(
@@ -540,12 +540,12 @@ fun NoProfileCard(onCreateProfile: () -> Unit, onRefresh: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
-            Text("Kein Profil gefunden", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.no_profile_found), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Bitte erstelle zuerst ein Profil.",
+                stringResource(R.string.please_create_profile_first),
                 color = colorResource(id = R.color.text_secondary),
                 modifier = Modifier.padding(vertical = 12.dp)
             )
@@ -555,7 +555,7 @@ fun NoProfileCard(onCreateProfile: () -> Unit, onRefresh: () -> Unit) {
                 shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
             ) {
-                Text("Profil erstellen", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.create_profile), fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onRefresh,
@@ -563,7 +563,7 @@ fun NoProfileCard(onCreateProfile: () -> Unit, onRefresh: () -> Unit) {
                 shape = RoundedCornerShape(28.dp),
                 border = androidx.compose.foundation.BorderStroke(2.dp, colorResource(id = R.color.workout_primary))
             ) {
-                Text("Aktualisieren", color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.refresh), color = colorResource(id = R.color.workout_primary), fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,7 @@ fun WorkoutSummaryScreen(
                 IconButton(onClick = { com.miamo.core5.util.ShareUtils.shareWorkoutSummary(context, summary) }) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = "Teilen",
+                        contentDescription = stringResource(R.string.share),
                         tint = colorResource(id = R.color.workout_primary)
                     )
                 }
@@ -67,7 +68,7 @@ fun WorkoutSummaryScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "Training abgeschlossen!",
+                text = stringResource(R.string.workout_summary_title),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.text_primary),
@@ -91,13 +92,13 @@ fun WorkoutSummaryScreen(
                 SummaryStatCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Timer,
-                    label = "Dauer",
+                    label = stringResource(R.string.summary_duration),
                     value = String.format(Locale.US, "%02d:%02d", summary.totalDurationSeconds / 60, summary.totalDurationSeconds % 60)
                 )
                 SummaryStatCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.EmojiEvents,
-                    label = "XP",
+                    label = stringResource(R.string.summary_xp),
                     value = "+${summary.totalPoints}"
                 )
             }
@@ -105,7 +106,7 @@ fun WorkoutSummaryScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = "Details",
+                text = stringResource(R.string.details),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(),
@@ -130,7 +131,7 @@ fun WorkoutSummaryScreen(
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
             ) {
-                Text("Fertig", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.done), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -141,7 +142,7 @@ fun SummaryStatCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vecto
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
@@ -160,7 +161,7 @@ fun ExerciseSummaryRow(exercise: com.miamo.core5.model.ExerciseSummary) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.6f))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -169,14 +170,14 @@ fun ExerciseSummaryRow(exercise: com.miamo.core5.model.ExerciseSummary) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = exercise.exerciseName, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${exercise.setsCompleted} Sätze",
+                    text = stringResource(R.string.sets_format, exercise.setsCompleted),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorResource(id = R.color.text_secondary)
                 )
             }
             
             Text(
-                text = if (exercise.exerciseType == "rep") "${exercise.totalReps} Reps" else String.format(Locale.US, "%02d:%02d", (exercise.totalDuration ?: 0) / 60, (exercise.totalDuration ?: 0) % 60),
+                text = if (exercise.exerciseType == "rep") stringResource(R.string.reps_format, exercise.totalReps ?: 0) else String.format(Locale.US, "%02d:%02d", (exercise.totalDuration ?: 0) / 60, (exercise.totalDuration ?: 0) % 60),
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.workout_primary)
             )

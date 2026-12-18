@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.miamo.core5.R
 import com.miamo.core5.repository.StatisticsRepository
 import com.miamo.core5.service.BackupService
 import com.miamo.core5.util.OverloadSuggestion
@@ -50,7 +51,7 @@ class StatisticsViewModel @Inject constructor(
     private val _overloadSuggestions = MutableStateFlow<List<OverloadSuggestion>>(emptyList())
     val overloadSuggestions: StateFlow<List<OverloadSuggestion>> = _overloadSuggestions
 
-    private val _backupStatus = MutableStateFlow("Bereit")
+    private val _backupStatus = MutableStateFlow(context.getString(R.string.backup_status_ready))
     val backupStatus: StateFlow<String> = _backupStatus
 
     private val _isForceRestoreVisible = MutableStateFlow(false)
@@ -64,21 +65,23 @@ class StatisticsViewModel @Inject constructor(
         viewModelScope.launch {
             val hasBackup = withContext(Dispatchers.IO) { backupService.hasBackupData(context) }
             _isForceRestoreVisible.value = hasBackup
-            _backupStatus.value = if (hasBackup) "Backup verfügbar" else "Kein Backup vorhanden"
+            _backupStatus.value = context.getString(
+                if (hasBackup) R.string.backup_status_available else R.string.backup_status_none
+            )
         }
     }
 
     fun createBackup() {
         viewModelScope.launch {
-            _backupStatus.value = "Erstelle Backup..."
+            _backupStatus.value = context.getString(R.string.backup_status_creating)
             val result = withContext(Dispatchers.IO) { backupService.createBackup(context) }
             result.fold(
                 onSuccess = {
-                    _backupStatus.value = "Backup erfolgreich erstellt"
+                    _backupStatus.value = context.getString(R.string.backup_created_success)
                     _isForceRestoreVisible.value = true
                 },
                 onFailure = { e ->
-                    _backupStatus.value = "Backup fehlgeschlagen: ${e.message}"
+                    _backupStatus.value = context.getString(R.string.backup_failed_format, e.message ?: "")
                 },
             )
         }
@@ -86,23 +89,23 @@ class StatisticsViewModel @Inject constructor(
 
     fun restoreBackup(profileId: Long?, onRestored: () -> Unit = {}) {
         viewModelScope.launch {
-            _backupStatus.value = "Stelle Backup wieder her..."
+            _backupStatus.value = context.getString(R.string.backup_status_restoring)
             val result = withContext(Dispatchers.IO) {
                 val latest = backupService.getLatestBackup(context)
                 if (latest != null) {
                     backupService.restoreBackup(context, latest)
                 } else {
-                    Result.failure(Exception("Kein Backup gefunden"))
+                    Result.failure(Exception(context.getString(R.string.no_backup_found)))
                 }
             }
             result.fold(
                 onSuccess = {
-                    _backupStatus.value = "Backup erfolgreich wiederhergestellt"
+                    _backupStatus.value = context.getString(R.string.backup_restored_success)
                     profileId?.let { loadStatistics(it) }
                     onRestored()
                 },
                 onFailure = { e ->
-                    _backupStatus.value = "Wiederherstellung fehlgeschlagen: ${e.message}"
+                    _backupStatus.value = context.getString(R.string.backup_restore_failed_format, e.message ?: "")
                 },
             )
         }
@@ -110,18 +113,18 @@ class StatisticsViewModel @Inject constructor(
 
     fun forceRestore(profileId: Long?, onRestored: () -> Unit = {}) {
         viewModelScope.launch {
-            _backupStatus.value = "Erzwinge Wiederherstellung..."
+            _backupStatus.value = context.getString(R.string.backup_status_force_restoring)
             val result = withContext(Dispatchers.IO) {
                 backupService.forceRestoreFromLatestBackup(context)
             }
             result.fold(
                 onSuccess = {
-                    _backupStatus.value = "Force-Restore erfolgreich"
+                    _backupStatus.value = context.getString(R.string.backup_status_force_restore_success)
                     profileId?.let { loadStatistics(it) }
                     onRestored()
                 },
                 onFailure = { e ->
-                    _backupStatus.value = "Force-Restore fehlgeschlagen: ${e.message}"
+                    _backupStatus.value = context.getString(R.string.backup_status_force_restore_failed, e.message ?: "")
                 },
             )
         }
@@ -129,17 +132,17 @@ class StatisticsViewModel @Inject constructor(
 
     fun createSampleBackup() {
         viewModelScope.launch {
-            _backupStatus.value = "Erstelle Beispiel-Backup..."
+            _backupStatus.value = context.getString(R.string.backup_status_creating_sample)
             val result = withContext(Dispatchers.IO) {
                 backupService.createSampleBackup(context)
             }
             result.fold(
                 onSuccess = {
-                    _backupStatus.value = "Beispiel-Backup erstellt"
+                    _backupStatus.value = context.getString(R.string.backup_status_sample_created)
                     _isForceRestoreVisible.value = true
                 },
                 onFailure = { e ->
-                    _backupStatus.value = "Fehler: ${e.message}"
+                    _backupStatus.value = context.getString(R.string.calibration_status_error, e.message ?: "")
                 },
             )
         }

@@ -42,6 +42,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.miamo.core5.ml.MLExerciseDetector
 import com.miamo.core5.service.VoiceCommandManager
+import com.miamo.core5.util.ExerciseLocalizer
 import com.miamo.core5.util.PermissionManager
 
 @Composable
@@ -335,7 +336,7 @@ fun ExerciseSelectionCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Column(
@@ -449,7 +450,7 @@ fun TimerCounterCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Column(
@@ -471,7 +472,7 @@ fun TimerCounterCard(
                             clip = false
                         )
                         .clip(CircleShape)
-                        .background(colorResource(id = R.color.white))
+                        .background(MaterialTheme.colorScheme.surface)
                         .border(4.dp, colorResource(id = R.color.workout_primary), CircleShape)
                         .pointerInput(selectedExercise) {
                             if (selectedExercise?.type == "rep") {
@@ -602,7 +603,7 @@ fun WorkoutProgressCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Column(
@@ -666,7 +667,7 @@ fun ControlButtonsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Column(
@@ -766,7 +767,7 @@ fun WorkoutModeControlsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Column(
@@ -908,7 +909,7 @@ fun RegenerationOverlay(
                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary)),
                 modifier = Modifier.height(56.dp).widthIn(min = 150.dp)
             ) {
-                Text("Pause überspringen", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.skip_rest), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -919,6 +920,10 @@ fun ExercisePreviewDialog(
     exercise: Exercise,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val localizedDescription = ExerciseLocalizer.getLocalizedDescription(context, exercise.name)
+    val localizedTips = ExerciseLocalizer.getLocalizedTips(context, exercise.name)
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -947,17 +952,17 @@ fun ExercisePreviewDialog(
                 }
 
                 Text(
-                    text = exercise.description,
+                    text = localizedDescription,
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                if (exercise.tips.isNotEmpty()) {
+                if (localizedTips.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.form_tips),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    exercise.tips.forEach { tip ->
+                    localizedTips.forEach { tip ->
                         Text(
                             text = "• $tip",
                             style = MaterialTheme.typography.bodySmall

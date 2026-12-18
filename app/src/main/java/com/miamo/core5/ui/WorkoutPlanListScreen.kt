@@ -48,7 +48,7 @@ fun WorkoutPlanListScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         floatingActionButton = {
@@ -71,7 +71,7 @@ fun WorkoutPlanListScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Keine Trainingspläne vorhanden.",
+                        text = stringResource(R.string.no_workout_plans),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         color = colorResource(id = R.color.text_secondary),
                         modifier = Modifier.padding(bottom = 24.dp)
@@ -80,7 +80,7 @@ fun WorkoutPlanListScreen(
                         onClick = onGenerateWorkouts,
                         colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_secondary))
                     ) {
-                        Text("Automatische Workouts generieren", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.settings_generate_workouts), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -115,7 +115,7 @@ fun WorkoutPlanItemCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -138,14 +138,14 @@ fun WorkoutPlanItemCard(
                         )
                     }
                     Text(
-                        text = "Pause: ${plan.restSeconds}s",
+                        text = stringResource(R.string.plan_rest_format, plan.restSeconds),
                         style = MaterialTheme.typography.labelSmall,
                         color = colorResource(id = R.color.workout_accent)
                     )
                 }
                 
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = colorResource(id = R.color.workout_error))
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete), tint = colorResource(id = R.color.workout_error))
                 }
             }
 
@@ -174,7 +174,7 @@ fun WorkoutPlanItemCard(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Start", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.start), fontWeight = FontWeight.Bold)
                 }
             }
         }

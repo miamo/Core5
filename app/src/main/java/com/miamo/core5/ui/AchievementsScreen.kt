@@ -124,7 +124,7 @@ fun AchievementsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Keine Erfolge in dieser Kategorie gefunden.",
+                                text = stringResource(R.string.achievements_empty_category),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorResource(id = R.color.text_secondary)
                             )
@@ -149,7 +149,7 @@ fun AchievementStatsCard(stats: AchievementStats) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, colorResource(id = R.color.surface_medium))
     ) {
         Row(
@@ -187,7 +187,7 @@ fun AchievementStatsCard(stats: AchievementStats) {
                     color = colorResource(id = R.color.text_primary)
                 )
                 Text(
-                    text = "Gesamtpunkte",
+                    text = stringResource(R.string.achievements_total_points),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorResource(id = R.color.text_secondary)
                 )
@@ -195,7 +195,7 @@ fun AchievementStatsCard(stats: AchievementStats) {
                 Spacer(modifier = Modifier.height(8.dp))
                 
                 Text(
-                    text = "${stats.completedAchievements} von ${stats.totalAchievements} abgeschlossen",
+                    text = stringResource(R.string.achievements_completed_count, stats.completedAchievements, stats.totalAchievements),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorResource(id = R.color.text_secondary)
                 )
@@ -217,7 +217,7 @@ fun CategoryFilters(
             FilterChip(
                 selected = selectedCategory == null,
                 onClick = { onCategorySelected(null) },
-                label = { Text("Alle") },
+                label = { Text(stringResource(R.string.achievements_filter_all)) },
                 shape = RoundedCornerShape(12.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colorResource(id = R.color.workout_primary),
@@ -234,7 +234,7 @@ fun CategoryFilters(
             FilterChip(
                 selected = selectedCategory == category,
                 onClick = { onCategorySelected(category) },
-                label = { Text(getCategoryDisplayName(category)) },
+                label = { Text(stringResource(getCategoryDisplayNameRes(category))) },
                 shape = RoundedCornerShape(12.dp),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colorResource(id = R.color.workout_primary),
@@ -265,7 +265,7 @@ fun AchievementItem(
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = if (achievement.isCompleted) 4.dp else 0.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (achievement.isCompleted) Color.White else colorResource(id = R.color.surface_medium).copy(alpha = 0.5f)
+            containerColor = if (achievement.isCompleted) MaterialTheme.colorScheme.surface else colorResource(id = R.color.surface_medium).copy(alpha = 0.5f)
         ),
         border = if (!achievement.isCompleted) BorderStroke(1.dp, colorResource(id = R.color.surface_medium)) else null
     ) {
@@ -320,7 +320,7 @@ fun AchievementItem(
                         IconButton(onClick = { com.miamo.core5.util.ShareUtils.shareAchievement(context, achievement) }) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "Teilen",
+                                contentDescription = stringResource(R.string.share),
                                 tint = colorResource(id = R.color.workout_primary),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -341,7 +341,7 @@ fun AchievementItem(
                             containerColor = colorResource(id = getLevelColor(achievement.level))
                         )
                         Text(
-                            text = "+${achievement.points} pts",
+                            text = stringResource(R.string.achievements_points_short, achievement.points),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = categoryColor
@@ -353,7 +353,7 @@ fun AchievementItem(
                     } else 0
                     
                     Text(
-                        text = if (achievement.isCompleted) "Abgeschlossen!" else "$progressPercent% Fortschritt",
+                        text = if (achievement.isCompleted) stringResource(R.string.achievements_completed_label) else stringResource(R.string.achievements_progress_percent, progressPercent),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = if (achievement.isCompleted) Color(0xFF4CAF50) else colorResource(id = R.color.text_tertiary)
@@ -419,13 +419,13 @@ private fun getCategoryIcon(category: AchievementCategory): ImageVector {
     }
 }
 
-private fun getCategoryDisplayName(category: AchievementCategory): String {
+private fun getCategoryDisplayNameRes(category: AchievementCategory): Int {
     return when (category) {
-        AchievementCategory.MILESTONE -> "Meilensteine"
-        AchievementCategory.STREAK -> "Streaks"
-        AchievementCategory.CHALLENGE -> "Herausforderungen"
-        AchievementCategory.LEVEL -> "Level"
-        AchievementCategory.SOCIAL -> "Sozial"
+        AchievementCategory.MILESTONE -> R.string.achievement_category_milestone
+        AchievementCategory.STREAK -> R.string.achievement_category_streak
+        AchievementCategory.CHALLENGE -> R.string.achievement_category_challenge
+        AchievementCategory.LEVEL -> R.string.achievement_category_level
+        AchievementCategory.SOCIAL -> R.string.achievement_category_social
     }
 }
 

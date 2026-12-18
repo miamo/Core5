@@ -151,13 +151,13 @@ fun HeaderSection() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Workout Statistiken",
+            text = stringResource(R.string.workout_statistics),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
             color = colorResource(id = R.color.workout_primary)
         )
         Text(
-            text = "Dein Trainingsfortschritt auf einen Blick",
+            text = stringResource(R.string.stats_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = colorResource(id = R.color.text_secondary),
             textAlign = TextAlign.Center,
@@ -187,7 +187,7 @@ fun ActiveProfileIndicator(profile: UserProfile) {
             Spacer(modifier = Modifier.width(16.dp))
             Column {
                 Text(
-                    text = "Aktuelles Profil",
+                    text = stringResource(R.string.current_profile_label),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = colorResource(id = R.color.workout_primary)
@@ -217,7 +217,7 @@ fun BackupAndAchievementsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Button(
@@ -228,12 +228,12 @@ fun BackupAndAchievementsCard(
             ) {
                 Icon(Icons.Default.Star, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Achievements ansehen", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.view_achievements), fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Datensicherung",
+                text = stringResource(R.string.data_backup),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.workout_primary),
@@ -251,7 +251,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
                 ) {
-                    Text("Backup", fontSize = 12.sp)
+                    Text(stringResource(R.string.stats_backup_short), fontSize = 12.sp)
                 }
                 Button(
                     onClick = onCreateSampleBackup,
@@ -259,7 +259,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_secondary))
                 ) {
-                    Text("Sample", fontSize = 12.sp)
+                    Text(stringResource(R.string.stats_sample_short), fontSize = 12.sp)
                 }
                 Button(
                     onClick = onRestoreBackup,
@@ -267,7 +267,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_accent))
                 ) {
-                    Text("Restore", fontSize = 12.sp)
+                    Text(stringResource(R.string.stats_restore_short), fontSize = 12.sp)
                 }
             }
 
@@ -290,7 +290,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_warning))
                 ) {
-                    Text("Force Restore (After Reinstall)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.stats_force_restore), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -300,12 +300,12 @@ fun BackupAndAchievementsCard(
 @Composable
 fun ProfileStatsCard(stats: UserProfileStatistics) {
     StatsCard(
-        title = "Profil Statistiken",
+        title = stringResource(R.string.stats_profile_title),
         items = listOf(
-            "Gesamt Workouts: ${stats.totalWorkouts}",
-            "Aktuelle Streak: ${stats.currentStreak}",
-            "Längste Streak: ${stats.longestStreak}",
-            "Gesamt Trainingszeit: ${formatDuration(stats.totalWorkoutTime, true)}"
+            stringResource(R.string.stats_total_workouts_value, stats.totalWorkouts),
+            stringResource(R.string.stats_current_streak_value, stats.currentStreak),
+            stringResource(R.string.stats_longest_streak_value, stats.longestStreak),
+            stringResource(R.string.stats_total_workout_time_value, formatDuration(stats.totalWorkoutTime, true))
         )
     )
 }
@@ -313,13 +313,13 @@ fun ProfileStatsCard(stats: UserProfileStatistics) {
 @Composable
 fun WorkoutSessionStatsCard(stats: WorkoutSessionStatistics) {
     StatsCard(
-        title = "Workout Sessions",
+        title = stringResource(R.string.stats_sessions_title),
         items = listOf(
-            "Gesamt Sessions: ${stats.totalSessions}",
-            "Gesamt Dauer: ${formatDuration(stats.totalDuration, false)}",
-            "Durchschn. Dauer: ${formatDuration(stats.averageDuration, false)}",
-            "Sessions pro Tag: ${String.format(Locale.getDefault(), "%.1f", stats.sessionsPerDay)}",
-            "Aktivster Tag: ${stats.mostActiveDay}"
+            stringResource(R.string.stats_total_sessions_value, stats.totalSessions),
+            stringResource(R.string.stats_total_duration_value, formatDuration(stats.totalDuration, false)),
+            stringResource(R.string.stats_avg_duration_value, formatDuration(stats.averageDuration, false)),
+            stringResource(R.string.stats_sessions_per_day_value, String.format(Locale.getDefault(), "%.1f", stats.sessionsPerDay)),
+            stringResource(R.string.stats_most_active_day_value, stats.mostActiveDay)
         )
     )
 }
@@ -327,13 +327,13 @@ fun WorkoutSessionStatsCard(stats: WorkoutSessionStatistics) {
 @Composable
 fun ExerciseStatsCard(stats: ExerciseStatistics) {
     StatsCard(
-        title = "Übungsstatistiken",
+        title = stringResource(R.string.stats_exercises_title),
         items = listOf(
-            "Gesamt Übungen: ${stats.totalExercises}",
-            "Gesamt Sätze: ${stats.totalSets}",
-            "Gesamt Reps: ${stats.totalReps}",
-            "Meist genutzt: ${stats.mostUsedExercise}",
-            "Avg Sätze/Session: ${String.format(Locale.getDefault(), "%.1f", stats.averageSetsPerSession)}"
+            stringResource(R.string.stats_total_exercises_value, stats.totalExercises),
+            stringResource(R.string.stats_total_sets_value, stats.totalSets),
+            stringResource(R.string.stats_total_reps_value, stats.totalReps),
+            stringResource(R.string.stats_most_used_value, stats.mostUsedExercise),
+            stringResource(R.string.stats_avg_sets_per_session_value, String.format(Locale.getDefault(), "%.1f", stats.averageSetsPerSession))
         )
     )
 }
@@ -341,12 +341,12 @@ fun ExerciseStatsCard(stats: ExerciseStatistics) {
 @Composable
 fun StreakStatsCard(stats: StreakData) {
     StatsCard(
-        title = "Streak Informationen",
+        title = stringResource(R.string.stats_streak_title),
         items = listOf(
-            "Aktuelle Streak: ${stats.currentStreak}",
-            "Längste Streak: ${stats.longestStreak}",
-            "Wöchentliche Workouts: ${stats.weeklyWorkouts}",
-            "On Fire: ${if (stats.isOnFire) "🔥" else "❄️"}"
+            stringResource(R.string.stats_current_streak_value, stats.currentStreak),
+            stringResource(R.string.stats_longest_streak_value, stats.longestStreak),
+            stringResource(R.string.stats_weekly_workouts_value, stats.weeklyWorkouts),
+            stringResource(R.string.stats_on_fire_value, if (stats.isOnFire) "🔥" else "❄️")
         )
     )
 }
@@ -357,7 +357,7 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -376,7 +376,7 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
                         color = colorResource(id = R.color.text_primary)
                     )
                     Text(
-                        text = if (stat.exerciseType.lowercase() == "timed") "Zeitbasierte Übung" else "Wiederholungsbasierte Übung",
+                        text = if (stat.exerciseType.lowercase() == "timed") stringResource(R.string.stats_exercise_type_timed) else stringResource(R.string.stats_exercise_type_rep),
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(id = R.color.workout_accent)
                     )
@@ -387,18 +387,18 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
-                    StatRow(label = "Sessions", value = "${stat.totalSessions}", color = colorResource(id = R.color.workout_primary))
+                    StatRow(label = stringResource(R.string.stats_label_sessions), value = "${stat.totalSessions}", color = colorResource(id = R.color.workout_primary))
                     if (stat.exerciseType.lowercase() == "timed") {
-                        StatRow(label = "Gesamtzeit", value = formatDuration(stat.totalDuration, false), color = colorResource(id = R.color.workout_accent))
+                        StatRow(label = stringResource(R.string.total_time), value = formatDuration(stat.totalDuration, false), color = colorResource(id = R.color.workout_accent))
                     } else {
-                        StatRow(label = "Gesamt Reps", value = "${stat.totalReps}", color = colorResource(id = R.color.workout_accent))
+                        StatRow(label = stringResource(R.string.stats_label_total_reps), value = "${stat.totalReps}", color = colorResource(id = R.color.workout_accent))
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     if (stat.exerciseType.lowercase() == "timed") {
-                        StatRow(label = "Avg Zeit", value = formatDuration(stat.averageDuration.toLong(), false), color = colorResource(id = R.color.text_secondary))
+                        StatRow(label = stringResource(R.string.stats_label_avg_time), value = formatDuration(stat.averageDuration.toLong(), false), color = colorResource(id = R.color.text_secondary))
                     } else {
-                        StatRow(label = "Durchschn. Reps", value = String.format(Locale.getDefault(), "%.1f", stat.averageReps), color = colorResource(id = R.color.text_secondary))
+                        StatRow(label = stringResource(R.string.stats_label_avg_reps), value = String.format(Locale.getDefault(), "%.1f", stat.averageReps), color = colorResource(id = R.color.text_secondary))
                     }
                 }
             }
@@ -408,9 +408,9 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
             Text(
                 text = if (stat.personalBest > 0) {
                     val prUnit = if (stat.exerciseType.lowercase() == "timed") "${stat.personalBest}s" else "${stat.personalBest}"
-                    "Fortschritt (Ø vs. PR $prUnit)"
+                    stringResource(R.string.stats_progress_vs_pr, prUnit)
                 } else {
-                    "Fortschritt"
+                    stringResource(R.string.stats_progress_label)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colorResource(id = R.color.text_secondary)
@@ -425,7 +425,7 @@ fun IndividualExerciseCard(stat: IndividualExerciseStats) {
             if (stat.lastWorkoutDate > 0) {
                 val date = SimpleDateFormat("dd. MMM yyyy", Locale.getDefault()).format(Date(stat.lastWorkoutDate))
                 Text(
-                    text = "Letztes Training: $date",
+                    text = stringResource(R.string.stats_last_workout, date),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorResource(id = R.color.text_secondary),
                     modifier = Modifier.padding(top = 8.dp).align(Alignment.CenterHorizontally)
@@ -442,7 +442,7 @@ fun PersonalRecordsCard(records: List<PersonalRecord>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -513,7 +513,7 @@ fun ProgressiveOverloadCard(suggestions: List<OverloadSuggestion>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -593,18 +593,18 @@ fun ExerciseVolumeChartCard(stats: List<IndividualExerciseStats>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Übungsvolumen",
+                text = stringResource(R.string.stats_volume_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.text_primary),
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Text(
-                text = "Reps / Min (Top 5 Übungen)",
+                text = stringResource(R.string.stats_volume_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = colorResource(id = R.color.text_secondary),
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -624,7 +624,7 @@ fun StatsCard(title: String, items: List<String>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
@@ -654,7 +654,7 @@ fun LevelProgressCard(totalPoints: Int) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(id = R.color.white)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(2.dp, colorResource(id = R.color.workout_primary).copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
@@ -665,7 +665,7 @@ fun LevelProgressCard(totalPoints: Int) {
             ) {
                 Column {
                     Text(
-                        text = "Level ${levelInfo.currentLevel}",
+                        text = stringResource(R.string.stats_level_format, levelInfo.currentLevel),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = colorResource(id = R.color.text_primary)
@@ -718,7 +718,7 @@ fun LevelProgressCard(totalPoints: Int) {
                     color = colorResource(id = R.color.text_secondary)
                 )
                 Text(
-                    text = "Gesamt: $totalPoints XP",
+                    text = stringResource(R.string.stats_total_xp_format, totalPoints),
                     style = MaterialTheme.typography.labelLarge,
                     color = colorResource(id = R.color.text_secondary)
                 )
@@ -739,16 +739,25 @@ fun WorkoutCalendarCard(workoutDays: List<String>) {
     val firstDayOfWeek = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Align to Monday (0=Mon, 6=Sun)
     
     val monthName = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(calendar.time)
+    val weekdayLabels = listOf(
+        stringResource(R.string.weekday_mon),
+        stringResource(R.string.weekday_tue),
+        stringResource(R.string.weekday_wed),
+        stringResource(R.string.weekday_thu),
+        stringResource(R.string.weekday_fri),
+        stringResource(R.string.weekday_sat),
+        stringResource(R.string.weekday_sun)
+    )
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Trainingskalender",
+                text = stringResource(R.string.stats_calendar_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.text_primary),
@@ -764,7 +773,7 @@ fun WorkoutCalendarCard(workoutDays: List<String>) {
 
             // Days of week header
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf("M", "D", "M", "D", "F", "S", "S").forEach { day ->
+                weekdayLabels.forEach { day ->
                     Text(
                         text = day,
                         modifier = Modifier.weight(1f),
@@ -827,10 +836,10 @@ fun WorkoutCalendarCard(workoutDays: List<String>) {
 @Composable
 fun NoProfileStatsCard() {
     StatsCard(
-        title = "Kein Profil gefunden",
+        title = stringResource(R.string.no_profile_found),
         items = listOf(
-            "Bitte erstelle ein Benutzerprofil, um deine Workout-Statistiken zu sehen.",
-            "Gehe zum Profil-Tab, um dein erstes Profil zu erstellen."
+            stringResource(R.string.stats_no_profile_msg1),
+            stringResource(R.string.stats_no_profile_msg2)
         )
     )
 }

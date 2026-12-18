@@ -59,7 +59,7 @@ fun UserProfileScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         containerColor = colorResource(id = R.color.surface_light)
@@ -131,7 +131,7 @@ fun ActiveProfileCard(profile: UserProfile) {
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Active Profile",
+                text = stringResource(R.string.active_profile),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = colorResource(id = R.color.workout_primary)
@@ -198,7 +198,7 @@ fun ProfileItemCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
@@ -241,7 +241,12 @@ fun ProfileItemCard(
                         maxLines = 1
                     )
                     Text(
-                        text = "Age: ${profile.age} • Level: ${profile.workoutLevel.displayName} • Streak: ${profile.currentStreak}",
+                        text = stringResource(
+                            R.string.profile_info_format_detailed,
+                            profile.age,
+                            profile.workoutLevel.displayName,
+                            profile.currentStreak
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colorResource(id = R.color.text_secondary),
                         lineHeight = 20.sp
@@ -288,7 +293,7 @@ fun EmptyProfilesCard() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -338,7 +343,7 @@ fun ProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = if (profile == null) "Add New Profile" else "Edit Profile") },
+        title = { Text(text = if (profile == null) stringResource(R.string.add_new_profile) else stringResource(R.string.edit_profile)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -347,27 +352,27 @@ fun ProfileDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.field_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = age,
                     onValueChange = { age = it },
-                    label = { Text("Age") },
+                    label = { Text(stringResource(R.string.field_age)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = weight,
                     onValueChange = { weight = it },
-                    label = { Text("Weight (kg)") },
+                    label = { Text(stringResource(R.string.field_weight_kg)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = height,
                     onValueChange = { height = it },
-                    label = { Text("Height (cm)") },
+                    label = { Text(stringResource(R.string.field_height_cm)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -380,7 +385,7 @@ fun ProfileDialog(
                         value = selectedLevel.displayName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Workout Level") },
+                        label = { Text(stringResource(R.string.workout_level)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth()
                     )
@@ -414,12 +419,12 @@ fun ProfileDialog(
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text(if (profile == null) "Create" else "Save")
+                Text(if (profile == null) stringResource(R.string.create) else stringResource(R.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

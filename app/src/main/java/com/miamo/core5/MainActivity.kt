@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     ) { isGranted ->
         Log.d("MainActivity", "Notification permission: $isGranted")
         if (!isGranted) {
-            showSnackbar("Benachrichtigungs-Berechtigung wird für Workout-Erinnerungen benötigt.")
+            showSnackbar(getString(R.string.snackbar_notification_permission_needed))
         }
         notificationPermissionCallback?.invoke(isGranted)
         notificationPermissionCallback = null
@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (!isGranted) {
-            showSnackbar("Mikrofon-Berechtigung wird für Sprachbefehle benötigt.")
+            showSnackbar(getString(R.string.microphone_permission_required))
         }
         audioPermissionCallback?.invoke(isGranted)
         audioPermissionCallback = null
@@ -74,8 +74,8 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val result = backupService.exportBackupToUri(this@MainActivity, uri)
                 result.fold(
-                    onSuccess = { showSnackbar("Backup erfolgreich exportiert.") },
-                    onFailure = { err -> showSnackbar("Export fehlgeschlagen: ${err.message}") }
+                    onSuccess = { showSnackbar(getString(R.string.snackbar_backup_export_success)) },
+                    onFailure = { err -> showSnackbar(getString(R.string.snackbar_backup_export_failed, err.message ?: "")) }
                 )
             }
         }
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
         ) { granted ->
             val allGranted = granted.containsAll(healthConnectManager.permissions)
             if (!allGranted) {
-                showSnackbar("Health Connect Berechtigungen nicht vollständig erteilt.")
+                showSnackbar(getString(R.string.snackbar_health_permissions_incomplete))
             }
             healthPermissionCallback?.invoke(allGranted)
             healthPermissionCallback = null
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestHealthPermissions(onResult: (Boolean) -> Unit) {
         if (!healthConnectManager.isHealthConnectAvailable()) {
-            showSnackbar("Health Connect ist auf diesem Gerät nicht installiert.")
+            showSnackbar(getString(R.string.snackbar_health_connect_unavailable))
             try {
                 startActivity(healthConnectManager.getInstallIntent())
             } catch (e: Exception) {
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
                     val latestBackup = backupService.getLatestBackup(this@MainActivity)
                     if (latestBackup != null) {
                         withContext(Dispatchers.Main) {
-                            showSnackbar("Stelle Trainingsverlauf wieder her...")
+                            showSnackbar(getString(R.string.snackbar_restoring_history))
                         }
                         backupService.restoreBackup(this@MainActivity, latestBackup)
                     }
@@ -271,7 +271,7 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.IO) {
                 Core5Database.clearDatabase(this@MainActivity)
             }
-            showSnackbar("Datenbank wurde zurückgesetzt. App wird neu gestartet...")
+            showSnackbar(getString(R.string.database_reset_success))
             restartApp()
         }
     }
@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
                 Core5Database.clearDatabase(this@MainActivity)
                 getSharedPreferences("calibration_prefs", MODE_PRIVATE).edit { clear() }
             }
-            showSnackbar("Alle App-Daten wurden gelöscht. App wird neu gestartet...")
+            showSnackbar(getString(R.string.snackbar_clear_data_success))
             restartApp()
         }
     }

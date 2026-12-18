@@ -387,16 +387,16 @@ fun MainAppScaffold(
                                 Text(ach.description)
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = "Fortschritt: ${ach.progress} / ${ach.targetValue} ${ach.unit}",
+                                    text = stringResource(R.string.achievement_dialog_progress, ach.progress, ach.targetValue, ach.unit),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Belohnung: ${ach.points} Punkte",
+                                    text = stringResource(R.string.achievement_dialog_reward, ach.points),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
-                                    text = if (ach.isCompleted) "Status: Freigeschaltet" else "Status: Noch gesperrt",
+                                    text = if (ach.isCompleted) stringResource(R.string.achievement_status_unlocked) else stringResource(R.string.achievement_status_locked),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (ach.isCompleted) {
                                         colorResource(id = R.color.workout_success)
@@ -408,7 +408,7 @@ fun MainAppScaffold(
                         },
                         confirmButton = {
                             TextButton(onClick = { selectedAchievement = null }) {
-                                Text("OK")
+                                Text(stringResource(android.R.string.ok))
                             }
                         }
                     )
@@ -493,8 +493,8 @@ fun MainAppScaffold(
                 if (showDeleteProfileConfirm && activeProfile != null) {
                     AlertDialog(
                         onDismissRequest = { showDeleteProfileConfirm = false },
-                        title = { Text("Profil löschen?") },
-                        text = { Text("Möchtest du das Profil '${activeProfile?.name}' wirklich unwiderruflich löschen?") },
+                        title = { Text(stringResource(R.string.dialog_delete_profile_title)) },
+                        text = { Text(stringResource(R.string.dialog_delete_profile_message, activeProfile?.name ?: "")) },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -503,12 +503,12 @@ fun MainAppScaffold(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Löschen")
+                                Text(stringResource(R.string.delete))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { showDeleteProfileConfirm = false }) {
-                                Text("Abbrechen")
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     )
@@ -517,8 +517,8 @@ fun MainAppScaffold(
                 if (showResetDbConfirm) {
                     AlertDialog(
                         onDismissRequest = { showResetDbConfirm = false },
-                        title = { Text("Datenbank zurücksetzen?") },
-                        text = { Text("Alle Profile, Workouts, Pläne und Erfolge werden gelöscht. Fortfahren?") },
+                        title = { Text(stringResource(R.string.dialog_reset_db_title)) },
+                        text = { Text(stringResource(R.string.dialog_reset_db_message)) },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -527,12 +527,12 @@ fun MainAppScaffold(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Zurücksetzen")
+                                Text(stringResource(R.string.reset))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { showResetDbConfirm = false }) {
-                                Text("Abbrechen")
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     )
@@ -541,8 +541,8 @@ fun MainAppScaffold(
                 if (showClearDataConfirm) {
                     AlertDialog(
                         onDismissRequest = { showClearDataConfirm = false },
-                        title = { Text("Alle Daten löschen?") },
-                        text = { Text("Alle gespeicherten Workouts, Profile und Kalibrierungen werden entfernt.") },
+                        title = { Text(stringResource(R.string.dialog_clear_data_title)) },
+                        text = { Text(stringResource(R.string.dialog_clear_data_message)) },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -551,12 +551,12 @@ fun MainAppScaffold(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Alles löschen")
+                                Text(stringResource(R.string.dialog_clear_data_confirm))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { showClearDataConfirm = false }) {
-                                Text("Abbrechen")
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     )
@@ -617,8 +617,8 @@ fun MainAppScaffold(
                 deletingProfile?.let { profile ->
                     AlertDialog(
                         onDismissRequest = { deletingProfile = null },
-                        title = { Text("Profil löschen?") },
-                        text = { Text("Soll das Profil '${profile.name}' wirklich gelöscht werden?") },
+                        title = { Text(stringResource(R.string.dialog_delete_profile_title)) },
+                        text = { Text(stringResource(R.string.dialog_delete_profile_message, profile.name)) },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -627,12 +627,12 @@ fun MainAppScaffold(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_error))
                             ) {
-                                Text("Löschen")
+                                Text(stringResource(R.string.delete))
                             }
                         },
                         dismissButton = {
                             TextButton(onClick = { deletingProfile = null }) {
-                                Text("Abbrechen")
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     )
@@ -651,17 +651,23 @@ fun MainAppScaffold(
                 }
                 var isCalibrating by remember { mutableStateOf(false) }
                 var detectedReps by remember { mutableIntStateOf(0) }
-                var statusText by remember { mutableStateOf("Bereit zur Kalibrierung. Wähle eine Übung und starte den Test.") }
+                var statusResId by remember { mutableIntStateOf(R.string.calibration_status_ready) }
+                var statusArg by remember { mutableStateOf<Any?>(null) }
+
+                val statusText = statusArg?.let { stringResource(statusResId, it) }
+                    ?: stringResource(statusResId)
 
                 val calibrationCounter = remember {
                     AutomaticExerciseCounter(
                         context = context,
                         onRepDetected = {
                             detectedReps += 1
-                            statusText = "Wiederholung erkannt! Gesamt im Test: $detectedReps"
+                            statusResId = R.string.calibration_status_rep_detected
+                            statusArg = detectedReps
                         },
                         onError = { err ->
-                            statusText = "Fehler: $err"
+                            statusResId = R.string.calibration_status_error
+                            statusArg = err
                             isCalibrating = false
                         }
                     )
@@ -695,7 +701,8 @@ fun MainAppScaffold(
                         }
                         selectedExercise = exerciseType
                         detectedReps = 0
-                        statusText = "Übung gewählt: ${exerciseType.name}. Einstellungen geladen."
+                        statusResId = R.string.calibration_status_exercise_selected
+                        statusArg = exerciseType.name
                     },
                     onSensitivityChange = { newValue ->
                         sensitivity = newValue
@@ -719,13 +726,15 @@ fun MainAppScaffold(
                                 putFloat("${selectedExercise.name}_sensitivity", sensitivity)
                                 putFloat("${selectedExercise.name}_threshold", threshold)
                             }
-                            statusText = "Kalibrierung gespeichert ($detectedReps Wiederholungen erkannt)."
+                            statusResId = R.string.calibration_status_saved
+                            statusArg = detectedReps
                         } else {
                             detectedReps = 0
                             calibrationCounter.updateSettings(sensitivity, threshold, selectedExercise)
                             calibrationCounter.start()
                             isCalibrating = true
-                            statusText = "Kalibrierung läuft... Führe 3–5 Wiederholungen aus."
+                            statusResId = R.string.calibration_status_running
+                            statusArg = null
                         }
                     },
                     onResetClick = {
@@ -738,7 +747,8 @@ fun MainAppScaffold(
                             remove("${selectedExercise.name}_sensitivity")
                             remove("${selectedExercise.name}_threshold")
                         }
-                        statusText = "Standardwerte wiederhergestellt."
+                        statusResId = R.string.calibration_status_reset
+                        statusArg = null
                     }
                 )
             }

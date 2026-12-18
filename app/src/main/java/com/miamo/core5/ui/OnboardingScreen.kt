@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -118,7 +119,7 @@ fun OnboardingScreen(
                     }
                 ) {
                     Text(
-                        text = if (pagerState.currentPage == 4) "Starten" else "Weiter",
+                        text = if (pagerState.currentPage == 4) stringResource(R.string.onboarding_start) else stringResource(R.string.onboarding_next),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -130,8 +131,8 @@ fun OnboardingScreen(
 @Composable
 fun WelcomeStep() {
     OnboardingContent(
-        title = "Willkommen bei Core5",
-        description = "Dein intelligenter Begleiter für Eigengewichtsübungen. Erreiche deine Ziele mit personalisierten Workouts und automatischer Erkennung.",
+        title = stringResource(R.string.onboarding_welcome_title),
+        description = stringResource(R.string.onboarding_welcome_desc),
         icon = Icons.Default.FitnessCenter
     )
 }
@@ -143,12 +144,12 @@ fun ProfileStep(name: String, onNameChange: (String) -> Unit, age: String, onAge
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Wer bist du?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.onboarding_profile_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(32.dp))
         OutlinedTextField(
             value = name,
             onValueChange = onNameChange,
-            label = { Text("Name") },
+            label = { Text(stringResource(R.string.field_name)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
@@ -156,7 +157,7 @@ fun ProfileStep(name: String, onNameChange: (String) -> Unit, age: String, onAge
         OutlinedTextField(
             value = age,
             onValueChange = onAgeChange,
-            label = { Text("Alter") },
+            label = { Text(stringResource(R.string.field_age)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
         )
@@ -170,12 +171,12 @@ fun PhysicalStep(weight: String, onWeightChange: (String) -> Unit, height: Strin
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Deine Maße", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.onboarding_measurements_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(32.dp))
         OutlinedTextField(
             value = weight,
             onValueChange = onWeightChange,
-            label = { Text("Gewicht (kg)") },
+            label = { Text(stringResource(R.string.field_weight_kg)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
@@ -183,7 +184,7 @@ fun PhysicalStep(weight: String, onWeightChange: (String) -> Unit, height: Strin
         OutlinedTextField(
             value = height,
             onValueChange = onHeightChange,
-            label = { Text("Größe (cm)") },
+            label = { Text(stringResource(R.string.field_height_cm)) },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
@@ -197,7 +198,7 @@ fun LevelStep(selectedLevel: WorkoutLevel, onLevelSelected: (WorkoutLevel) -> Un
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Dein Fitness-Level", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.onboarding_level_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(24.dp))
         
         WorkoutLevel.entries.forEach { level ->
@@ -218,8 +219,8 @@ fun LevelStep(selectedLevel: WorkoutLevel, onLevelSelected: (WorkoutLevel) -> Un
 @Composable
 fun FinishStep() {
     OnboardingContent(
-        title = "Alles bereit!",
-        description = "Wir generieren jetzt deine ersten Workouts basierend auf deinen Daten. Du kannst jederzeit in den Einstellungen deine Sensoren kalibrieren.",
+        title = stringResource(R.string.onboarding_finish_title),
+        description = stringResource(R.string.onboarding_finish_desc),
         icon = Icons.Default.CheckCircle
     )
 }
