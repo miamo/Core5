@@ -203,6 +203,7 @@ fun DetailExerciseImage(exercise: Exercise) {
         "push-ups", "push ups" -> R.drawable.pushup_gif
         "squats" -> R.drawable.squat_gif
         "plank" -> R.drawable.plank_gif
+        "dead bug", "dead bugs" -> R.drawable.deadbug_gif
         else -> 0
     }
 

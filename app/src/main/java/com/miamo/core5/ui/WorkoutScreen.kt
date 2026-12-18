@@ -935,6 +935,17 @@ fun ExercisePreviewDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colorResource(id = R.color.surface_light)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DetailExerciseImage(exercise = exercise)
+                }
+
                 Text(
                     text = exercise.description,
                     style = MaterialTheme.typography.bodyMedium

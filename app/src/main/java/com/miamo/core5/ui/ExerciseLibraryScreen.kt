@@ -143,12 +143,11 @@ fun ExerciseImage(exercise: Exercise) {
         "push-ups", "push ups" -> R.drawable.pushup_gif
         "squats" -> R.drawable.squat_gif
         "plank" -> R.drawable.plank_gif
+        "dead bug", "dead bugs" -> R.drawable.deadbug_gif
         else -> 0
     }
 
-    if (gifResId != 0 && (exercise.name.lowercase().contains("push") || 
-                          exercise.name.lowercase().contains("squat") || 
-                          exercise.name.lowercase().contains("plank"))) {
+    if (gifResId != 0) {
         AsyncImage(
             model = gifResId,
             contentDescription = exercise.name,
