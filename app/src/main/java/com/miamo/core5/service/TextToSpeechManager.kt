@@ -4,6 +4,7 @@ import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.miamo.core5.util.LanguageManager
 import java.util.Locale
 
 /**
@@ -13,12 +14,34 @@ class TextToSpeechManager(private val context: Context) {
 
     companion object {
         private const val TAG = "TextToSpeechManager"
-        val PLANK_ANNOUNCEMENT_TIMES = setOf(30, 40, 50, 60)
+        const val PLANK_FIRST_ANNOUNCEMENT_SECONDS = 30
+        const val PLANK_ANNOUNCEMENT_INTERVAL_SECONDS = 10
+
+        fun shouldAnnouncePlankTime(seconds: Int): Boolean {
+            return seconds >= PLANK_FIRST_ANNOUNCEMENT_SECONDS &&
+                seconds % PLANK_ANNOUNCEMENT_INTERVAL_SECONDS == 0
+        }
+
+        fun formatPlankAnnouncement(seconds: Int, isGerman: Boolean): String {
+            if (seconds < 60) {
+                return if (isGerman) "$seconds Sekunden" else "$seconds seconds"
+            }
+            val minutes = seconds / 60
+            val remainingSeconds = seconds % 60
+            return if (isGerman) {
+                val minutePart = if (minutes == 1) "Eine Minute" else "$minutes Minuten"
+                if (remainingSeconds == 0) minutePart else "$minutePart $remainingSeconds"
+            } else {
+                val minutePart = if (minutes == 1) "One minute" else "$minutes minutes"
+                if (remainingSeconds == 0) minutePart else "$minutePart $remainingSeconds"
+            }
+        }
     }
 
     private var textToSpeech: TextToSpeech? = null
     private var isInitialized = false
     private var isEnabled = false
+    private var activeLocale: Locale? = null
 
     fun initialize() {
         try {
@@ -37,15 +60,25 @@ class TextToSpeechManager(private val context: Context) {
         }
     }
 
+    private fun isGerman(): Boolean = LanguageManager.getCurrentLanguage(context) == "de"
+
+    private fun ensureLocale() {
+        val tts = textToSpeech ?: return
+        val desiredLocale = if (isGerman()) Locale.GERMAN else Locale.ENGLISH
+        if (activeLocale == desiredLocale) return
+
+        val result = tts.setLanguage(desiredLocale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            Log.w(TAG, "Sprache $desiredLocale nicht verfügbar, verwende Standard")
+            tts.language = Locale.getDefault()
+        }
+        activeLocale = desiredLocale
+    }
+
     private fun setupTextToSpeech() {
         textToSpeech?.let { tts ->
-            val result = tts.setLanguage(Locale.GERMAN)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.w(TAG, "Deutsche Sprache nicht verfügbar, verwende Standard")
-                tts.language = Locale.getDefault()
-            }
-
-            tts.setSpeechRate(0.8f)
+            ensureLocale()
+            tts.setSpeechRate(0.85f)
             tts.setPitch(1.0f)
 
             tts.setOnUtteranceProgressListener(
@@ -75,44 +108,58 @@ class TextToSpeechManager(private val context: Context) {
     fun isAvailable(): Boolean = isInitialized && isEnabled
 
     fun announcePlankTime(seconds: Int) {
-        if (!isAvailable() || seconds !in PLANK_ANNOUNCEMENT_TIMES) return
+        if (!isAvailable() || !shouldAnnouncePlankTime(seconds)) return
 
-        val announcement = when (seconds) {
-            30 -> "Dreißig Sekunden"
-            40 -> "Vierzig Sekunden"
-            50 -> "Fünfzig Sekunden"
-            60 -> "Sechzig Sekunden"
-            else -> "$seconds Sekunden"
-        }
+        val announcement = formatPlankAnnouncement(seconds, isGerman())
         speak(announcement, "plank_time_$seconds")
     }
 
     fun announceExerciseStart(exerciseName: String, set: Int, totalSets: Int) {
-        speak("Bereit für $exerciseName? Satz $set von $totalSets.", "exercise_start")
+        val text = if (isGerman()) {
+            "Bereit für $exerciseName? Satz $set von $totalSets."
+        } else {
+            "Ready for $exerciseName? Set $set of $totalSets."
+        }
+        speak(text, "exercise_start")
     }
 
     fun announceHalfway() {
-        speak("Halbzeit geschafft! Bleib dran.", "halfway")
+        val text = if (isGerman()) "Halbzeit geschafft! Bleib dran." else "Halfway there! Keep going."
+        speak(text, "halfway")
     }
 
     fun announceTimeRemaining(seconds: Int) {
         when {
-            seconds == 10 -> speak("Noch zehn Sekunden.", "time_remaining_10")
+            seconds == 10 -> speak(
+                if (isGerman()) "Noch zehn Sekunden." else "Ten seconds left.",
+                "time_remaining_10"
+            )
             seconds in 1..5 -> speak(seconds.toString(), "countdown_$seconds")
         }
     }
 
     fun announceRest(seconds: Int) {
-        speak("Pause für $seconds Sekunden. Lockere deine Muskeln.", "rest_start")
+        val text = if (isGerman()) {
+            "Pause für $seconds Sekunden. Lockere deine Muskeln."
+        } else {
+            "Rest for $seconds seconds."
+        }
+        speak(text, "rest_start")
     }
 
     fun announceExerciseFinished(exerciseName: String) {
-        speak("$exerciseName beendet. Gut gemacht!", "exercise_finished")
+        val text = if (isGerman()) {
+            "$exerciseName beendet. Gut gemacht!"
+        } else {
+            "$exerciseName finished. Great job!"
+        }
+        speak(text, "exercise_finished")
     }
 
     fun speak(text: String, utteranceId: String = "default") {
         if (!isAvailable()) return
         try {
+            ensureLocale()
             textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         } catch (e: Exception) {
             Log.e(TAG, "Fehler bei Sprachausgabe: ${e.message}", e)
