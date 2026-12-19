@@ -18,5 +18,5 @@ data class Exercise(
     val gifResName: String, // e.g., "pushup_gif"
     val tips: List<String> = emptyList(),
     val mistakes: List<String> = emptyList(),
-    val displayOrder: Int = 0 // Order for display: 1=handstand, 2=pull-up, 3=push-up, 4=squat, 5=plank
+    val displayOrder: Int = 0 // Order for display: 1=pull-ups, 2=squats, 3=push-ups, 4=dead bug, 5=plank
 )

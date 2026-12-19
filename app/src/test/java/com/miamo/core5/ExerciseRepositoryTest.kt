@@ -44,7 +44,7 @@ class ExerciseRepositoryTest {
         repository.ensureDefaultExercises()
 
         val all = repository.getAllExercises()
-        assertEquals(listOf("Squats", "Pull-ups", "Push-ups", "Dead Bug", "Plank"), all.map { it.name })
+        assertEquals(listOf("Pull-ups", "Squats", "Push-ups", "Dead Bug", "Plank"), all.map { it.name })
         assertEquals("timed", all.last().type)
         assertEquals(4, all.count { it.type == "rep" })
     }

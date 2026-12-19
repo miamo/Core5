@@ -736,17 +736,17 @@ abstract class Core5Database : RoomDatabase() {
                         Log.d("Core5Database", "Database empty, inserting default exercises")
                         val defaultExercises = listOf(
                             Exercise(
-                                name = "Squats",
-                                type = "rep",
-                                description = "Squats are a fundamental lower body exercise...",
-                                gifResName = "squat_gif",
-                                displayOrder = 1
-                            ),
-                            Exercise(
                                 name = "Pull-ups",
                                 type = "rep",
                                 description = "Pull-ups are an excellent back and bicep exercise...",
                                 gifResName = "pullup_gif",
+                                displayOrder = 1
+                            ),
+                            Exercise(
+                                name = "Squats",
+                                type = "rep",
+                                description = "Squats are a fundamental lower body exercise...",
+                                gifResName = "squat_gif",
                                 displayOrder = 2
                             ),
                             Exercise(

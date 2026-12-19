@@ -17,22 +17,22 @@ class ExerciseRepository(private val exerciseDao: ExerciseDao) {
         
         val defaults = listOf(
             Exercise(
-                name = "Squats", 
-                type = "rep", 
-                description = "Squats are a fundamental lower body exercise that targets quadriceps, glutes, and core muscles. They improve leg strength, stability, and mobility. In this exercise, you stand with feet shoulder-width apart and lower your hips in a controlled manner as if sitting back into a chair.", 
-                gifResName = "squat_gif", 
-                displayOrder = 1,
-                tips = listOf("Stand with feet shoulder-width apart", "Lower your hips back and down", "Keep your chest up and core engaged", "Push through your heels to stand"),
-                mistakes = listOf("Knees caving inward", "Not going deep enough", "Rounding the back", "Lifting heels off the ground")
-            ),
-            Exercise(
                 name = "Pull-ups", 
                 type = "rep", 
                 description = "Pull-ups are an excellent back and bicep exercise that builds upper body strength. They primarily train the latissimus dorsi muscles, trapezius, and biceps. In this exercise, you hang from a bar and pull your body up in a controlled manner until your chin is above the bar.", 
                 gifResName = "pullup_gif", 
-                displayOrder = 2,
+                displayOrder = 1,
                 tips = listOf("Hang with arms fully extended", "Pull your chin above the bar", "Lower yourself with control", "Engage your core throughout the exercise"),
                 mistakes = listOf("Using momentum to swing up", "Not going through full range of motion", "Rushing the negative portion", "Not engaging the back muscles")
+            ),
+            Exercise(
+                name = "Squats", 
+                type = "rep", 
+                description = "Squats are a fundamental lower body exercise that targets quadriceps, glutes, and core muscles. They improve leg strength, stability, and mobility. In this exercise, you stand with feet shoulder-width apart and lower your hips in a controlled manner as if sitting back into a chair.", 
+                gifResName = "squat_gif", 
+                displayOrder = 2,
+                tips = listOf("Stand with feet shoulder-width apart", "Lower your hips back and down", "Keep your chest up and core engaged", "Push through your heels to stand"),
+                mistakes = listOf("Knees caving inward", "Not going deep enough", "Rounding the back", "Lifting heels off the ground")
             ),
             Exercise(
                 name = "Push-ups", 
