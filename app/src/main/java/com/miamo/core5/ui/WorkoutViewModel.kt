@@ -16,6 +16,7 @@ import com.miamo.core5.repository.WorkoutPlanRepository
 import com.miamo.core5.util.HealthConnectManager
 import com.miamo.core5.service.AchievementService
 import com.miamo.core5.service.TextToSpeechManager
+import com.miamo.core5.service.WorkoutSoundPlayer
 import com.miamo.core5.util.NotificationHelper
 import com.miamo.core5.widget.PullUpCounterWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -118,6 +119,9 @@ class WorkoutViewModel @Inject constructor(
     private val ttsManager = TextToSpeechManager(context).apply {
         initialize()
     }
+
+    // Low-latency acoustic rep & timer feedback
+    private val soundPlayer = WorkoutSoundPlayer()
 
     // Set the profile ID for workout sessions
     fun setProfileId(profileId: Long) {
@@ -252,6 +256,7 @@ class WorkoutViewModel @Inject constructor(
                 _countdownSeconds.value = _countdownSeconds.value - 1
             }
             _isCountdownActive.value = false
+            soundPlayer.playGoSound()
             startTimer()
         }
     }
@@ -474,6 +479,7 @@ class WorkoutViewModel @Inject constructor(
                 }
             }
             _isRegenerationActive.value = false
+            soundPlayer.playGoSound()
             onRegenerationFinished()
         }
     }
@@ -648,8 +654,15 @@ class WorkoutViewModel @Inject constructor(
     // Counter logic
     fun incrementRep() {
         val exerciseId = _selectedExercise.value?.id ?: return
+        val newCount = (_exerciseRepCounts.value[exerciseId] ?: 0) + 1
         _exerciseRepCounts.value = _exerciseRepCounts.value.toMutableMap().apply {
-            this[exerciseId] = (_exerciseRepCounts.value[exerciseId] ?: 0) + 1
+            this[exerciseId] = newCount
+        }
+        val target = _targetValue.value
+        if (target > 0 && newCount == target) {
+            soundPlayer.playTargetReachedSound()
+        } else {
+            soundPlayer.playRepSound()
         }
     }
     
@@ -759,5 +772,6 @@ class WorkoutViewModel @Inject constructor(
         countdownJob?.cancel()
         regenerationJob?.cancel()
         ttsManager.cleanup()
+        soundPlayer.release()
     }
 }
