@@ -29,7 +29,7 @@ Core5 **liest keine** Gesundheitsdaten aus Health Connect aus und überträgt ke
 Du kannst einzelne Fortschrittsfotos, Profile oder sämtliche App-Daten jederzeit direkt in den Einstellungen der App („Daten löschen“ / „Datenbank zurücksetzen“) oder durch Deinstallation der App vollständig entfernen.
 
 ### 5. Kontakt
-Bei Fragen zum Datenschutz erreichst du den Entwickler unter: `[DEINE_EMAIL_EINTRAGEN]`
+Bei Fragen zum Datenschutz erreichst du den Entwickler unter: `miamo74@hotmail.de`
 
 ---
 
@@ -57,4 +57,4 @@ Core5 **does not read** any health data from Health Connect and does not transmi
 You can delete individual progress photos, profiles, or all app data at any time directly inside Settings ("Clear Data" / "Reset Database") or by uninstalling the app.
 
 ### 5. Contact
-For privacy inquiries, contact the developer at: `[INSERT_YOUR_EMAIL]`
+For privacy inquiries, contact the developer at: `miamo74@hotmail.de`
