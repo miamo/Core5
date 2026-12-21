@@ -311,7 +311,6 @@ fun MainAppScaffold(
                 val personalRecords by statsViewModel.personalRecords.collectAsState()
                 val overloadSuggestions by statsViewModel.overloadSuggestions.collectAsState()
                 val backupStatus by statsViewModel.backupStatus.collectAsState()
-                val isForceRestoreVisible by statsViewModel.isForceRestoreVisible.collectAsState()
 
                 LaunchedEffect(activeProfile) {
                     activeProfile?.let { statsViewModel.loadStatistics(it.id) }
@@ -328,7 +327,6 @@ fun MainAppScaffold(
                     personalRecords = personalRecords,
                     overloadSuggestions = overloadSuggestions,
                     backupStatus = backupStatus,
-                    isForceRestoreVisible = isForceRestoreVisible,
                     onViewAchievements = { navController.navigate(NavRoute.Achievements.route) },
                     onCreateBackup = { statsViewModel.createBackup() },
                     onRestoreBackup = {
@@ -336,14 +334,7 @@ fun MainAppScaffold(
                             userProfileViewModel.loadUserProfiles()
                             userProfileViewModel.loadActiveProfile()
                         }
-                    },
-                    onForceRestore = {
-                        statsViewModel.forceRestore(activeProfile?.id) {
-                            userProfileViewModel.loadUserProfiles()
-                            userProfileViewModel.loadActiveProfile()
-                        }
-                    },
-                    onCreateSampleBackup = { statsViewModel.createSampleBackup() }
+                    }
                 )
             }
 

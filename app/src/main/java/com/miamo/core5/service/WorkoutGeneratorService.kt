@@ -1,9 +1,13 @@
 package com.miamo.core5.service
 
+import android.content.Context
 import android.util.Log
+import com.miamo.core5.R
 import com.miamo.core5.model.*
 import com.miamo.core5.repository.ExerciseRepository
 import com.miamo.core5.repository.WorkoutPlanRepository
+import com.miamo.core5.util.LanguageManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -11,6 +15,7 @@ import kotlin.math.roundToInt
 
 @Singleton
 class WorkoutGeneratorService @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val exerciseRepository: ExerciseRepository,
     private val workoutPlanRepository: WorkoutPlanRepository
 ) {
@@ -19,6 +24,11 @@ class WorkoutGeneratorService @Inject constructor(
     suspend fun generateAutomaticWorkouts(profile: UserProfile) {
         try {
             Log.d(TAG, "Generating automatic workouts for profile: ${profile.name} (ID: ${profile.id})")
+
+            val localizedContext = LanguageManager.setLocale(
+                context,
+                LanguageManager.getCurrentLanguage(context)
+            )
             
             val exercises = exerciseRepository.getAllExercises()
             if (exercises.isEmpty()) {
@@ -35,10 +45,37 @@ class WorkoutGeneratorService @Inject constructor(
                 workoutPlanRepository.deleteWorkoutPlan(it)
             }
 
-            // 2. Generate new plans
-            generatePlan(profile, allExercises, "Leicht", "Ein sanftes Workout zum Einstieg.", 0.6f, 2, 30, 90)
-            generatePlan(profile, allExercises, "Mittel", "Ein ausgewogenes Training für Fortgeschrittene.", 1.0f, 3, 45, 90)
-            generatePlan(profile, allExercises, "Schwer", "Ein intensives Workout für Profis.", 1.5f, 4, 30, 120)
+            // 2. Generate new plans using localized names & descriptions
+            generatePlan(
+                profile,
+                allExercises,
+                localizedContext.getString(R.string.auto_plan_easy_name),
+                localizedContext.getString(R.string.auto_plan_easy_desc),
+                0.6f,
+                2,
+                30,
+                90
+            )
+            generatePlan(
+                profile,
+                allExercises,
+                localizedContext.getString(R.string.auto_plan_medium_name),
+                localizedContext.getString(R.string.auto_plan_medium_desc),
+                1.0f,
+                3,
+                45,
+                90
+            )
+            generatePlan(
+                profile,
+                allExercises,
+                localizedContext.getString(R.string.auto_plan_hard_name),
+                localizedContext.getString(R.string.auto_plan_hard_desc),
+                1.5f,
+                4,
+                30,
+                120
+            )
 
             Log.d(TAG, "Successfully generated 3 workout plans for user ${profile.id}")
         } catch (e: Exception) {
@@ -50,7 +87,7 @@ class WorkoutGeneratorService @Inject constructor(
     private suspend fun generatePlan(
         profile: UserProfile,
         exercises: List<Exercise>,
-        difficultyName: String,
+        planName: String,
         description: String,
         multiplier: Float,
         sets: Int,
@@ -59,7 +96,7 @@ class WorkoutGeneratorService @Inject constructor(
     ) {
         val plan = WorkoutPlan(
             profileId = profile.id,
-            name = "$difficultyName Workout",
+            name = planName,
             description = description,
             restSeconds = restSeconds,
             restBetweenRoundsSeconds = restBetweenRoundsSeconds

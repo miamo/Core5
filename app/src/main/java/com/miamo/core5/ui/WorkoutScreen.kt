@@ -509,9 +509,12 @@ fun TimerCounterCard(
                     
                     if (targetValue > 0) {
                         val targetText = if (selectedExercise?.type == "timed") {
-                            "Ziel: " + String.format(Locale.US, "%02d:%02d", targetValue / 60, targetValue % 60)
+                            stringResource(
+                                R.string.workout_target_time,
+                                String.format(Locale.US, "%02d:%02d", targetValue / 60, targetValue % 60)
+                            )
                         } else {
-                            "Ziel: $targetValue Reps"
+                            stringResource(R.string.workout_target_reps, targetValue)
                         }
                         Text(
                             text = targetText,

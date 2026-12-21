@@ -616,4 +616,96 @@
     <string name="snackbar_health_connect_unavailable">Health Connect is not installed on this device.</string>
     <string name="snackbar_restoring_history">Restoring workout history…</string>
     <string name="snackbar_clear_data_success">All app data cleared. Restarting app…</string>
+
+    <!-- Workout Targets -->
+    <string name="workout_target_time">Target: %1$s</string>
+    <string name="workout_target_reps">Target: %1$d reps</string>
+
+    <!-- Auto-Generated Workout Plans -->
+    <string name="auto_plan_easy_name">Easy Workout</string>
+    <string name="auto_plan_easy_desc">A gentle workout to get started.</string>
+    <string name="auto_plan_medium_name">Medium Workout</string>
+    <string name="auto_plan_medium_desc">A balanced workout for intermediate athletes.</string>
+    <string name="auto_plan_hard_name">Hard Workout</string>
+    <string name="auto_plan_hard_desc">An intense workout for advanced athletes.</string>
+
+    <!-- Achievement Levels & Units -->
+    <string name="achievement_level_bronze">Bronze</string>
+    <string name="achievement_level_silver">Silver</string>
+    <string name="achievement_level_gold">Gold</string>
+    <string name="achievement_level_platinum">Platinum</string>
+    <string name="achievement_level_diamond">Diamond</string>
+    <string name="achievement_unit_reps">reps</string>
+    <string name="achievement_unit_seconds">sec</string>
+    <string name="achievement_unit_days">days</string>
+    <string name="achievement_unit_attempts">attempts</string>
+
+    <!-- Predefined Achievements -->
+    <string name="ach_dead_bug_beginner_name">Dead Bug Beginner</string>
+    <string name="ach_dead_bug_beginner_desc">Complete 10 Dead Bug reps</string>
+    <string name="ach_dead_bug_intermediate_name">Dead Bug Intermediate</string>
+    <string name="ach_dead_bug_intermediate_desc">Complete 30 Dead Bug reps</string>
+    <string name="ach_dead_bug_master_name">Dead Bug Master</string>
+    <string name="ach_dead_bug_master_desc">Complete 60 Dead Bug reps</string>
+    <string name="ach_dead_bug_streak_name">Dead Bug Streak</string>
+    <string name="ach_dead_bug_streak_desc">Practice Dead Bug for 5 days in a row</string>
+    <string name="ach_dead_bug_form_master_name">Dead Bug Form Master</string>
+    <string name="ach_dead_bug_form_master_desc">Complete a perfect Dead Bug set</string>
+
+    <string name="ach_plank_beginner_name">Plank Beginner</string>
+    <string name="ach_plank_beginner_desc">Hold plank for 1 minute</string>
+    <string name="ach_plank_warrior_name">Plank Warrior</string>
+    <string name="ach_plank_warrior_desc">Hold plank for 3 minutes</string>
+    <string name="ach_plank_master_name">Plank Master</string>
+    <string name="ach_plank_master_desc">Hold plank for 5 minutes</string>
+    <string name="ach_plank_streak_name">Plank Streak</string>
+    <string name="ach_plank_streak_desc">Practice plank for 7 days in a row</string>
+    <string name="ach_weighted_plank_name">Weighted Plank</string>
+    <string name="ach_weighted_plank_desc">Hold plank with additional weight</string>
+
+    <string name="ach_pushup_beginner_name">Push-up Beginner</string>
+    <string name="ach_pushup_beginner_desc">Complete 10 push-ups</string>
+    <string name="ach_pushup_warrior_name">Push-up Warrior</string>
+    <string name="ach_pushup_warrior_desc">Complete 50 push-ups</string>
+    <string name="ach_pushup_master_name">Push-up Master</string>
+    <string name="ach_pushup_master_desc">Complete 100 push-ups</string>
+    <string name="ach_pushup_streak_name">Push-up Streak</string>
+    <string name="ach_pushup_streak_desc">Do push-ups for 7 days in a row</string>
+    <string name="ach_pike_pushup_master_name">Pike Push-up Master</string>
+    <string name="ach_pike_pushup_master_desc">Complete pike push-ups</string>
+
+    <string name="ach_pullup_beginner_name">Pull-up Beginner</string>
+    <string name="ach_pullup_beginner_desc">Complete 5 pull-ups in one session</string>
+    <string name="ach_pullup_warrior_name">Pull-up Warrior</string>
+    <string name="ach_pullup_warrior_desc">Complete 20 pull-ups in one session</string>
+    <string name="ach_pullup_master_name">Pull-up Master</string>
+    <string name="ach_pullup_master_desc">Complete 50 pull-ups in one session</string>
+
+    <string name="ach_consistent_starter_name">Consistent Starter</string>
+    <string name="ach_consistent_starter_desc">Maintain a 3-day workout streak</string>
+    <string name="ach_week_warrior_name">Week Warrior</string>
+    <string name="ach_week_warrior_desc">Maintain a 7-day workout streak</string>
+    <string name="ach_habit_builder_name">Habit Builder</string>
+    <string name="ach_habit_builder_desc">Maintain a 14-day workout streak</string>
+    <string name="ach_unstoppable_name">Unstoppable</string>
+    <string name="ach_unstoppable_desc">Maintain a 30-day workout streak</string>
+
+    <string name="ach_squat_beginner_name">Squat Beginner</string>
+    <string name="ach_squat_beginner_desc">Complete 20 squats</string>
+    <string name="ach_squat_warrior_name">Squat Warrior</string>
+    <string name="ach_squat_warrior_desc">Complete 50 squats</string>
+    <string name="ach_squat_master_name">Squat Master</string>
+    <string name="ach_squat_master_desc">Complete 200 squats</string>
+    <string name="ach_squat_streak_name">Squat Streak</string>
+    <string name="ach_squat_streak_desc">Practice squats for 30 days in a row</string>
+    <string name="ach_pistol_squat_name">Pistol Squat</string>
+    <string name="ach_pistol_squat_desc">Complete a pistol squat</string>
+
+    <!-- Share Texts -->
+    <string name="share_workout_chooser">Share workout</string>
+    <string name="share_workout_detail_line">• %1$s: %2$s (%3$d sets)</string>
+    <string name="share_workout_reps_value">%1$d reps</string>
+    <string name="share_workout_body">🔥 Workout completed with Core5!\n\nPlan: %1$s\nDuration: %2$s\nEarned XP: +%3$d\n\nDetails:\n%4$s\n\n#Core5 #Fitness #HomeWorkout</string>
+    <string name="share_achievement_chooser">Share achievement</string>
+    <string name="share_achievement_body">🏆 New achievement unlocked!\n\nName: %1$s\nDescription: %2$s\n\nI train with Core5!\n\n#Core5 #Achievement #FitnessGoals #Workout</string>
 </resources>

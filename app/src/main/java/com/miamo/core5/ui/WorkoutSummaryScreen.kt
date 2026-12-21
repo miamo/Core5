@@ -75,8 +75,9 @@ fun WorkoutSummaryScreen(
                 textAlign = TextAlign.Center
             )
             
+            val localizedPlanNameRes = com.miamo.core5.util.LocalizationHelper.autoPlanNameRes(summary.planName)
             Text(
-                text = summary.planName,
+                text = if (localizedPlanNameRes != null) stringResource(localizedPlanNameRes) else summary.planName,
                 style = MaterialTheme.typography.titleLarge,
                 color = colorResource(id = R.color.workout_primary),
                 modifier = Modifier.padding(top = 8.dp)

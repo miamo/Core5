@@ -613,5 +613,97 @@
     <string name="snackbar_health_connect_unavailable">Health Connect ist auf diesem Gerät nicht installiert.</string>
     <string name="snackbar_restoring_history">Stelle Trainingsverlauf wieder her…</string>
     <string name="snackbar_clear_data_success">Alle App-Daten wurden gelöscht. App wird neu gestartet…</string>
+
+    <!-- Workout Targets -->
+    <string name="workout_target_time">Ziel: %1$s</string>
+    <string name="workout_target_reps">Ziel: %1$d Reps</string>
+
+    <!-- Auto-Generated Workout Plans -->
+    <string name="auto_plan_easy_name">Leicht Workout</string>
+    <string name="auto_plan_easy_desc">Ein sanftes Workout zum Einstieg.</string>
+    <string name="auto_plan_medium_name">Mittel Workout</string>
+    <string name="auto_plan_medium_desc">Ein ausgewogenes Training für Fortgeschrittene.</string>
+    <string name="auto_plan_hard_name">Schwer Workout</string>
+    <string name="auto_plan_hard_desc">Ein intensives Workout für Profis.</string>
+
+    <!-- Achievement Levels & Units -->
+    <string name="achievement_level_bronze">Bronze</string>
+    <string name="achievement_level_silver">Silber</string>
+    <string name="achievement_level_gold">Gold</string>
+    <string name="achievement_level_platinum">Platin</string>
+    <string name="achievement_level_diamond">Diamant</string>
+    <string name="achievement_unit_reps">Reps</string>
+    <string name="achievement_unit_seconds">Sek.</string>
+    <string name="achievement_unit_days">Tage</string>
+    <string name="achievement_unit_attempts">Versuche</string>
+
+    <!-- Predefined Achievements -->
+    <string name="ach_dead_bug_beginner_name">Dead Bug Einsteiger</string>
+    <string name="ach_dead_bug_beginner_desc">Schließe 10 Dead Bug Wiederholungen ab</string>
+    <string name="ach_dead_bug_intermediate_name">Dead Bug Fortgeschritten</string>
+    <string name="ach_dead_bug_intermediate_desc">Schließe 30 Dead Bug Wiederholungen ab</string>
+    <string name="ach_dead_bug_master_name">Dead Bug Meister</string>
+    <string name="ach_dead_bug_master_desc">Schließe 60 Dead Bug Wiederholungen ab</string>
+    <string name="ach_dead_bug_streak_name">Dead Bug Serie</string>
+    <string name="ach_dead_bug_streak_desc">Trainiere Dead Bug 5 Tage in Folge</string>
+    <string name="ach_dead_bug_form_master_name">Dead Bug Technik-Profi</string>
+    <string name="ach_dead_bug_form_master_desc">Absolviere einen perfekten Dead Bug Satz</string>
+
+    <string name="ach_plank_beginner_name">Plank Einsteiger</string>
+    <string name="ach_plank_beginner_desc">Halte den Plank 1 Minute lang</string>
+    <string name="ach_plank_warrior_name">Plank Kämpfer</string>
+    <string name="ach_plank_warrior_desc">Halte den Plank 3 Minuten lang</string>
+    <string name="ach_plank_master_name">Plank Meister</string>
+    <string name="ach_plank_master_desc">Halte den Plank 5 Minuten lang</string>
+    <string name="ach_plank_streak_name">Plank Serie</string>
+    <string name="ach_plank_streak_desc">Trainiere Plank 7 Tage in Folge</string>
+    <string name="ach_weighted_plank_name">Plank mit Zusatzgewicht</string>
+    <string name="ach_weighted_plank_desc">Halte den Plank mit zusätzlichem Gewicht</string>
+
+    <string name="ach_pushup_beginner_name">Liegestütz Einsteiger</string>
+    <string name="ach_pushup_beginner_desc">Schließe 10 Liegestütze ab</string>
+    <string name="ach_pushup_warrior_name">Liegestütz Kämpfer</string>
+    <string name="ach_pushup_warrior_desc">Schließe 50 Liegestütze ab</string>
+    <string name="ach_pushup_master_name">Liegestütz Meister</string>
+    <string name="ach_pushup_master_desc">Schließe 100 Liegestütze ab</string>
+    <string name="ach_pushup_streak_name">Liegestütz Serie</string>
+    <string name="ach_pushup_streak_desc">Mache 7 Tage in Folge Liegestütze</string>
+    <string name="ach_pike_pushup_master_name">Pike-Liegestütz Meister</string>
+    <string name="ach_pike_pushup_master_desc">Absolviere Pike-Liegestütze</string>
+
+    <string name="ach_pullup_beginner_name">Klimmzug Einsteiger</string>
+    <string name="ach_pullup_beginner_desc">Schließe 5 Klimmzüge in einer Session ab</string>
+    <string name="ach_pullup_warrior_name">Klimmzug Kämpfer</string>
+    <string name="ach_pullup_warrior_desc">Schließe 20 Klimmzüge in einer Session ab</string>
+    <string name="ach_pullup_master_name">Klimmzug Meister</string>
+    <string name="ach_pullup_master_desc">Schließe 50 Klimmzüge in einer Session ab</string>
+
+    <string name="ach_consistent_starter_name">Konstanter Starter</string>
+    <string name="ach_consistent_starter_desc">Halte eine 3-Tage-Trainingsserie</string>
+    <string name="ach_week_warrior_name">Wochen-Kämpfer</string>
+    <string name="ach_week_warrior_desc">Halte eine 7-Tage-Trainingsserie</string>
+    <string name="ach_habit_builder_name">Gewohnheits-Aufbauer</string>
+    <string name="ach_habit_builder_desc">Halte eine 14-Tage-Trainingsserie</string>
+    <string name="ach_unstoppable_name">Unaufhaltsam</string>
+    <string name="ach_unstoppable_desc">Halte eine 30-Tage-Trainingsserie</string>
+
+    <string name="ach_squat_beginner_name">Kniebeugen Einsteiger</string>
+    <string name="ach_squat_beginner_desc">Schließe 20 Kniebeugen ab</string>
+    <string name="ach_squat_warrior_name">Kniebeugen Kämpfer</string>
+    <string name="ach_squat_warrior_desc">Schließe 50 Kniebeugen ab</string>
+    <string name="ach_squat_master_name">Kniebeugen Meister</string>
+    <string name="ach_squat_master_desc">Schließe 200 Kniebeugen ab</string>
+    <string name="ach_squat_streak_name">Kniebeugen Serie</string>
+    <string name="ach_squat_streak_desc">Trainiere Kniebeugen 30 Tage in Folge</string>
+    <string name="ach_pistol_squat_name">Pistol Squat</string>
+    <string name="ach_pistol_squat_desc">Absolviere eine einbeinige Kniebeuge (Pistol Squat)</string>
+
+    <!-- Share Texts -->
+    <string name="share_workout_chooser">Workout teilen</string>
+    <string name="share_workout_detail_line">• %1$s: %2$s (%3$d Sätze)</string>
+    <string name="share_workout_reps_value">%1$d Reps</string>
+    <string name="share_workout_body">🔥 Workout geschafft mit Core5!\n\nPlan: %1$s\nDauer: %2$s\nErreichte XP: +%3$d\n\nDetails:\n%4$s\n\n#Core5 #Fitness #HomeWorkout</string>
+    <string name="share_achievement_chooser">Erfolg teilen</string>
+    <string name="share_achievement_body">🏆 Neues Achievement freigeschaltet!\n\nName: %1$s\nBeschreibung: %2$s\n\nIch trainiere mit Core5!\n\n#Core5 #Achievement #FitnessGoals #Workout</string>
 </resources>
 

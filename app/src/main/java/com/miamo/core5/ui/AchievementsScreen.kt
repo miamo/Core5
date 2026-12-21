@@ -300,15 +300,20 @@ fun AchievementItem(
                     
                     Spacer(modifier = Modifier.width(16.dp))
                     
+                    val localizedNameRes = com.miamo.core5.util.LocalizationHelper.achievementNameRes(achievement.name)
+                    val localizedDescRes = com.miamo.core5.util.LocalizationHelper.achievementDescriptionRes(achievement.name)
+                    val displayName = if (localizedNameRes != null) stringResource(localizedNameRes) else achievement.name
+                    val displayDesc = if (localizedDescRes != null) stringResource(localizedDescRes) else achievement.description
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = achievement.name,
+                            text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (achievement.isCompleted) colorResource(id = R.color.text_primary) else colorResource(id = R.color.text_secondary)
                         )
                         Text(
-                            text = achievement.description,
+                            text = displayDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(id = R.color.text_tertiary),
                             maxLines = 2,
@@ -337,7 +342,7 @@ fun AchievementItem(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Badge(
-                            text = achievement.level.displayName,
+                            text = stringResource(com.miamo.core5.util.LocalizationHelper.achievementLevelRes(achievement.level)),
                             containerColor = colorResource(id = getLevelColor(achievement.level))
                         )
                         Text(
@@ -380,8 +385,10 @@ fun AchievementItem(
                     
                     Spacer(modifier = Modifier.height(4.dp))
                     
+                    val unitRes = com.miamo.core5.util.LocalizationHelper.achievementUnitRes(achievement.unit)
+                    val displayUnit = if (unitRes != null) stringResource(unitRes) else achievement.unit
                     Text(
-                        text = "${achievement.progress} / ${achievement.targetValue} ${achievement.unit}",
+                        text = "${achievement.progress} / ${achievement.targetValue} $displayUnit",
                         style = MaterialTheme.typography.labelSmall,
                         color = colorResource(id = R.color.text_tertiary),
                         modifier = Modifier.align(Alignment.End)

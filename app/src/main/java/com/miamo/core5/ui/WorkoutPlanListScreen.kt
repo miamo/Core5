@@ -123,16 +123,21 @@ fun WorkoutPlanItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val localizedNameRes = com.miamo.core5.util.LocalizationHelper.autoPlanNameRes(plan.name)
+                val localizedDescRes = com.miamo.core5.util.LocalizationHelper.autoPlanDescriptionRes(plan.name, plan.description)
+                val displayName = if (localizedNameRes != null) stringResource(localizedNameRes) else plan.name
+                val displayDescription = if (localizedDescRes != null) stringResource(localizedDescRes) else plan.description
+
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = plan.name,
+                        text = displayName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = colorResource(id = R.color.text_primary)
                     )
-                    if (!plan.description.isNullOrBlank()) {
+                    if (!displayDescription.isNullOrBlank()) {
                         Text(
-                            text = plan.description,
+                            text = displayDescription,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorResource(id = R.color.text_secondary)
                         )

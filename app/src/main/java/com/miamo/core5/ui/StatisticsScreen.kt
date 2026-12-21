@@ -48,12 +48,9 @@ fun StatisticsScreen(
     personalRecords: List<PersonalRecord> = emptyList(),
     overloadSuggestions: List<OverloadSuggestion> = emptyList(),
     backupStatus: String,
-    isForceRestoreVisible: Boolean,
     onViewAchievements: () -> Unit,
     onCreateBackup: () -> Unit,
-    onRestoreBackup: () -> Unit,
-    onForceRestore: () -> Unit,
-    onCreateSampleBackup: () -> Unit
+    onRestoreBackup: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -81,12 +78,9 @@ fun StatisticsScreen(
         item {
             BackupAndAchievementsCard(
                 backupStatus = backupStatus,
-                isForceRestoreVisible = isForceRestoreVisible,
                 onViewAchievements = onViewAchievements,
                 onCreateBackup = onCreateBackup,
-                onRestoreBackup = onRestoreBackup,
-                onForceRestore = onForceRestore,
-                onCreateSampleBackup = onCreateSampleBackup
+                onRestoreBackup = onRestoreBackup
             )
         }
 
@@ -206,12 +200,9 @@ fun ActiveProfileIndicator(profile: UserProfile) {
 @Composable
 fun BackupAndAchievementsCard(
     backupStatus: String,
-    isForceRestoreVisible: Boolean,
     onViewAchievements: () -> Unit,
     onCreateBackup: () -> Unit,
-    onRestoreBackup: () -> Unit,
-    onForceRestore: () -> Unit,
-    onCreateSampleBackup: () -> Unit
+    onRestoreBackup: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -243,7 +234,7 @@ fun BackupAndAchievementsCard(
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Button(
                     onClick = onCreateBackup,
@@ -251,15 +242,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_primary))
                 ) {
-                    Text(stringResource(R.string.stats_backup_short), fontSize = 12.sp)
-                }
-                Button(
-                    onClick = onCreateSampleBackup,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_secondary))
-                ) {
-                    Text(stringResource(R.string.stats_sample_short), fontSize = 12.sp)
+                    Text(stringResource(R.string.stats_backup_short), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onRestoreBackup,
@@ -267,7 +250,7 @@ fun BackupAndAchievementsCard(
                     shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_accent))
                 ) {
-                    Text(stringResource(R.string.stats_restore_short), fontSize = 12.sp)
+                    Text(stringResource(R.string.stats_restore_short), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -277,22 +260,9 @@ fun BackupAndAchievementsCard(
                 color = colorResource(id = R.color.text_secondary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp),
+                    .padding(top = 12.dp),
                 textAlign = TextAlign.Center
             )
-
-            if (isForceRestoreVisible) {
-                Button(
-                    onClick = onForceRestore,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colorResource(id = R.color.workout_warning))
-                ) {
-                    Text(stringResource(R.string.stats_force_restore), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
         }
     }
 }
