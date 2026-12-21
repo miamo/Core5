@@ -201,6 +201,7 @@ fun DetailExerciseImage(exercise: Exercise) {
 
     val gifResId = when (exercise.name.lowercase()) {
         "push-ups", "push ups" -> R.drawable.pushup_gif
+        "pull-ups", "pull ups" -> R.drawable.pullup_gif
         "squats" -> R.drawable.squat_gif
         "plank" -> R.drawable.plank_gif
         "dead bug", "dead bugs" -> R.drawable.deadbug_gif
