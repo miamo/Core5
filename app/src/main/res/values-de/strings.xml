@@ -379,7 +379,9 @@
     <string name="exercise_plank_mistake_3">Den Atem anhalten</string>
     <string name="exercise_plank_mistake_4">Nach oben oder unten schauen</string>
     <!-- Widget -->
-    <string name="pullup_widget_description">Verfolge deine täglichen Klimmzüge mit einem Widget auf dem Startbildschirm.</string>
+    <string name="pullup_widget_description">Verfolge deine täglichen Core5-Übungen direkt über das Startbildschirm-Widget.</string>
+    <string name="widget_reps_today_label">Wdh. heute (+1)</string>
+    <string name="widget_timed_today_label">Sek. heute (+10s)</string>
     <string name="my_workout_plans">Meine Workout-Pläne</string>
     <string name="create_new_plan">Neuen Plan erstellen</string>
     <string name="new_workout_plan">Neuer Workout-Plan</string>

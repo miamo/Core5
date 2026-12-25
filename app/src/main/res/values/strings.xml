@@ -382,7 +382,9 @@
     <string name="range_61_plus">61+</string>
 
     <!-- Widget -->
-    <string name="pullup_widget_description">Track your daily pull-up reps with a quick-access home screen widget</string>
+    <string name="pullup_widget_description">Track your daily Core5 exercises directly from your home screen</string>
+    <string name="widget_reps_today_label">Reps today (+1)</string>
+    <string name="widget_timed_today_label">Sec today (+10s)</string>
     <string name="my_workout_plans">My Workout Plans</string>
     <string name="create_new_plan">Create new workout plan</string>
     <string name="new_workout_plan">New Workout Plan</string>

@@ -6,6 +6,7 @@
 -keepattributes Signature, *Annotation*
 -keep class com.miamo.core5.model.** { *; }
 -keep class com.miamo.core5.service.BackupService$BackupData { *; }
+-keep interface com.miamo.core5.widget.** { *; }
 
 # LiteRT / TFLite runtime (consumer rules are bundled, keep JNI entry points safe)
 -keep class org.tensorflow.lite.** { *; }

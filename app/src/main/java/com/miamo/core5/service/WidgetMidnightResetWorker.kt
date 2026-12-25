@@ -14,7 +14,7 @@ class WidgetMidnightResetWorker(
     override suspend fun doWork(): Result {
         Log.d("WidgetMidnightResetWorker", "Triggering midnight widget reset")
         try {
-            PullUpCounterWidget.updateAllWidgets(applicationContext)
+            PullUpCounterWidget.updateAllWidgetsNow(applicationContext)
             return Result.success()
         } catch (e: Exception) {
             Log.e("WidgetMidnightResetWorker", "Failed to reset widget", e)

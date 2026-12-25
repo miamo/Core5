@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -13,6 +12,7 @@
         android:id="@+id/widget_header_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="40dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -32,13 +32,13 @@
             android:id="@+id/widget_button_switch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingStart="8dp"
-            android:paddingEnd="4dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
             android:text="↻"
-            android:textColor="?android:attr/textColorPrimary"
-            android:textSize="20sp"
+            android:textColor="@color/workout_primary"
+            android:textSize="22sp"
             android:textStyle="bold"
             android:contentDescription="Switch exercise" />
     </LinearLayout>
@@ -47,8 +47,8 @@
         android:id="@+id/widget_reps_today_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Reps Today"
+        android:layout_marginTop="2dp"
+        android:text="@string/widget_reps_today_label"
         android:textColor="?android:attr/textColorSecondary"
         android:textSize="12sp" />
 
@@ -58,6 +58,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="8dp"
+        android:text="0"
         android:textColor="?android:attr/textColorPrimary"
         android:textSize="48sp"
         android:textStyle="bold"
@@ -70,8 +71,7 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="16dp"
         android:background="@drawable/widget_button_background"
-        android:src="@drawable/ic_add"
-        android:contentDescription="Log exercise rep or duration"
-        app:tint="?android:attr/textColorPrimaryInverse" />
+        android:src="@drawable/ic_add_white"
+        android:contentDescription="Log exercise rep or duration" />
 
 </LinearLayout>
